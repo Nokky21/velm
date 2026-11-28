@@ -40,7 +40,7 @@
 Instalador automático con verificación SHA-256 ([`scripts/install.sh`](scripts/install.sh)):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Nokky21/velm/main/scripts/install.sh | sh
+curl -fsSL https://nokky21.github.io/velm/install.sh | sh
 ```
 
 ### Windows 10 / 11 (x86_64 · PowerShell)
@@ -48,7 +48,17 @@ curl -fsSL https://raw.githubusercontent.com/Nokky21/velm/main/scripts/install.s
 Instalador PowerShell con verificación SHA-256 y alta en `PATH` de usuario ([`scripts/install.ps1`](scripts/install.ps1)):
 
 ```powershell
-irm https://raw.githubusercontent.com/Nokky21/velm/main/scripts/install.ps1 | iex
+irm https://nokky21.github.io/velm/install.ps1 | iex
+```
+
+### Primer comando recomendado: ver todo lo que hay
+
+Nada más instalar, ejecuta `velm overview` (alias `velm all` o `velm guide`) para ver un mapa visual de tu estado local, las herramientas instaladas, comandos más útiles y atajos esenciales:
+
+```bash
+velm overview          # vista visual en color
+velm overview --plain  # sin códigos ANSI
+velm overview --json   # salida estructurada para scripts
 ```
 
 ### Compilar desde código fuente (cualquier plataforma)
@@ -65,7 +75,7 @@ cargo install --path crates/term-claude --locked
 ```
 
 > [!TIP]
-> También puedes descargar los binarios comprimidos y su `SHA256SUMS.txt` directamente desde [GitHub Releases](https://github.com/Nokky21/velm/releases) (`macos-arm64`, `macos-x86_64`, `linux-x86_64`, `linux-arm64`, `windows-x86_64`), o consultar la guía interactiva en [`site/index.html`](site/index.html) ([GitHub Pages](https://nokky21.github.io/velm/)).
+> También puedes descargar los binarios comprimidos y su `SHA256SUMS.txt` directamente desde [GitHub Releases](https://github.com/Nokky21/velm/releases) (`macos-arm64`, `macos-x86_64`, `linux-x86_64`, `linux-arm64`, `windows-x86_64`), o explorar la terminal interactiva en la [landing web](https://nokky21.github.io/velm/).
 
 ---
 

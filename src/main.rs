@@ -627,6 +627,10 @@ fn main() -> io::Result<()> {
         for (command, description) in [
             ("velm", "Launch or attach to the persistent session"),
             (
+                "velm overview [--json]",
+                "Show visual map of tools, commands, and shortcuts (alias: all, guide)",
+            ),
+            (
                 "velm status [server|client]",
                 "Show local client and running server status",
             ),

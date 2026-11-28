@@ -30,6 +30,7 @@ pub(super) fn command() -> Command {
                 .help("Print version and exit"),
         )
         .subcommand(completion::command())
+        .subcommand(overview_command())
         .subcommand(status_command())
         .subcommand(config_command())
         .subcommand(channel_command())
@@ -110,6 +111,14 @@ fn write_requested_help(
     selected.write_long_help(&mut *output)?;
     writeln!(output)?;
     Ok(true)
+}
+
+fn overview_command() -> Command {
+    Command::new("overview")
+        .visible_aliases(["all", "guide"])
+        .about("Show a visual summary of installed tools, local state, commands, and shortcuts")
+        .arg(json_flag())
+        .arg(flag("plain").help("Disable ANSI colors in output"))
 }
 
 fn status_command() -> Command {
