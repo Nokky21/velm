@@ -1236,7 +1236,11 @@ mouse_capture = false
 
         let live_with = load_live_config_from_str(with_term).unwrap();
         let live_without = load_live_config_from_str(without_term).unwrap();
-        assert!(live_with.diagnostics.is_empty(), "{:?}", live_with.diagnostics);
+        assert!(
+            live_with.diagnostics.is_empty(),
+            "{:?}",
+            live_with.diagnostics
+        );
         assert!(live_with.invalid_sections.is_empty());
         assert_eq!(
             live_with.config.ui.mouse_capture,

@@ -1,6 +1,7 @@
 use super::*;
 
 mod settings_overlay;
+pub(crate) mod velm_overlays;
 mod worktree_overlays;
 
 #[derive(Default)]
@@ -24,6 +25,7 @@ pub(crate) struct OverlayRender {
     pub(crate) settings_popup: Rect,
     pub(crate) settings_tabs: Vec<(Rect, ClientSettingsSection)>,
     pub(crate) settings_choices: Vec<(Rect, usize)>,
+    pub(crate) velm_overlay_rows: Vec<(Rect, usize)>,
     pub(crate) product_announcement_scrollbar: Rect,
     pub(crate) product_announcement_scroll_metrics: Option<crate::pane::ScrollMetrics>,
     pub(crate) product_announcement_max_scroll: usize,
@@ -33,6 +35,7 @@ pub(crate) struct OverlayRender {
     pub(crate) cursor: Option<crate::protocol::CursorState>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn render_client_overlay(
     b: &mut Buffer,
     o: &ClientShellOverlay,
@@ -40,6 +43,7 @@ pub(crate) fn render_client_overlay(
     endpoints: &[ClientShellEndpoint],
     active_endpoint_id: &ClientEndpointId,
     k: &LiveKeybindConfig,
+    theme_name: &str,
     p: &Palette,
 ) -> Option<OverlayRender> {
     if !matches!(
@@ -57,6 +61,12 @@ pub(crate) fn render_client_overlay(
     }
     match o {
         ClientShellOverlay::Onboarding => render_onboarding_overlay(b, k, p),
+        ClientShellOverlay::Tutorial(v) => {
+            velm_overlays::render_tutorial_overlay(b, v, theme_name, p)
+        }
+        ClientShellOverlay::CommandPalette(v) => {
+            velm_overlays::render_command_palette_overlay(b, v, p)
+        }
         ClientShellOverlay::ProductAnnouncement(v) => render_product_announcement_overlay(b, v, p),
         ClientShellOverlay::ReleaseNotes(v) => {
             render_release_notes_overlay(b, v, &s.update_install_command, p)

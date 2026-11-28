@@ -220,7 +220,53 @@ pub(crate) fn render_tab_bar(
             );
         }
     }
+    hits.top_bar_actions.clear();
+    if snapshot.tab_bar_right.is_empty() && !overflow && mouse_chrome {
+        let min_x = hits.new_tab.right().saturating_add(2);
+        render_top_bar_actions(buffer, area.y, min_x, content.right(), palette, hits);
+    }
     render_tab_bar_status(buffer, area, snapshot, palette);
+}
+
+fn render_top_bar_actions(
+    buffer: &mut Buffer,
+    y: u16,
+    min_x: u16,
+    right_edge: u16,
+    palette: &Palette,
+    hits: &mut ShellHitMap,
+) {
+    // Ordered right-to-left by priority so the most helpful controls always stay visible first.
+    let items: [(&str, TopBarAction, bool); 5] = [
+        (" ? guía ", TopBarAction::Tutorial, true),
+        (" ⌘ cmds ", TopBarAction::CommandPalette, false),
+        (" ⚙ ajustes ", TopBarAction::Settings, false),
+        (" ◈ tokens ", TopBarAction::Tokens, false),
+        (" ⊞ repos ", TopBarAction::Repos, false),
+    ];
+    let mut cursor_right = right_edge;
+    for (label, action, accent) in items {
+        let w = display_width(label);
+        let Some(start_x) = cursor_right.checked_sub(w) else {
+            break;
+        };
+        if start_x < min_x {
+            break;
+        }
+        let rect = Rect::new(start_x, y, w, 1);
+        let style = if accent {
+            Style::default()
+                .fg(palette.accent)
+                .bg(palette.surface0)
+                .add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().fg(palette.overlay1).bg(palette.surface0)
+        };
+        buffer.set_style(rect, style);
+        put_text(buffer, rect.x, rect.y, rect.width, label, style);
+        hits.top_bar_actions.push((rect, action));
+        cursor_right = start_x.saturating_sub(1);
+    }
 }
 
 pub(crate) fn tab_bar_status_width(snapshot: &ClientShellSnapshot) -> u16 {

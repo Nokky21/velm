@@ -81,6 +81,15 @@ pub(super) enum ClientMobileTarget {
     Menu(usize),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum TopBarAction {
+    Repos,
+    Tokens,
+    Settings,
+    CommandPalette,
+    Tutorial,
+}
+
 #[derive(Default)]
 pub(super) struct ShellHitMap {
     pub(super) machines: Vec<MachineHit>,
@@ -90,6 +99,7 @@ pub(super) struct ShellHitMap {
     pub(super) workspace_scroll_metrics: Option<crate::pane::ScrollMetrics>,
     pub(super) workspace_max_scroll: usize,
     pub(super) tabs: Vec<(Rect, String)>,
+    pub(super) top_bar_actions: Vec<(Rect, TopBarAction)>,
     pub(super) panes: Vec<PaneHit>,
     pub(super) popup: Option<PaneHit>,
     pub(super) pane_splits: Vec<PaneSplitHit>,
@@ -133,6 +143,7 @@ pub(super) struct ShellHitMap {
     pub(super) settings_popup: Rect,
     pub(super) settings_tabs: Vec<(Rect, ClientSettingsSection)>,
     pub(super) settings_choices: Vec<(Rect, usize)>,
+    pub(super) velm_overlay_rows: Vec<(Rect, usize)>,
     pub(super) product_announcement_scrollbar: Rect,
     pub(super) product_announcement_scroll_metrics: Option<crate::pane::ScrollMetrics>,
     pub(super) product_announcement_max_scroll: usize,
@@ -280,6 +291,8 @@ pub(super) enum ClientShellMode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ClientShellOverlayKind {
     Onboarding,
+    Tutorial,
+    CommandPalette,
     ProductAnnouncement,
     ReleaseNotes,
     Rename,
@@ -594,8 +607,24 @@ pub(super) struct ClientConfirmCloseOverlay {
 }
 
 #[derive(Debug)]
+pub(super) struct ClientTutorialOverlay {
+    pub(super) step: usize,
+    pub(super) selected: usize,
+    pub(super) local_suite: crate::config::LocalSuiteSettings,
+    pub(super) detected_tools: Vec<String>,
+}
+
+#[derive(Debug)]
+pub(super) struct ClientCommandPaletteOverlay {
+    pub(super) query: String,
+    pub(super) selected: usize,
+}
+
+#[derive(Debug)]
 pub(super) enum ClientShellOverlay {
     Onboarding,
+    Tutorial(ClientTutorialOverlay),
+    CommandPalette(ClientCommandPaletteOverlay),
     ProductAnnouncement(crate::app::state::ProductAnnouncementState),
     ReleaseNotes(crate::app::state::ReleaseNotesState),
     Rename(ClientRenameOverlay),
@@ -614,6 +643,8 @@ impl ClientShellOverlay {
     pub(super) fn kind(&self) -> ClientShellOverlayKind {
         match self {
             Self::Onboarding => ClientShellOverlayKind::Onboarding,
+            Self::Tutorial(_) => ClientShellOverlayKind::Tutorial,
+            Self::CommandPalette(_) => ClientShellOverlayKind::CommandPalette,
             Self::ProductAnnouncement(_) => ClientShellOverlayKind::ProductAnnouncement,
             Self::ReleaseNotes(_) => ClientShellOverlayKind::ReleaseNotes,
             Self::Rename(_) => ClientShellOverlayKind::Rename,
@@ -641,6 +672,13 @@ pub(super) enum PendingEndpointKind {
     PopupCommand,
     ReloadConfig,
     LaunchToolTab {
+        command: String,
+    },
+    LaunchDashboardRight {
+        top_command: String,
+        bottom_command: Option<String>,
+    },
+    LaunchDashboardBottom {
         command: String,
     },
     IntegrationList,

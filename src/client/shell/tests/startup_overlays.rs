@@ -397,17 +397,12 @@ fn onboarding_completion_persists_and_opens_endpoint_integrations() {
 
     assert!(matches!(
         state.overlay,
-        Some(ClientShellOverlay::Settings(ClientSettingsOverlay {
-            section: ClientSettingsSection::Integrations,
-            loading_integrations: true,
+        Some(ClientShellOverlay::Tutorial(ClientTutorialOverlay {
+            step: 0,
             ..
         }))
     ));
-    assert!(matches!(
-        &outcome.actions[..],
-        [ClientShellAction::Endpoint { request, .. }]
-            if matches!(request.method, crate::api::schema::Method::IntegrationList(_))
-    ));
+    assert!(outcome.actions.is_empty());
     let persisted = std::fs::read_to_string(&path).expect("read onboarding config");
     assert!(persisted.contains("onboarding = false"));
     assert!(persisted.contains("default_shell = \"fish\""));
@@ -420,12 +415,12 @@ fn onboarding_completion_persists_and_opens_endpoint_integrations() {
         let outcome = state.handle_input_bytes(input);
         assert!(matches!(
             state.overlay,
-            Some(ClientShellOverlay::Settings(ClientSettingsOverlay {
-                section: ClientSettingsSection::Integrations,
+            Some(ClientShellOverlay::Tutorial(ClientTutorialOverlay {
+                step: 0,
                 ..
             }))
         ));
-        assert_eq!(outcome.actions.len(), 1);
+        assert!(outcome.actions.is_empty());
     }
 
     let config = onboarding_config();
@@ -442,12 +437,12 @@ fn onboarding_completion_persists_and_opens_endpoint_integrations() {
     })]);
     assert!(matches!(
         state.overlay,
-        Some(ClientShellOverlay::Settings(ClientSettingsOverlay {
-            section: ClientSettingsSection::Integrations,
+        Some(ClientShellOverlay::Tutorial(ClientTutorialOverlay {
+            step: 0,
             ..
         }))
     ));
-    assert_eq!(click.actions.len(), 1);
+    assert!(click.actions.is_empty());
 
     let unreadable_path = path.with_extension("dir");
     std::fs::create_dir(&unreadable_path).expect("create unreadable config path");
@@ -459,12 +454,12 @@ fn onboarding_completion_persists_and_opens_endpoint_integrations() {
     let failed_write = state.handle_input_bytes(b"\r");
     assert!(matches!(
         state.overlay,
-        Some(ClientShellOverlay::Settings(ClientSettingsOverlay {
-            section: ClientSettingsSection::Integrations,
+        Some(ClientShellOverlay::Tutorial(ClientTutorialOverlay {
+            step: 0,
             ..
         }))
     ));
-    assert_eq!(failed_write.actions.len(), 1);
+    assert!(failed_write.actions.is_empty());
     assert!(state
         .config_diagnostic
         .as_deref()
@@ -478,7 +473,7 @@ fn onboarding_completion_persists_and_opens_endpoint_integrations() {
 #[test]
 fn unavailable_integration_list_does_not_wedge_settings() {
     let mut config =
-        ClientShellConfig::from_config(&Config::default()).with_startup_onboarding(true);
+        ClientShellConfig::from_config(&Config::default()).with_startup_onboarding(false);
     config.local_config_path = std::env::temp_dir().join(format!(
         "herdr-client-onboarding-unavailable-{}-{}.toml",
         std::process::id(),
@@ -492,7 +487,9 @@ fn unavailable_integration_list_does_not_wedge_settings() {
     state.set_pane_surface(surface());
     state.set_endpoint_methods(Some(Vec::new()));
 
-    let outcome = state.handle_input_bytes(b"\r");
+    let mut outcome = ClientShellInput::default();
+    state.open_settings_overlay();
+    state.select_settings_section(ClientSettingsSection::Integrations, &mut outcome);
 
     assert!(outcome.actions.is_empty());
     assert!(matches!(
@@ -508,6 +505,53 @@ fn unavailable_integration_list_does_not_wedge_settings() {
         .as_ref()
         .is_some_and(|notice| notice.key.code == "integration.list"));
     let _ = std::fs::remove_file(&state.config.local_config_path);
+}
+
+#[test]
+fn command_palette_and_top_bar_buttons_are_clickable_and_searchable() {
+    let config = ClientShellConfig::from_config(&Config::default()).with_startup_onboarding(false);
+    let mut state = ClientShellState::new(config);
+    state.set_snapshot(Box::new(snapshot()));
+    state.set_pane_surface(surface());
+
+    state.compose(120, 28).expect("desktop frame");
+    assert!(
+        state
+            .hits
+            .top_bar_actions
+            .iter()
+            .any(|(_, action)| *action == TopBarAction::Tutorial),
+        "top bar should render clickable guide button"
+    );
+
+    // Ctrl+K opens command palette
+    let open = state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Char('k'),
+        KeyModifiers::CONTROL,
+    ))]);
+    assert!(open.repaint);
+    assert!(matches!(
+        state.overlay,
+        Some(ClientShellOverlay::CommandPalette(_))
+    ));
+
+    // Typing "tutorial" filters and Enter opens the 4-step interactive Tutorial
+    for ch in "tutorial".chars() {
+        state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+            KeyCode::Char(ch),
+            KeyModifiers::NONE,
+        ))]);
+    }
+    state.handle_input_bytes(b"\r");
+    assert!(matches!(
+        state.overlay,
+        Some(ClientShellOverlay::Tutorial(ClientTutorialOverlay {
+            step: 0,
+            ..
+        }))
+    ));
+    state.compose(120, 28).expect("tutorial frame");
+    assert!(!state.hits.velm_overlay_rows.is_empty());
 }
 
 #[test]

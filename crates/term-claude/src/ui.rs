@@ -34,6 +34,8 @@ pub struct AppState {
     pub selected: usize,
     pub should_quit: bool,
     pub last_error: Option<String>,
+    pub detected_agents: Vec<String>,
+    pub ollama_models: Vec<String>,
 }
 
 impl AppState {
@@ -55,6 +57,8 @@ impl AppState {
             selected: 0,
             should_quit: false,
             last_error: None,
+            detected_agents: Vec::new(),
+            ollama_models: Vec::new(),
         }
     }
 
@@ -252,6 +256,8 @@ pub fn run_tui(config: &ClaudeConfig, days: u32) -> io::Result<()> {
         config.context_alert_tokens,
         current_cwd,
     );
+    state.detected_agents = detect_local_agents();
+    state.ollama_models = detect_ollama_models();
     let mut guard = TerminalGuard::enter()?;
     let mut last_refresh = Instant::now();
 
@@ -282,14 +288,93 @@ pub fn run_tui(config: &ClaudeConfig, days: u32) -> io::Result<()> {
     Ok(())
 }
 
+fn binary_in_path(name: &str) -> bool {
+    let Some(path_var) = std::env::var_os("PATH") else {
+        return false;
+    };
+    for dir in std::env::split_paths(&path_var) {
+        if dir.join(name).is_file() {
+            return true;
+        }
+        #[cfg(windows)]
+        {
+            for ext in [".exe", ".cmd", ".bat"] {
+                if dir.join(format!("{name}{ext}")).is_file() {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn detect_local_agents() -> Vec<String> {
+    let candidates = [
+        ("claude", "Claude"),
+        ("agy", "Antigravity"),
+        ("antigravity", "Antigravity"),
+        ("codex", "Codex"),
+        ("opencode", "OpenCode"),
+        ("ollama", "Ollama"),
+        ("lms", "LM Studio"),
+    ];
+    let mut found = Vec::new();
+    for (bin, label) in candidates {
+        if binary_in_path(bin) && !found.iter().any(|existing| existing == label) {
+            found.push(label.to_string());
+        }
+    }
+    found
+}
+
+fn detect_ollama_models() -> Vec<String> {
+    if !binary_in_path("ollama") {
+        return Vec::new();
+    }
+    let Ok(output) = std::process::Command::new("ollama")
+        .arg("list")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .output()
+    else {
+        return Vec::new();
+    };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.split_whitespace().next())
+        .filter(|name| !name.is_empty())
+        .take(6)
+        .map(str::to_owned)
+        .collect()
+}
+
+fn format_context_bar(tokens: u64, limit: u64) -> String {
+    let denom = limit.max(200_000);
+    let pct = ((tokens.saturating_mul(100)) / denom).min(100);
+    let filled = ((pct as usize) * 6).div_ceil(100).min(6);
+    let empty = 6usize.saturating_sub(filled);
+    format!(
+        "{}{} {} ({pct}%)",
+        "█".repeat(filled),
+        "░".repeat(empty),
+        format_tokens(tokens)
+    )
+}
+
 /// Renders the complete `term-claude` UI into `frame`.
 pub fn render(frame: &mut Frame, state: &AppState) {
+    let detail_h = if frame.area().height < 18 { 5 } else { 7 };
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(3),
             Constraint::Min(6),
-            Constraint::Length(7),
+            Constraint::Length(detail_h),
             Constraint::Length(1),
         ])
         .split(frame.area());
@@ -306,17 +391,21 @@ fn render_header(frame: &mut Frame, area: Rect, state: &AppState) {
 
     let mut spans = vec![
         Span::styled(
-            " term-claude ",
+            " tokens & contexto ",
             Style::default()
-                .fg(Color::Cyan)
+                .fg(Color::Black)
+                .bg(Color::Cyan)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw(format!(
-            "│ {} sesiones (últimos {} d) ",
-            visible.len(),
-            state.days
-        )),
+        Span::raw(format!(" {} sesiones ({}d) ", visible.len(), state.days)),
     ];
+
+    if !state.detected_agents.is_empty() {
+        spans.push(Span::styled(
+            format!("│ agentes: {} ", state.detected_agents.join(" · ")),
+            Style::default().fg(Color::Green),
+        ));
+    }
 
     if alert_count > 0 {
         spans.push(Span::styled(
@@ -349,26 +438,68 @@ fn render_header(frame: &mut Frame, area: Rect, state: &AppState) {
         ));
     }
 
-    let block = Block::default().borders(Borders::ALL).title("Claude Code");
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .title("Monitor de Tokens · Contexto · Agentes Locales");
     let header = Paragraph::new(Line::from(spans)).block(block);
     frame.render_widget(header, area);
 }
 
 fn render_table(frame: &mut Frame, area: Rect, state: &AppState) {
     let visible = state.visible_sessions();
-    let block = Block::default().borders(Borders::ALL).title("Sesiones");
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .title("Sesiones y Ventana de Contexto");
 
     if visible.is_empty() {
-        let msg = if state.sessions.is_empty() {
-            format!(
-                "No se encontraron sesiones modificadas en los últimos {} días.",
-                state.days
-            )
+        let mut lines = Vec::new();
+        if state.sessions.is_empty() {
+            lines.push(Line::from(Span::styled(
+                format!(
+                    "Sin sesiones de Claude Code en los últimos {} días (se actualiza en vivo cada 2s).",
+                    state.days
+                ),
+                Style::default().fg(Color::Yellow),
+            )));
+            lines.push(Line::from(""));
+            if !state.detected_agents.is_empty() {
+                lines.push(Line::from(vec![
+                    Span::styled(
+                        "Agentes detectados: ",
+                        Style::default().add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        state.detected_agents.join(" · "),
+                        Style::default().fg(Color::Green),
+                    ),
+                ]));
+            } else {
+                lines.push(Line::from(
+                    "Agentes locales: ninguno en PATH (instala claude, agy, codex u ollama).",
+                ));
+            }
+            if !state.ollama_models.is_empty() {
+                lines.push(Line::from(vec![
+                    Span::styled(
+                        "Modelos Ollama: ",
+                        Style::default().add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        state.ollama_models.join(", "),
+                        Style::default().fg(Color::Cyan),
+                    ),
+                ]));
+            }
+            lines.push(Line::from(""));
+            lines.push(Line::from(Span::styled(
+                "Tip: lanza `claude` en el panel izquierdo para ver tokens, % de contexto y coste aquí.",
+                Style::default().fg(Color::Gray),
+            )));
         } else {
-            String::from("Ninguna sesión coincide con el filtro activo.")
-        };
-        let empty = Paragraph::new(msg)
-            .style(Style::default().fg(Color::DarkGray))
+            lines.push(Line::from("Ninguna sesión coincide con el filtro activo."));
+        }
+        let empty = Paragraph::new(lines)
+            .wrap(Wrap { trim: false })
             .block(block);
         frame.render_widget(empty, area);
         return;
@@ -404,15 +535,16 @@ fn render_table(frame: &mut Frame, area: Rect, state: &AppState) {
             s.models.join(", ")
         };
 
+        let ctx_bar = format_context_bar(s.context_tokens, state.context_alert_tokens);
         let ctx_text = if s.context_alert {
-            format!("⚠ {}", format_tokens(s.context_tokens))
+            format!("⚠ {ctx_bar}")
         } else {
-            format_tokens(s.context_tokens)
+            ctx_bar
         };
         let ctx_style = if s.context_alert {
             Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
         } else {
-            Style::default()
+            Style::default().fg(Color::Cyan)
         };
 
         let main_total = sum_tokens(&s.tokens);

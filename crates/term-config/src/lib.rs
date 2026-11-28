@@ -19,7 +19,7 @@ pub use validate::ConfigError;
 use sql::RawSqlConfig;
 
 const DEFAULT_CONFIG_REL: &str = "~/.config/velm/config.toml";
-const KNOWN_TERM_SECTIONS: &[&str] = &["ai", "repos", "sql", "claude"];
+const KNOWN_TERM_SECTIONS: &[&str] = &["ai", "repos", "sql", "claude", "startup"];
 
 /// Complete `[term]` configuration across all `term-*` tools.
 #[derive(Debug, Clone, PartialEq, Default)]

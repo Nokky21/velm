@@ -1861,12 +1861,8 @@ impl Terminal {
     pub fn track_screen_point(&self, x: u16, y: u32) -> Result<TrackedGridRef, Error> {
         let mut raw = ptr::null_mut();
         unsafe {
-            ffi::ghostty_terminal_grid_ref_track(
-                self.raw,
-                ghostty_screen_point(x, y),
-                &mut raw,
-            )
-            .into_result()?;
+            ffi::ghostty_terminal_grid_ref_track(self.raw, ghostty_screen_point(x, y), &mut raw)
+                .into_result()?;
         }
         Ok(TrackedGridRef { raw })
     }
@@ -5239,7 +5235,10 @@ mod tests {
     fn semantic_prompt_and_tracked_grid_ref_survive_resize() {
         let mut terminal = Terminal::new(12, 6, 4096).unwrap();
         terminal.write(b"\x1b]133;A\x07~/WORK %\x1b]133;B\x07cmd\r\n");
-        assert_eq!(terminal.row_semantic_prompt(0).unwrap(), RowSemanticPrompt::Prompt);
+        assert_eq!(
+            terminal.row_semantic_prompt(0).unwrap(),
+            RowSemanticPrompt::Prompt
+        );
         assert_eq!(
             terminal.cell_semantic_content(0, 0).unwrap(),
             CellSemanticContent::Prompt
@@ -5255,7 +5254,10 @@ mod tests {
         let end = terminal.track_screen_point(0, 3).unwrap();
         terminal.write(b"\x1b]133;D;0\x07\x1b]133;A\x07~/WORK %\x1b]133;B\x07");
 
-        assert_eq!(terminal.row_semantic_prompt(1).unwrap(), RowSemanticPrompt::None);
+        assert_eq!(
+            terminal.row_semantic_prompt(1).unwrap(),
+            RowSemanticPrompt::None
+        );
         assert_eq!(
             terminal.cell_semantic_content(0, 1).unwrap(),
             CellSemanticContent::Output

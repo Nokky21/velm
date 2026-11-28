@@ -203,6 +203,11 @@ fn run_interactive_wizard(current: &LocalSuiteSettings) -> io::Result<SetupPlan>
             claude_enabled,
             sql_enabled,
             auto_open_suite,
+            startup_layout: if auto_open_suite {
+                "dashboard".to_string()
+            } else {
+                "minimal".to_string()
+            },
             local_agent,
         },
     })
@@ -322,6 +327,7 @@ fn apply_setup_plan(path: &Path, plan: &SetupPlan) -> Result<(), String> {
         .apply(&updated);
         updated = ConfigEdit::TermStartup {
             auto_open_suite: plan.suite.auto_open_suite,
+            startup_layout: &plan.suite.startup_layout,
             local_agent: &plan.suite.local_agent,
         }
         .apply(&updated);

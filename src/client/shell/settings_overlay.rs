@@ -339,12 +339,17 @@ fn render_local_suite(
     } else {
         s.local_agent.clone()
     };
+    let layout_label = match s.startup_layout.as_str() {
+        "dashboard" => "dividido (tokens + repos)",
+        "tabs" => "pestañas separadas",
+        _ => "solo shell",
+    };
     let rows = [
         format!("ia local (term-ai)        [{ai_state}]"),
         format!("radar git (term-repos)    [{}]", on_off(s.repos_enabled)),
         format!("tokens claude (contexto)  [{}]", on_off(s.claude_enabled)),
         format!("sql seguro (term-sql)     [{}]", on_off(s.sql_enabled)),
-        format!("auto-abrir suite inicio   [{}]", on_off(s.auto_open_suite)),
+        format!("vista al iniciar          [{layout_label}]"),
         format!("agente local al iniciar   [{agent_label}]"),
         "abrir ahora → mapa completo (velm overview)".to_string(),
     ];

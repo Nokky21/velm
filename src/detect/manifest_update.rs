@@ -1,9 +1,4 @@
-use std::{
-    cmp::Ordering,
-    collections::BTreeMap,
-    fmt, fs,
-    path::PathBuf,
-};
+use std::{cmp::Ordering, collections::BTreeMap, fmt, fs, path::PathBuf};
 
 #[cfg(test)]
 use std::{

@@ -366,8 +366,10 @@ impl ShellCommandTracker {
                 truncated: false,
             });
         }
-        let Some((ex, ey, end_pending_wrap)) =
-            last.output_end.as_ref().and_then(TrackedCursorAnchor::resolve)
+        let Some((ex, ey, end_pending_wrap)) = last
+            .output_end
+            .as_ref()
+            .and_then(TrackedCursorAnchor::resolve)
         else {
             return Some(LastCommandOutput {
                 command: last.command.clone(),
@@ -376,7 +378,10 @@ impl ShellCommandTracker {
                 truncated: true,
             });
         };
-        let (start, truncated) = match last.output_start.as_ref().and_then(TrackedCursorAnchor::resolve)
+        let (start, truncated) = match last
+            .output_start
+            .as_ref()
+            .and_then(TrackedCursorAnchor::resolve)
         {
             Some((sx, sy, _)) => ((sx, sy), false),
             None => ((0, 0), true),
@@ -1820,7 +1825,8 @@ impl GhosttyPaneTerminal {
                 }
                 OrderedColorOrC1Event::Osc133(event) => {
                     terminal_responses.extend(libghostty_responses);
-                    core.shell_commands.observe_event(&core.terminal, event.event);
+                    core.shell_commands
+                        .observe_event(&core.terminal, event.event);
                 }
             }
         }
@@ -8068,13 +8074,17 @@ mod tests {
             &tx,
         );
         assert_eq!(
-            pane.last_command_output().as_ref().map(|o| o.output.as_str()),
+            pane.last_command_output()
+                .as_ref()
+                .map(|o| o.output.as_str()),
             Some("hi")
         );
         pane.clear_screen().unwrap();
         assert!(pane.has_osc133_marks());
         assert_eq!(
-            pane.last_command_output().as_ref().map(|o| o.output.as_str()),
+            pane.last_command_output()
+                .as_ref()
+                .map(|o| o.output.as_str()),
             Some("")
         );
 
@@ -8089,7 +8099,10 @@ mod tests {
         small_pane.process_pty_bytes(pane_id, 0, &huge, &tx);
 
         let evicted = small_pane.last_command_output().unwrap();
-        assert!(evicted.truncated, "expected scrollback eviction to mark truncated");
+        assert!(
+            evicted.truncated,
+            "expected scrollback eviction to mark truncated"
+        );
         assert!(evicted.output.contains("line-2499"));
         assert!(!evicted.output.contains("line-0000"));
     }

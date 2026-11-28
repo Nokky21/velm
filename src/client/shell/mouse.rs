@@ -701,6 +701,41 @@ impl ClientShellState {
             }
             return;
         }
+        if matches!(self.overlay, Some(ClientShellOverlay::Tutorial(_))) {
+            if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+                if super::contains(self.hits.overlay_primary, point) {
+                    self.advance_tutorial_step(1, outcome);
+                } else if super::contains(self.hits.overlay_cancel, point) {
+                    self.advance_tutorial_step(-1, outcome);
+                } else if let Some((_, idx)) = self
+                    .hits
+                    .velm_overlay_rows
+                    .iter()
+                    .find(|(rect, _)| super::contains(*rect, point))
+                    .copied()
+                {
+                    self.apply_tutorial_choice(idx, outcome);
+                }
+            }
+            return;
+        }
+        if matches!(self.overlay, Some(ClientShellOverlay::CommandPalette(_))) {
+            if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+                if let Some((_, item_idx)) = self
+                    .hits
+                    .velm_overlay_rows
+                    .iter()
+                    .find(|(rect, _)| super::contains(*rect, point))
+                    .copied()
+                {
+                    self.execute_palette_command(item_idx, outcome);
+                } else {
+                    self.overlay = None;
+                    outcome.repaint = true;
+                }
+            }
+            return;
+        }
         if matches!(
             self.overlay,
             Some(ClientShellOverlay::ProductAnnouncement(_))
@@ -2071,6 +2106,16 @@ impl ClientShellState {
                         crate::input::KeybindMatch::Action(crate::input::KeybindAction::NewTab),
                         outcome,
                     );
+                    return;
+                }
+                if let Some((_, action)) = self
+                    .hits
+                    .top_bar_actions
+                    .iter()
+                    .find(|(rect, _)| super::contains(*rect, point))
+                    .copied()
+                {
+                    self.activate_top_bar_action(action, outcome);
                     return;
                 }
                 if super::contains(self.hits.tab_scroll_left, point) {

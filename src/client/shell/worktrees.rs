@@ -532,6 +532,8 @@ impl ClientShellState {
                 | PendingEndpointKind::PopupCommand
                 | PendingEndpointKind::ReloadConfig
                 | PendingEndpointKind::LaunchToolTab { .. }
+                | PendingEndpointKind::LaunchDashboardRight { .. }
+                | PendingEndpointKind::LaunchDashboardBottom { .. }
                 | PendingEndpointKind::IntegrationList
                 | PendingEndpointKind::IntegrationInstall
                 | PendingEndpointKind::SelectionCopy

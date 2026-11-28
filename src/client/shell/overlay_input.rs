@@ -186,8 +186,8 @@ impl ClientShellState {
             self.set_local_config_diagnostic(Some(error));
         }
         self.config.startup_onboarding = false;
-        self.open_settings_overlay();
-        self.select_settings_section(ClientSettingsSection::Integrations, outcome);
+        self.open_tutorial_overlay();
+        outcome.repaint = true;
     }
 
     pub(super) fn open_navigator_overlay(&mut self) {
@@ -483,6 +483,113 @@ impl ClientShellState {
                 KeyCode::Enter | KeyCode::Right | KeyCode::Char('l')
             ) {
                 self.complete_onboarding(outcome);
+            }
+            return;
+        }
+
+        if matches!(self.overlay, Some(ClientShellOverlay::Tutorial(_))) {
+            let (step, selected) = match self.overlay.as_ref() {
+                Some(ClientShellOverlay::Tutorial(t)) => (t.step, t.selected),
+                _ => return,
+            };
+            let count = Self::tutorial_step_choice_count(step);
+            match key.code {
+                KeyCode::Esc => {
+                    self.overlay = None;
+                    outcome.repaint = true;
+                }
+                KeyCode::Right | KeyCode::Tab => {
+                    self.advance_tutorial_step(1, outcome);
+                }
+                KeyCode::Left | KeyCode::BackTab => {
+                    self.advance_tutorial_step(-1, outcome);
+                }
+                KeyCode::Up | KeyCode::Char('k') if count > 0 => {
+                    let next = selected.saturating_sub(1);
+                    if let Some(ClientShellOverlay::Tutorial(t)) = self.overlay.as_mut() {
+                        t.selected = next;
+                    }
+                    if step == 0 {
+                        self.apply_tutorial_choice(next, outcome);
+                    } else {
+                        outcome.repaint = true;
+                    }
+                }
+                KeyCode::Down | KeyCode::Char('j') if count > 0 => {
+                    let next = (selected + 1).min(count.saturating_sub(1));
+                    if let Some(ClientShellOverlay::Tutorial(t)) = self.overlay.as_mut() {
+                        t.selected = next;
+                    }
+                    if step == 0 {
+                        self.apply_tutorial_choice(next, outcome);
+                    } else {
+                        outcome.repaint = true;
+                    }
+                }
+                KeyCode::Enter => {
+                    if count > 0 {
+                        self.apply_tutorial_choice(selected, outcome);
+                    }
+                    self.advance_tutorial_step(1, outcome);
+                }
+                _ => {}
+            }
+            return;
+        }
+
+        if matches!(self.overlay, Some(ClientShellOverlay::CommandPalette(_))) {
+            match key.code {
+                KeyCode::Esc => {
+                    self.overlay = None;
+                    outcome.repaint = true;
+                }
+                KeyCode::Up => {
+                    if let Some(ClientShellOverlay::CommandPalette(cp)) = self.overlay.as_mut() {
+                        cp.selected = cp.selected.saturating_sub(1);
+                    }
+                    outcome.repaint = true;
+                }
+                KeyCode::Down => {
+                    if let Some(ClientShellOverlay::CommandPalette(cp)) = self.overlay.as_mut() {
+                        let count =
+                            render::velm_overlays::filtered_palette_indices(&cp.query).len();
+                        cp.selected = (cp.selected + 1).min(count.saturating_sub(1));
+                    }
+                    outcome.repaint = true;
+                }
+                KeyCode::Backspace => {
+                    if let Some(ClientShellOverlay::CommandPalette(cp)) = self.overlay.as_mut() {
+                        cp.query.pop();
+                        cp.selected = 0;
+                    }
+                    outcome.repaint = true;
+                }
+                KeyCode::Enter => {
+                    let target = match self.overlay.as_ref() {
+                        Some(ClientShellOverlay::CommandPalette(cp)) => {
+                            let matches =
+                                render::velm_overlays::filtered_palette_indices(&cp.query);
+                            matches
+                                .get(cp.selected.min(matches.len().saturating_sub(1)))
+                                .copied()
+                        }
+                        _ => None,
+                    };
+                    if let Some(item_idx) = target {
+                        self.execute_palette_command(item_idx, outcome);
+                    }
+                }
+                KeyCode::Char(ch)
+                    if !key.modifiers.contains(KeyModifiers::CONTROL)
+                        && !key.modifiers.contains(KeyModifiers::ALT) =>
+                {
+                    if let Some(ClientShellOverlay::CommandPalette(cp)) = self.overlay.as_mut() {
+                        cp.query.push(ch);
+                        cp.selected = 0;
+                    }
+                    outcome.repaint = true;
+                }
+                _ => {}
             }
             return;
         }

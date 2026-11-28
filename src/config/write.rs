@@ -6,6 +6,7 @@ pub(crate) struct LocalSuiteSettings {
     pub(crate) claude_enabled: bool,
     pub(crate) sql_enabled: bool,
     pub(crate) auto_open_suite: bool,
+    pub(crate) startup_layout: String,
     pub(crate) local_agent: String,
 }
 
@@ -14,10 +15,11 @@ impl Default for LocalSuiteSettings {
         Self {
             ai_enabled: false,
             ai_server: "auto".to_string(),
-            repos_enabled: false,
-            claude_enabled: false,
+            repos_enabled: true,
+            claude_enabled: true,
             sql_enabled: false,
-            auto_open_suite: false,
+            auto_open_suite: true,
+            startup_layout: "dashboard".to_string(),
             local_agent: String::new(),
         }
     }
@@ -35,11 +37,11 @@ pub(crate) fn read_local_suite_settings_at(path: &std::path::Path) -> LocalSuite
         return LocalSuiteSettings::default();
     };
     let term = parsed.get("term");
-    let bool_at = |section: &str, key: &str| {
+    let bool_or = |section: &str, key: &str, fallback: bool| {
         term.and_then(|t| t.get(section))
             .and_then(|s| s.get(key))
             .and_then(toml::Value::as_bool)
-            .unwrap_or(false)
+            .unwrap_or(fallback)
     };
     let str_at = |section: &str, key: &str, fallback: &str| {
         term.and_then(|t| t.get(section))
@@ -48,13 +50,21 @@ pub(crate) fn read_local_suite_settings_at(path: &std::path::Path) -> LocalSuite
             .unwrap_or(fallback)
             .to_string()
     };
+    let auto_open_suite = bool_or("startup", "auto_open_suite", true);
+    let default_layout = if auto_open_suite {
+        "dashboard"
+    } else {
+        "minimal"
+    };
+    let startup_layout = str_at("startup", "layout", default_layout);
     LocalSuiteSettings {
-        ai_enabled: bool_at("ai", "enabled"),
+        ai_enabled: bool_or("ai", "enabled", false),
         ai_server: str_at("ai", "server", "auto"),
-        repos_enabled: bool_at("repos", "enabled"),
-        claude_enabled: bool_at("claude", "enabled"),
-        sql_enabled: bool_at("sql", "enabled"),
-        auto_open_suite: bool_at("startup", "auto_open_suite"),
+        repos_enabled: bool_or("repos", "enabled", true),
+        claude_enabled: bool_or("claude", "enabled", true),
+        sql_enabled: bool_or("sql", "enabled", false),
+        auto_open_suite,
+        startup_layout,
         local_agent: str_at("startup", "local_agent", ""),
     }
 }
@@ -75,6 +85,7 @@ pub(crate) enum ConfigEdit<'a> {
     },
     TermStartup {
         auto_open_suite: bool,
+        startup_layout: &'a str,
         local_agent: &'a str,
     },
 }
@@ -133,6 +144,7 @@ impl ConfigEdit<'_> {
             }
             Self::TermStartup {
                 auto_open_suite,
+                startup_layout,
                 local_agent,
             } => {
                 let content = super::upsert_section_bool(
@@ -140,6 +152,13 @@ impl ConfigEdit<'_> {
                     "term.startup",
                     "auto_open_suite",
                     auto_open_suite,
+                );
+                let escaped_layout = startup_layout.replace('\\', "\\\\").replace('"', "\\\"");
+                let content = super::upsert_section_value(
+                    &content,
+                    "term.startup",
+                    "layout",
+                    &format!("\"{escaped_layout}\""),
                 );
                 let escaped = local_agent.replace('\\', "\\\\").replace('"', "\\\"");
                 super::upsert_section_value(

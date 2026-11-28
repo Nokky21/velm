@@ -266,6 +266,10 @@ fn default_commands() -> Vec<CommandEntry> {
             summary: "Asistente en 20s para IA local, paneles y agente al iniciar",
         },
         CommandEntry {
+            command: "velm update",
+            summary: "Actualiza velm a la última release con verificación SHA-256",
+        },
+        CommandEntry {
             command: "velm status",
             summary: "Comprueba si el servidor local está activo",
         },
@@ -294,6 +298,10 @@ fn default_commands() -> Vec<CommandEntry> {
 
 fn default_shortcuts() -> Vec<ShortcutEntry> {
     vec![
+        ShortcutEntry {
+            keys: "Ctrl+K",
+            action: "Paleta de comandos rápida (temas, repos, GitHub, tokens, tutorial)",
+        },
         ShortcutEntry {
             keys: "Ctrl+B c",
             action: "Nueva pestaña en el workspace actual",

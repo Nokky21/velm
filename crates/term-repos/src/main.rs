@@ -41,8 +41,9 @@ fn main() -> ExitCode {
     }
 
     let mut repos_cfg = loaded.config.repos;
-    let roots = if args.roots.is_empty() {
-        repos_cfg.roots.clone()
+    let explicit_roots = !args.roots.is_empty();
+    let roots = if !explicit_roots {
+        resolve_effective_roots(&repos_cfg.roots)
     } else {
         match expand_roots(&args.roots) {
             Ok(expanded) => expanded,
@@ -53,18 +54,15 @@ fn main() -> ExitCode {
         }
     };
 
-    if roots.is_empty() {
-        eprintln!("error de configuración: no hay carpetas raíz configuradas");
-        return ExitCode::from(2);
-    }
-
-    for root in &roots {
-        if !root.is_dir() {
-            eprintln!(
-                "error de configuración: la carpeta raíz no existe o no es un directorio: {}",
-                root.display()
-            );
-            return ExitCode::from(2);
+    if explicit_roots {
+        for root in &roots {
+            if !root.is_dir() {
+                eprintln!(
+                    "error de configuración: la carpeta raíz no existe o no es un directorio: {}",
+                    root.display()
+                );
+                return ExitCode::from(2);
+            }
         }
     }
 
@@ -108,6 +106,44 @@ fn expand_roots(raw_roots: &[PathBuf]) -> Result<Vec<PathBuf>, term_config::Conf
             None => Ok(root.clone()),
         })
         .collect()
+}
+
+fn resolve_effective_roots(configured: &[PathBuf]) -> Vec<PathBuf> {
+    let existing: Vec<PathBuf> = configured.iter().filter(|p| p.is_dir()).cloned().collect();
+    if !existing.is_empty() {
+        return existing;
+    }
+
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut push_if_dir = |candidate: PathBuf| {
+        if !candidate.is_dir() {
+            return;
+        }
+        let key = std::fs::canonicalize(&candidate).unwrap_or_else(|_| candidate.clone());
+        if seen.insert(key) {
+            out.push(candidate);
+        }
+    };
+
+    if let Ok(cwd) = std::env::current_dir() {
+        push_if_dir(cwd);
+    }
+    for rel in [
+        "~/Projects",
+        "~/projects",
+        "~/code",
+        "~/dev",
+        "~/source/repos",
+        "~/workspace",
+        "~/Documents",
+        "~/Desktop",
+    ] {
+        if let Ok(path) = term_config::expand_tilde(rel) {
+            push_if_dir(path);
+        }
+    }
+    out
 }
 
 fn parse_cli_args<I>(iter: I) -> Result<CliArgs, String>

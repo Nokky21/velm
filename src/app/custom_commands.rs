@@ -385,9 +385,11 @@ impl App {
             );
             return Ok(());
         };
-        let _ = self.event_tx.try_send(crate::events::AppEvent::ClipboardWrite {
-            content: last.output.as_bytes().to_vec(),
-        });
+        let _ = self
+            .event_tx
+            .try_send(crate::events::AppEvent::ClipboardWrite {
+                content: last.output.as_bytes().to_vec(),
+            });
         let (title, context) = if last.truncated {
             ("salida copiada", "recortada por límite de historial")
         } else if last.output.is_empty() {

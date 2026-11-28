@@ -131,7 +131,9 @@ fn setup_command() -> Command {
             option("local-ai", "MODE")
                 .help("Configure local AI server (off, auto, lmstudio, ollama, llamacpp)"),
         )
-        .arg(option("agent", "CMD").help("Startup local agent command (none, agy, ollama, claude, codex, opencode, or custom)"))
+        .arg(option("agent", "CMD").help(
+            "Startup local agent command (none, agy, ollama, claude, codex, opencode, or custom)",
+        ))
         .arg(flag("auto-start").help("Auto-open enabled suite tabs when velm starts"))
         .arg(flag("no-auto-start").help("Disable auto-opening suite tabs on startup"))
 }

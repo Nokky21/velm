@@ -849,6 +849,68 @@ impl ClientShellState {
                 }
                 return (true, Vec::new());
             }
+            PendingEndpointKind::LaunchDashboardRight {
+                top_command,
+                bottom_command,
+            } => {
+                if let Ok(crate::api::schema::ResponseResult::PaneInfo { pane }) = result {
+                    let mut outcome = ClientShellInput::default();
+                    let right_pane_id = pane.pane_id.clone();
+                    self.push_endpoint_method(
+                        crate::api::schema::Method::PaneSendInput(
+                            crate::api::schema::PaneSendInputParams {
+                                pane_id: right_pane_id.clone(),
+                                text: top_command,
+                                keys: vec!["Enter".to_string()],
+                            },
+                        ),
+                        &mut outcome,
+                    );
+                    if let Some(bottom_cmd) = bottom_command {
+                        let workspace_id = self
+                            .snapshot
+                            .as_deref()
+                            .and_then(|s| s.focused_workspace_id.clone());
+                        self.push_endpoint_method_with_kind(
+                            crate::api::schema::Method::PaneSplit(
+                                crate::api::schema::PaneSplitParams {
+                                    workspace_id,
+                                    target_pane_id: Some(right_pane_id),
+                                    direction: crate::api::schema::SplitDirection::Down,
+                                    ratio: Some(0.50),
+                                    cwd: None,
+                                    focus: false,
+                                    right_click: Default::default(),
+                                    env: Default::default(),
+                                },
+                            ),
+                            PendingEndpointKind::LaunchDashboardBottom {
+                                command: bottom_cmd,
+                            },
+                            &mut outcome,
+                        );
+                    }
+                    return (true, outcome.actions);
+                }
+                return (true, Vec::new());
+            }
+            PendingEndpointKind::LaunchDashboardBottom { command } => {
+                if let Ok(crate::api::schema::ResponseResult::PaneInfo { pane }) = result {
+                    let mut outcome = ClientShellInput::default();
+                    self.push_endpoint_method(
+                        crate::api::schema::Method::PaneSendInput(
+                            crate::api::schema::PaneSendInputParams {
+                                pane_id: pane.pane_id,
+                                text: command,
+                                keys: vec!["Enter".to_string()],
+                            },
+                        ),
+                        &mut outcome,
+                    );
+                    return (true, outcome.actions);
+                }
+                return (true, Vec::new());
+            }
             kind @ (PendingEndpointKind::IntegrationList
             | PendingEndpointKind::IntegrationInstall) => {
                 return self.handle_settings_endpoint_result(kind, result);
@@ -1183,6 +1245,246 @@ impl ClientShellState {
         }
     }
 
+    pub(super) fn activate_top_bar_action(
+        &mut self,
+        action: TopBarAction,
+        outcome: &mut ClientShellInput,
+    ) {
+        match action {
+            TopBarAction::Repos => self.launch_tool_tab("repos", "term-repos", outcome),
+            TopBarAction::Tokens => self.launch_tool_tab("tokens", "term-claude", outcome),
+            TopBarAction::Settings => {
+                self.open_settings_overlay();
+                outcome.repaint = true;
+            }
+            TopBarAction::CommandPalette => {
+                self.open_command_palette_overlay();
+                outcome.repaint = true;
+            }
+            TopBarAction::Tutorial => {
+                self.open_tutorial_overlay();
+                outcome.repaint = true;
+            }
+        }
+    }
+
+    pub(super) fn open_tutorial_overlay(&mut self) {
+        let local_suite =
+            crate::config::read_local_suite_settings_at(&self.config.local_config_path);
+        let selected = render::velm_overlays::TUTORIAL_THEMES
+            .iter()
+            .position(|name| name.eq_ignore_ascii_case(&self.config.theme_name))
+            .unwrap_or(0);
+        let detected_tools = render::velm_overlays::detect_local_cli_tools();
+        self.overlay = Some(ClientShellOverlay::Tutorial(ClientTutorialOverlay {
+            step: 0,
+            selected,
+            local_suite,
+            detected_tools,
+        }));
+    }
+
+    pub(super) fn open_command_palette_overlay(&mut self) {
+        self.overlay = Some(ClientShellOverlay::CommandPalette(
+            ClientCommandPaletteOverlay {
+                query: String::new(),
+                selected: 0,
+            },
+        ));
+    }
+
+    pub(super) fn tutorial_step_choice_count(step: usize) -> usize {
+        match step {
+            0 => render::velm_overlays::TUTORIAL_THEMES.len(),
+            1 => render::velm_overlays::TUTORIAL_LAYOUTS.len(),
+            2 => render::velm_overlays::TUTORIAL_AGENTS.len(),
+            _ => 0,
+        }
+    }
+
+    pub(super) fn apply_tutorial_choice(&mut self, index: usize, outcome: &mut ClientShellInput) {
+        let Some(ClientShellOverlay::Tutorial(tutorial)) = self.overlay.as_mut() else {
+            return;
+        };
+        let step = tutorial.step;
+        tutorial.selected = index;
+        let mut suite = tutorial.local_suite.clone();
+        match step {
+            0 => {
+                if let Some(&theme_name) = render::velm_overlays::TUTORIAL_THEMES.get(index) {
+                    self.save_settings_edit(crate::config::ConfigEdit::Theme(theme_name), outcome);
+                }
+            }
+            1 => {
+                if let Some(&(layout_key, _)) = render::velm_overlays::TUTORIAL_LAYOUTS.get(index) {
+                    suite.startup_layout = layout_key.to_string();
+                    suite.auto_open_suite = layout_key != "minimal";
+                    let agent = suite.local_agent.clone();
+                    if self.save_settings_edit(
+                        crate::config::ConfigEdit::TermStartup {
+                            auto_open_suite: suite.auto_open_suite,
+                            startup_layout: layout_key,
+                            local_agent: &agent,
+                        },
+                        outcome,
+                    ) {
+                        if let Some(ClientShellOverlay::Tutorial(t)) = self.overlay.as_mut() {
+                            t.local_suite = suite;
+                        }
+                    }
+                }
+            }
+            2 => {
+                if let Some(&(agent_cmd, _)) = render::velm_overlays::TUTORIAL_AGENTS.get(index) {
+                    suite.local_agent = agent_cmd.to_string();
+                    let layout = suite.startup_layout.clone();
+                    if self.save_settings_edit(
+                        crate::config::ConfigEdit::TermStartup {
+                            auto_open_suite: suite.auto_open_suite,
+                            startup_layout: &layout,
+                            local_agent: agent_cmd,
+                        },
+                        outcome,
+                    ) {
+                        if let Some(ClientShellOverlay::Tutorial(t)) = self.overlay.as_mut() {
+                            t.local_suite = suite;
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        outcome.repaint = true;
+    }
+
+    pub(super) fn advance_tutorial_step(&mut self, delta: isize, outcome: &mut ClientShellInput) {
+        let Some(ClientShellOverlay::Tutorial(tutorial)) = self.overlay.as_mut() else {
+            return;
+        };
+        if delta > 0 && tutorial.step >= 3 {
+            self.overlay = None;
+            outcome.repaint = true;
+            return;
+        }
+        if delta < 0 && tutorial.step == 0 {
+            self.overlay = None;
+            outcome.repaint = true;
+            return;
+        }
+        let next_step = (tutorial.step as isize + delta).clamp(0, 3) as usize;
+        tutorial.step = next_step;
+        tutorial.selected = match next_step {
+            0 => render::velm_overlays::TUTORIAL_THEMES
+                .iter()
+                .position(|name| name.eq_ignore_ascii_case(&self.config.theme_name))
+                .unwrap_or(0),
+            1 => render::velm_overlays::TUTORIAL_LAYOUTS
+                .iter()
+                .position(|(k, _)| *k == tutorial.local_suite.startup_layout)
+                .unwrap_or(0),
+            2 => render::velm_overlays::TUTORIAL_AGENTS
+                .iter()
+                .position(|(k, _)| *k == tutorial.local_suite.local_agent.trim())
+                .unwrap_or(0),
+            _ => 0,
+        };
+        outcome.repaint = true;
+    }
+
+    pub(super) fn execute_palette_command(
+        &mut self,
+        item_idx: usize,
+        outcome: &mut ClientShellInput,
+    ) {
+        let Some(item) = render::velm_overlays::PALETTE_ITEMS.get(item_idx) else {
+            return;
+        };
+        self.overlay = None;
+        use render::velm_overlays::PaletteCommandId as Cmd;
+        match item.id {
+            Cmd::OpenRepos => self.launch_tool_tab("repos", "term-repos", outcome),
+            Cmd::OpenTokens => self.launch_tool_tab("tokens", "term-claude", outcome),
+            Cmd::OpenSql => self.launch_tool_tab("sql", "term-sql", outcome),
+            Cmd::OpenLocalAi => self.launch_tool_tab("ia-local", "term-ai doctor", outcome),
+            Cmd::OpenDashboardNow => self.launch_dashboard_split(true, true, outcome),
+            Cmd::OpenThemeSettings => {
+                self.open_settings_overlay();
+                self.select_settings_section(ClientSettingsSection::Theme, outcome);
+            }
+            Cmd::OpenLocalAiSettings => {
+                self.open_settings_overlay();
+                self.select_settings_section(ClientSettingsSection::LocalSuite, outcome);
+            }
+            Cmd::OpenIntegrations => {
+                self.open_settings_overlay();
+                self.select_settings_section(ClientSettingsSection::Integrations, outcome);
+            }
+            Cmd::OpenTutorial => self.open_tutorial_overlay(),
+            Cmd::SplitRight => {
+                self.record_binding(
+                    crate::input::KeybindMatch::Action(crate::input::KeybindAction::SplitVertical),
+                    outcome,
+                );
+            }
+            Cmd::SplitDown => {
+                self.record_binding(
+                    crate::input::KeybindMatch::Action(
+                        crate::input::KeybindAction::SplitHorizontal,
+                    ),
+                    outcome,
+                );
+            }
+            Cmd::OpenOverview => self.launch_tool_tab("velm", "velm overview", outcome),
+        }
+        outcome.repaint = true;
+    }
+
+    pub(super) fn launch_dashboard_split(
+        &mut self,
+        want_claude: bool,
+        want_repos: bool,
+        outcome: &mut ClientShellInput,
+    ) {
+        let Some(snapshot) = self.snapshot.as_deref() else {
+            return;
+        };
+        let workspace_id = snapshot.focused_workspace_id.clone();
+        let target_pane_id = snapshot
+            .panes
+            .iter()
+            .find(|p| p.focused)
+            .or_else(|| snapshot.panes.first())
+            .map(|p| p.pane_id.clone());
+
+        let has_claude = want_claude && suite_binary_installed("term-claude");
+        let has_repos = want_repos && suite_binary_installed("term-repos");
+        let (top_command, bottom_command) = match (has_claude, has_repos) {
+            (true, true) => ("term-claude".to_string(), Some("term-repos".to_string())),
+            (true, false) => ("term-claude".to_string(), None),
+            (false, true) => ("term-repos".to_string(), None),
+            (false, false) => return,
+        };
+
+        self.push_endpoint_method_with_kind(
+            crate::api::schema::Method::PaneSplit(crate::api::schema::PaneSplitParams {
+                workspace_id,
+                target_pane_id,
+                direction: crate::api::schema::SplitDirection::Right,
+                ratio: Some(0.58),
+                cwd: None,
+                focus: false,
+                right_click: Default::default(),
+                env: Default::default(),
+            }),
+            PendingEndpointKind::LaunchDashboardRight {
+                top_command,
+                bottom_command,
+            },
+            outcome,
+        );
+        outcome.repaint = true;
+    }
+
     pub(crate) fn take_local_startup_actions(&mut self) -> Vec<ClientShellAction> {
         if self.startup_suite_dispatched {
             return Vec::new();
@@ -1195,14 +1497,26 @@ impl ClientShellState {
             return Vec::new();
         }
 
-        let suite = crate::config::read_local_suite_settings();
+        let suite = crate::config::read_local_suite_settings_at(&self.config.local_config_path);
         let mut outcome = ClientShellInput::default();
         if suite.auto_open_suite {
-            if suite.repos_enabled {
-                self.launch_tool_tab("repos", "term-repos", &mut outcome);
-            }
-            if suite.claude_enabled {
-                self.launch_tool_tab("tokens", "term-claude", &mut outcome);
+            match suite.startup_layout.as_str() {
+                "dashboard" => {
+                    self.launch_dashboard_split(
+                        suite.claude_enabled,
+                        suite.repos_enabled,
+                        &mut outcome,
+                    );
+                }
+                "tabs" => {
+                    if suite.repos_enabled && suite_binary_installed("term-repos") {
+                        self.launch_tool_tab("repos", "term-repos", &mut outcome);
+                    }
+                    if suite.claude_enabled && suite_binary_installed("term-claude") {
+                        self.launch_tool_tab("tokens", "term-claude", &mut outcome);
+                    }
+                }
+                _ => {}
             }
         }
         let local_agent = suite.local_agent.trim();
@@ -1211,4 +1525,35 @@ impl ClientShellState {
         }
         outcome.actions
     }
+}
+
+fn suite_binary_installed(name: &str) -> bool {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if dir.join(name).is_file() {
+                return true;
+            }
+            #[cfg(windows)]
+            if dir.join(format!("{name}.exe")).is_file() {
+                return true;
+            }
+        }
+    }
+    let Some(path_var) = std::env::var_os("PATH") else {
+        return false;
+    };
+    for dir in std::env::split_paths(&path_var) {
+        if dir.join(name).is_file() {
+            return true;
+        }
+        #[cfg(windows)]
+        {
+            for ext in [".exe", ".cmd", ".bat"] {
+                if dir.join(format!("{name}{ext}")).is_file() {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }

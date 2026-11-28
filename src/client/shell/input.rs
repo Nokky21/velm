@@ -676,6 +676,13 @@ impl ClientShellState {
                     self.record_binding(binding, outcome);
                     return None;
                 }
+                if key.modifiers == crossterm::event::KeyModifiers::CONTROL
+                    && matches!(key.code, KeyCode::Char('k') | KeyCode::Char('K'))
+                {
+                    self.open_command_palette_overlay();
+                    outcome.repaint = true;
+                    return None;
+                }
                 if self.config.keybinds.matches_prefix(key) {
                     self.mode = ClientShellMode::Prefix;
                     outcome.repaint = true;

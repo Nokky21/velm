@@ -165,7 +165,7 @@ impl ClientShellState {
         self.config.palette = settings.original_palette;
     }
 
-    fn save_settings_edit(
+    pub(super) fn save_settings_edit(
         &mut self,
         edit: crate::config::ConfigEdit<'_>,
         outcome: &mut ClientShellInput,
@@ -295,11 +295,18 @@ impl ClientShellState {
                 )
             }
             4 => {
-                suite.auto_open_suite = !suite.auto_open_suite;
+                let next_layout = match suite.startup_layout.as_str() {
+                    "dashboard" => "tabs",
+                    "tabs" => "minimal",
+                    _ => "dashboard",
+                };
+                suite.startup_layout = next_layout.to_string();
+                suite.auto_open_suite = next_layout != "minimal";
                 let agent = suite.local_agent.clone();
                 self.save_settings_edit(
                     crate::config::ConfigEdit::TermStartup {
                         auto_open_suite: suite.auto_open_suite,
+                        startup_layout: next_layout,
                         local_agent: &agent,
                     },
                     outcome,
@@ -315,9 +322,11 @@ impl ClientShellState {
                     _ => "",
                 };
                 suite.local_agent = next_agent.to_string();
+                let layout = suite.startup_layout.clone();
                 self.save_settings_edit(
                     crate::config::ConfigEdit::TermStartup {
                         auto_open_suite: suite.auto_open_suite,
+                        startup_layout: &layout,
                         local_agent: next_agent,
                     },
                     outcome,
