@@ -3,106 +3,96 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>velm — Local-first terminal workspace in Rust</title>
-  <meta name="description" content="velm is a local-first Rust terminal multiplexer for macOS, Linux, and Windows with OSC 133 marks, an opt-in local suite (Git repos, Claude token monitor, read-only SQL, offline LLMs), and verifiable zero telemetry." />
-  <meta name="theme-color" content="#0d1017" />
+  <title>velm — A visual, private terminal for everyone</title>
+  <meta name="description" content="velm is a fast, visual terminal for Windows, macOS, and Linux with split panels, GitHub repos, AI token tracking, and zero tracking." />
+  <meta name="theme-color" content="#0d1117" />
   <link rel="canonical" href="https://nokky21.github.io/velm/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="velm" />
   <meta property="og:url" content="https://nokky21.github.io/velm/" />
-  <meta property="og:title" content="velm — Local-first terminal workspace in Rust" />
-  <meta property="og:description" content="Persistent workspaces, OSC 133 blocks, local LLMs, Git radar, Claude token monitor, and verifiable zero telemetry for macOS, Linux, and Windows." />
+  <meta property="og:title" content="velm — A visual, private terminal for everyone" />
+  <meta property="og:description" content="Your shell, GitHub repos, and AI agents side by side. Guided first-run tour, mouse-friendly, 100% private on your computer." />
   <meta property="og:image" content="https://nokky21.github.io/velm/og-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="velm — Local-first terminal workspace in Rust" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="velm — Local-first terminal workspace in Rust" />
-  <meta name="twitter:description" content="Persistent workspaces, local LLMs, Git, Claude token tracking, safe SQL, and verifiable zero telemetry." />
-  <meta name="twitter:image" content="https://nokky21.github.io/velm/og-card.png" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0d1017;
-      --bg-sub: #131823;
-      --bg-elev: #171e2c;
-      --bg-hover: #1d2638;
-      --line: #232c3f;
-      --line-strong: #33415c;
-      --ink: #f3f5f9;
-      --ink-2: #a5b0c4;
-      --ink-3: #6c7992;
-      --signal: #f5b942;
-      --ok: #34d399;
-      --sky: #60a5fa;
+      --bg: #0d1117;
+      --surface: #141a24;
+      --surface-2: #1a2230;
+      --border: #253042;
+      --border-strong: #35455f;
+      --ink: #f4f7fb;
+      --ink-2: #a9b6cb;
+      --ink-3: #73829b;
+      --amber: #f5b942;
+      --green: #34d399;
+      --blue: #60a5fa;
       --violet: #a78bfa;
-      --danger: #fb7185;
       --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      --r: 6px;
-      --pad-x: clamp(20px, 4.5vw, 72px);
+      --r: 10px;
+      --pad: clamp(20px, 5vw, 80px);
 
-      /* Authentic TUI theme tokens (velm default — vibrant slate + warm gold/emerald/sky) */
-      --t-bg: #111520;
-      --t-side: #0c0f18;
-      --t-bar: #161c2b;
-      --t-line: #263047;
-      --t-ink: #eef2fa;
-      --t-muted: #7c8aa6;
+      /* Preview themes */
+      --t-bg: #10151f;
+      --t-bar: #161d2b;
+      --t-side: #0c1018;
+      --t-border: #263248;
+      --t-ink: #edf2fa;
+      --t-muted: #7f8fa9;
       --t-accent: #f5b942;
-      --t-sel: #1f273a;
-      --t-ok: #34d399;
-      --t-warn: #f5b942;
-      --t-err: #fb7185;
+      --t-green: #34d399;
+      --t-blue: #60a5fa;
+      --t-sel: #1d2638;
     }
 
-    .tui[data-theme="catppuccin"] {
+    .preview[data-theme="tokyo"] {
+      --t-bg: #1a1b26;
+      --t-bar: #13141c;
+      --t-side: #15161f;
+      --t-border: #2a2f45;
+      --t-ink: #c8d3f5;
+      --t-muted: #6b76a3;
+      --t-accent: #7aa2f7;
+      --t-green: #9ece6a;
+      --t-blue: #7dcfff;
+      --t-sel: #24283b;
+    }
+    .preview[data-theme="catppuccin"] {
       --t-bg: #1e1e2e;
-      --t-side: #181825;
       --t-bar: #11111b;
-      --t-line: #313244;
+      --t-side: #181825;
+      --t-border: #313244;
       --t-ink: #cdd6f4;
       --t-muted: #7f849c;
-      --t-accent: #89b4fa;
-      --t-sel: #26293d;
-      --t-ok: #a6e3a1;
-      --t-warn: #f9e2af;
-      --t-err: #f38ba8;
+      --t-accent: #f9e2af;
+      --t-green: #a6e3a1;
+      --t-blue: #89b4fa;
+      --t-sel: #27293d;
     }
-    .tui[data-theme="tokyo-night"] {
-      --t-bg: #1a1b26;
-      --t-side: #16161e;
-      --t-bar: #13141c;
-      --t-line: #292e42;
-      --t-ink: #c0caf5;
-      --t-muted: #565f89;
-      --t-accent: #7aa2f7;
-      --t-sel: #24283b;
-      --t-ok: #9ece6a;
-      --t-warn: #e0af68;
-      --t-err: #f7768e;
-    }
-    .tui[data-theme="nord"] {
+    .preview[data-theme="nord"] {
       --t-bg: #2e3440;
+      --t-bar: #232832;
       --t-side: #272c36;
-      --t-bar: #22262f;
-      --t-line: #3b4252;
+      --t-border: #3d4657;
       --t-ink: #eceff4;
-      --t-muted: #818fa5;
+      --t-muted: #8f9bb3;
       --t-accent: #88c0d0;
-      --t-sel: #353c4a;
-      --t-ok: #a3be8c;
-      --t-warn: #ebcb8b;
-      --t-err: #bf616a;
+      --t-green: #a3be8c;
+      --t-blue: #81a1c1;
+      --t-sel: #373f4e;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
     html {
-      scroll-behavior: smooth;
       color-scheme: dark;
+      scroll-behavior: smooth;
       background: var(--bg);
       color: var(--ink);
       font-family: var(--font-sans);
@@ -119,1618 +109,853 @@
       content: "";
       display: block;
       height: 3px;
-      width: 100%;
-      background: linear-gradient(90deg, var(--signal) 0%, var(--ok) 48%, var(--sky) 100%);
+      background: linear-gradient(90deg, var(--amber), var(--green), var(--blue));
     }
     a { color: inherit; text-decoration: none; }
-    button { font: inherit; color: inherit; cursor: pointer; background: none; border: none; padding: 0; }
+    button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
     code, pre, kbd { font-family: var(--font-mono); }
 
-    /* Full-width edge-to-edge architectural frame */
-    .rail {
-      width: 100%;
-      min-height: 100vh;
-    }
-
-    /* Top Header */
-    .topbar {
+    /* Header */
+    .header {
       position: sticky;
       top: 0;
-      z-index: 40;
-      background: rgba(13, 16, 23, 0.92);
+      z-index: 30;
+      background: rgba(13, 17, 23, 0.9);
       backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--line);
+      border-bottom: 1px solid var(--border);
     }
-    .topbar-inner {
+    .header-in {
       width: 100%;
-      height: 60px;
-      padding: 0 var(--pad-x);
+      padding: 0 var(--pad);
+      height: 64px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 20px;
     }
-    .wordmark {
-      font-family: var(--font-mono);
-      font-weight: 600;
-      font-size: 16px;
-      letter-spacing: -0.02em;
+    .brand {
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      color: var(--ink);
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 17px;
     }
-    .wordmark::before {
-      content: "";
-      width: 9px;
-      height: 9px;
-      border-radius: 2px;
-      background: var(--signal);
-      display: inline-block;
+    .brand-mark {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      background: var(--amber);
     }
-    .wordmark-ver {
-      font-size: 11px;
-      color: var(--ok);
-      background: rgba(52, 211, 153, 0.1);
-      border: 1px solid rgba(52, 211, 153, 0.28);
-      border-radius: 4px;
-      padding: 1px 7px;
+    .brand-ver {
+      font-size: 11.5px;
       font-weight: 500;
+      color: var(--green);
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      border-radius: 99px;
+      padding: 2px 9px;
     }
     .nav {
       display: flex;
       align-items: center;
       gap: 28px;
-      font-family: var(--font-mono);
-      font-size: 13px;
+      font-size: 14px;
       color: var(--ink-2);
     }
-    .nav a { transition: color 0.14s ease; }
-    .nav a:hover { color: var(--signal); }
-    .topbar-right {
+    .nav a:hover { color: var(--ink); }
+    .header-actions {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
-    .lang-switch {
+    .lang {
       display: inline-flex;
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
       overflow: hidden;
-      font-family: var(--font-mono);
-      font-size: 11.5px;
-      background: var(--bg-sub);
-    }
-    .lang-btn {
-      padding: 5px 10px;
-      color: var(--ink-3);
-      transition: background 0.12s ease, color 0.12s ease;
-    }
-    .lang-btn[aria-pressed="true"] {
-      background: var(--signal);
-      color: #0d1017;
-      font-weight: 600;
-    }
-    .gh-link {
+      background: var(--surface);
       font-family: var(--font-mono);
       font-size: 12px;
+    }
+    .lang button {
+      padding: 5px 10px;
+      color: var(--ink-3);
+    }
+    .lang button[aria-pressed="true"] {
+      background: var(--amber);
+      color: #0d1117;
+      font-weight: 600;
+    }
+    .btn-ghost {
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--surface);
       color: var(--ink);
-      background: var(--bg-elev);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r);
-      padding: 6px 13px;
-      transition: border-color 0.14s ease, color 0.14s ease;
     }
-    .gh-link:hover { color: var(--sky); border-color: var(--sky); }
-
-    /* Bands */
-    .band {
-      padding: 64px var(--pad-x);
-      border-bottom: 1px solid var(--line);
-      background: linear-gradient(180deg, rgba(23, 30, 44, 0.55) 0%, rgba(13, 16, 23, 0) 100%);
-    }
-    .band-tight { padding: 48px var(--pad-x); border-bottom: 1px solid var(--line); }
-    .band-flush { padding: 0; border-bottom: 1px solid var(--line); }
+    .btn-ghost:hover { border-color: var(--blue); color: var(--blue); }
 
     /* Hero */
-    .hero-grid {
+    .hero {
+      width: 100%;
+      padding: clamp(36px, 4.5vw, 60px) var(--pad) 34px;
+      background: linear-gradient(180deg, rgba(26, 34, 48, 0.55) 0%, rgba(13, 17, 23, 0) 100%);
       display: grid;
-      grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
-      gap: clamp(28px, 4vw, 64px);
-      align-items: end;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      gap: clamp(28px, 4vw, 56px);
+      align-items: center;
+    }
+    .hero-top {
+      min-width: 0;
     }
     h1 {
-      margin: 0 0 18px;
-      font-size: clamp(36px, 4.4vw, 60px);
-      line-height: 1.04;
-      letter-spacing: -0.04em;
+      margin: 0 0 14px;
+      font-size: clamp(34px, 4.1vw, 56px);
+      line-height: 1.06;
+      letter-spacing: -0.035em;
       font-weight: 700;
-      color: var(--ink);
     }
-    .lead {
+    .hero-sub {
       margin: 0;
-      font-size: 17px;
-      line-height: 1.65;
+      font-size: clamp(16px, 1.35vw, 19px);
+      line-height: 1.6;
       color: var(--ink-2);
-      max-width: 66ch;
+      max-width: 52ch;
     }
-    .hero-meta {
-      font-family: var(--font-mono);
-      font-size: 12.5px;
-      color: var(--ink-3);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      background: var(--bg-sub);
-      border: 1px solid var(--line);
-      border-left: 3px solid var(--signal);
-      border-radius: var(--r);
-      padding: 18px 22px;
-    }
-    .hero-meta div { display: flex; justify-content: space-between; gap: 16px; }
-    .hero-meta span:last-child { color: var(--ink); text-align: right; font-weight: 500; }
-    .hero-meta div:nth-child(1) span:last-child { color: var(--sky); }
-    .hero-meta div:nth-child(2) span:last-child { color: var(--signal); }
-    .hero-meta div:nth-child(3) span:last-child { color: var(--ok); }
-    .hero-meta div:nth-child(4) span:last-child { color: var(--violet); }
 
-    /* Install Strip */
-    .install-strip {
-      margin-top: 38px;
-      border: 1px solid var(--line-strong);
+    /* Simple Install Box */
+    .install-col { min-width: 0; }
+    .install-box {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
       border-radius: var(--r);
-      background: var(--bg-sub);
       overflow: hidden;
     }
-    .install-tabs {
+    .os-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 1px solid var(--line);
-      padding: 0 16px;
       gap: 12px;
-      background: var(--bg-elev);
+      padding: 0 16px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
     }
-    .tab-row {
+    .os-tabs {
       display: flex;
       gap: 6px;
       overflow-x: auto;
       overflow-y: hidden;
       scrollbar-width: none;
-      min-width: 0;
     }
-    .tab-row::-webkit-scrollbar,
-    .tui-tabs::-webkit-scrollbar { display: none; }
+    .os-tabs::-webkit-scrollbar { display: none; }
     .os-tab {
-      font-family: var(--font-mono);
-      font-size: 12.5px;
+      padding: 12px 14px 10px;
+      font-size: 13.5px;
+      font-weight: 500;
       color: var(--ink-3);
-      padding: 11px 12px 9px;
       border-bottom: 2px solid transparent;
       white-space: nowrap;
-      flex-shrink: 0;
-      transition: color 0.14s ease, border-color 0.14s ease;
     }
     .os-tab:hover { color: var(--ink); }
     .os-tab[aria-selected="true"] {
-      color: var(--signal);
-      border-bottom-color: var(--signal);
-      font-weight: 600;
+      color: var(--amber);
+      border-bottom-color: var(--amber);
     }
-    .install-note {
+    .os-badge {
       font-family: var(--font-mono);
-      font-size: 11.5px;
-      color: var(--ok);
+      font-size: 12px;
+      color: var(--green);
       white-space: nowrap;
     }
-    .install-cmd-row {
+    .cmd-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      padding: 16px 18px;
-      min-width: 0;
+      gap: 16px;
+      padding: 18px 20px;
     }
-    .install-cmd {
+    .cmd-code {
       margin: 0;
       flex: 1 1 auto;
       min-width: 0;
       overflow-x: auto;
       white-space: nowrap;
-      font-size: 13.5px;
-      color: var(--sky);
+      font-size: 14.5px;
+      color: var(--blue);
     }
-    .install-cmd .p { color: var(--signal); margin-right: 10px; user-select: none; font-weight: 600; }
-    .copy-btn {
+    .cmd-code .prompt { color: var(--amber); margin-right: 10px; user-select: none; }
+    .btn-copy {
       flex-shrink: 0;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--ink);
-      background: var(--bg-elev);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r);
-      padding: 6px 13px;
-      transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+      padding: 9px 18px;
+      border-radius: 8px;
+      background: var(--amber);
+      color: #0d1117;
+      font-weight: 600;
+      font-size: 13.5px;
+      transition: opacity 0.14s ease, background 0.14s ease;
     }
-    .copy-btn:hover { color: var(--signal); border-color: var(--signal); }
-    .copy-btn.ok { color: #0d1017; background: var(--ok); border-color: var(--ok); font-weight: 600; }
+    .btn-copy:hover { opacity: 0.9; }
+    .btn-copy.ok { background: var(--green); }
+    .install-foot {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 13.5px;
+      color: var(--ink-3);
+    }
+    .install-foot a { color: var(--blue); }
+    .install-foot a:hover { text-decoration: underline; }
 
-    /* Authentic TUI Window */
-    .tui-band {
-      padding: 40px var(--pad-x) 52px;
-      border-bottom: 1px solid var(--line);
-      background: #090c12;
+    /* Visual Terminal Preview */
+    .preview-wrap {
+      width: 100%;
+      padding: 12px var(--pad) 64px;
     }
-    .tui-bar-meta {
+    .preview-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 14px;
       flex-wrap: wrap;
-      margin-bottom: 16px;
-      font-family: var(--font-mono);
-      font-size: 12px;
+      margin-bottom: 14px;
+    }
+    .preview-label {
+      font-size: 14px;
       color: var(--ink-2);
     }
-    .theme-row {
+    .themes {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       flex-wrap: wrap;
     }
-    .theme-btn {
-      font-family: var(--font-mono);
-      font-size: 11.5px;
+    .theme-pill {
+      padding: 5px 12px;
+      border-radius: 99px;
+      font-size: 12.5px;
+      font-weight: 500;
       color: var(--ink-2);
-      padding: 4px 10px;
-      border: 1px solid var(--line);
-      border-radius: var(--r);
-      background: var(--bg-sub);
+      background: var(--surface);
+      border: 1px solid var(--border);
     }
-    .theme-btn:hover { color: var(--ink); border-color: var(--line-strong); }
-    .theme-btn[aria-pressed="true"] {
-      color: #0d1017;
-      border-color: var(--signal);
-      background: var(--signal);
+    .theme-pill:hover { color: var(--ink); border-color: var(--border-strong); }
+    .theme-pill[aria-pressed="true"] {
+      background: var(--amber);
+      border-color: var(--amber);
+      color: #0d1117;
       font-weight: 600;
     }
 
-    .tui {
-      border: 1px solid var(--t-line);
-      border-radius: var(--r);
+    .preview {
+      width: 100%;
+      border: 1px solid var(--t-border);
+      border-radius: 12px;
       background: var(--t-bg);
       color: var(--t-ink);
       font-family: var(--font-mono);
       font-size: 13px;
-      line-height: 1.58;
       overflow: hidden;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
       transition: background 0.18s ease, border-color 0.18s ease;
     }
-    .tui-titlebar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 9px 16px;
-      background: var(--t-bar);
-      border-bottom: 1px solid var(--t-line);
-      font-size: 12px;
-      color: var(--t-muted);
-    }
-    .tui-tabs {
-      display: flex;
-      gap: 4px;
-      overflow-x: auto;
-      min-width: 0;
-    }
-    .tui-tab {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--t-muted);
-      padding: 3px 11px;
-      border-radius: 4px;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .tui-tab:hover { color: var(--t-ink); background: rgba(255,255,255,0.04); }
-    .tui-tab[aria-selected="true"] {
-      color: var(--t-ink);
-      background: var(--t-sel);
-      box-shadow: inset 0 -2px 0 var(--t-accent);
-      font-weight: 500;
-    }
-
-    .tui-body {
-      display: grid;
-      grid-template-columns: 240px minmax(0, 1fr);
-      min-height: 430px;
-    }
-    .tui-sidebar {
-      background: var(--t-side);
-      border-right: 1px solid var(--t-line);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 12px 0;
-      font-size: 12.5px;
-    }
-    .tui-sec-head {
-      font-size: 11px;
-      color: var(--t-muted);
-      padding: 3px 14px 7px;
-      display: flex;
-      justify-content: space-between;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .tui-ws-btn, .tui-dock-btn {
-      width: 100%;
-      text-align: left;
-      padding: 5px 14px;
-      font-family: var(--font-mono);
-      font-size: 12.5px;
-      color: var(--t-muted);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-    .tui-ws-btn:hover, .tui-dock-btn:hover { color: var(--t-ink); background: rgba(255,255,255,0.04); }
-    .tui-ws-btn[aria-selected="true"] {
-      color: var(--t-ink);
-      background: var(--t-sel);
-      border-left: 2px solid var(--t-accent);
-      padding-left: 12px;
-    }
-    .tui-dock-btn[aria-selected="true"] {
-      color: var(--t-accent);
-      background: var(--t-sel);
-      border-left: 2px solid var(--t-accent);
-      padding-left: 12px;
-    }
-    .tui-divider {
-      border-top: 1px solid var(--t-line);
-      margin: 10px 0;
-    }
-    .tui-agent-row {
-      padding: 4px 14px;
-      font-size: 12px;
-      color: var(--t-muted);
-      display: flex;
-      justify-content: space-between;
-    }
-    .t-ok { color: var(--t-ok); }
-    .t-accent { color: var(--t-accent); }
-    .t-warn { color: var(--t-warn); }
-    .t-err { color: var(--t-err); }
-    .t-muted { color: var(--t-muted); }
-
-    .tui-pane-area {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
-    .tui-screen {
-      flex: 1 1 auto;
-      padding: 20px 24px;
-      overflow-x: auto;
-      min-width: 0;
-    }
-    .tui-split {
-      display: grid;
-      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-      gap: 0;
-      border: 1px solid var(--t-line);
-      border-radius: 4px;
-    }
-    .tui-split > div {
-      padding: 14px 18px;
-      min-width: 0;
-    }
-    .tui-split > div:first-child {
-      border-right: 1px solid var(--t-line);
-    }
-    .tui-pane-hdr {
-      font-size: 11.5px;
-      color: var(--t-muted);
-      border-bottom: 1px solid var(--t-line);
-      padding-bottom: 7px;
-      margin-bottom: 12px;
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .tui-pre {
-      margin: 0;
-      white-space: pre-wrap;
-      word-break: break-word;
-      font-size: 12.6px;
-      line-height: 1.65;
-    }
-    .tui-tbl {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12.5px;
-    }
-    .tui-tbl th {
-      text-align: left;
-      color: var(--t-muted);
-      font-weight: 500;
-      padding: 6px 10px 8px;
-      border-bottom: 1px solid var(--t-line);
-      font-size: 11.5px;
-    }
-    .tui-tbl td {
-      padding: 7px 10px;
-      border-bottom: 1px solid rgba(255,255,255,0.05);
-    }
-    .tui-tbl tr.hi td { background: var(--t-sel); }
-
-    .tui-sql-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      padding: 8px 12px;
-      border: 1px solid var(--t-line);
-      border-radius: 4px;
-      background: var(--t-bar);
-      margin-bottom: 12px;
-      font-size: 12px;
-    }
-    .tui-inline-btn {
-      font-family: var(--font-mono);
-      font-size: 11.5px;
-      border: 1px solid var(--t-line);
-      padding: 3px 10px;
-      border-radius: 4px;
-      color: var(--t-ink);
-      background: rgba(255,255,255,0.03);
-    }
-    .tui-inline-btn:hover { border-color: var(--t-accent); color: var(--t-accent); }
-
-    .tui-prompt-bar {
+    .pv-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       padding: 10px 16px;
-      border-top: 1px solid var(--t-line);
       background: var(--t-bar);
+      border-bottom: 1px solid var(--t-border);
       flex-wrap: wrap;
     }
-    .tui-input-group {
+    .pv-dots { display: inline-flex; align-items: center; gap: 7px; }
+    .pv-dots i { width: 10px; height: 10px; border-radius: 50%; display: block; opacity: 0.85; }
+    .pv-tabs { display: flex; align-items: center; gap: 6px; }
+    .pv-tab {
+      padding: 3px 10px;
+      border-radius: 5px;
+      font-size: 12px;
+      color: var(--t-muted);
+    }
+    .pv-tab.active {
+      background: var(--t-sel);
+      color: var(--t-ink);
+      box-shadow: inset 0 -2px 0 var(--t-accent);
+    }
+    .pv-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex: 1 1 220px;
-      min-width: 0;
-    }
-    .tui-input {
-      width: 100%;
-      background: transparent;
-      border: none;
-      outline: none;
-      font-family: var(--font-mono);
-      font-size: 12.5px;
-      color: var(--t-ink);
-    }
-    .tui-input::placeholder { color: var(--t-muted); }
-    .tui-hints {
-      display: flex;
       gap: 6px;
       flex-wrap: wrap;
     }
-    .tui-hint-btn {
-      font-family: var(--font-mono);
+    .pv-chip {
+      padding: 3px 9px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--t-ink);
+    }
+    .pv-chip.hi {
+      color: var(--t-accent);
+      border: 1px solid rgba(245, 185, 66, 0.35);
+    }
+
+    /* Authentic Option B Split Dashboard */
+    .pv-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      min-height: 410px;
+    }
+    .pv-left {
+      padding: 20px 24px;
+      border-right: 1px solid var(--t-border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .pv-right {
+      display: grid;
+      grid-template-rows: 1fr 1fr;
+    }
+    .pv-panel {
+      padding: 16px 20px;
+    }
+    .pv-panel:first-child {
+      border-bottom: 1px solid var(--t-border);
+    }
+    .pv-panel-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       font-size: 11.5px;
       color: var(--t-muted);
-      padding: 3px 9px;
-      border: 1px solid var(--t-line);
-      border-radius: 4px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--t-border);
     }
-    .tui-hint-btn:hover { color: var(--t-accent); border-color: var(--t-accent); }
-
-    /* Editorial Full-Width Feature Grid */
-    .sec-head {
-      padding: 52px var(--pad-x) 34px;
-      border-bottom: 1px solid var(--line);
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 24px;
-      flex-wrap: wrap;
-      background: linear-gradient(180deg, rgba(19, 24, 35, 0.7) 0%, transparent 100%);
-    }
-    .sec-idx {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--signal);
-      margin-bottom: 8px;
-      display: block;
-      font-weight: 500;
-      letter-spacing: 0.04em;
-    }
-    #install .sec-idx { color: var(--sky); }
-    #privacy .sec-idx { color: var(--ok); }
-    #config .sec-idx { color: var(--violet); }
-    h2 {
-      margin: 0;
-      font-size: clamp(26px, 2.8vw, 38px);
-      line-height: 1.12;
-      letter-spacing: -0.03em;
-      font-weight: 700;
-    }
-    .sec-note {
-      margin: 0;
-      font-size: 15px;
-      color: var(--ink-2);
-      max-width: 52ch;
-    }
-
-    .hairline-grid-2 {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .cell {
-      padding: 34px clamp(24px, 3vw, 44px);
-      border-bottom: 1px solid var(--line);
-      border-right: 1px solid var(--line);
-      min-width: 0;
-      transition: background 0.16s ease;
-    }
-    .cell:hover { background: rgba(23, 30, 44, 0.55); }
-    .hairline-grid-2 .cell:nth-child(3n) { border-right: none; }
-    .hairline-grid-2 .cell:nth-last-child(-n+3) { border-bottom: none; }
-    .cell-num {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      font-weight: 600;
-      margin-bottom: 14px;
-      display: inline-block;
+    .pv-badge {
       padding: 2px 8px;
       border-radius: 4px;
-      background: rgba(245, 185, 66, 0.1);
-      color: var(--signal);
-      border: 1px solid rgba(245, 185, 66, 0.25);
-    }
-    .cell:nth-child(2) .cell-num { background: rgba(96, 165, 250, 0.1); color: var(--sky); border-color: rgba(96, 165, 250, 0.28); }
-    .cell:nth-child(3) .cell-num { background: rgba(52, 211, 153, 0.1); color: var(--ok); border-color: rgba(52, 211, 153, 0.28); }
-    .cell:nth-child(4) .cell-num { background: rgba(167, 139, 250, 0.1); color: var(--violet); border-color: rgba(167, 139, 250, 0.28); }
-    .cell:nth-child(5) .cell-num { background: rgba(251, 113, 133, 0.1); color: var(--danger); border-color: rgba(251, 113, 133, 0.28); }
-    .cell:nth-child(6) .cell-num { background: rgba(52, 211, 153, 0.1); color: var(--ok); border-color: rgba(52, 211, 153, 0.28); }
-    .cell h3 {
-      margin: 0 0 10px;
-      font-size: 19px;
-      letter-spacing: -0.02em;
       font-weight: 600;
-      color: var(--ink);
+      font-size: 11px;
+      background: var(--t-sel);
+      color: var(--t-accent);
     }
-    .cell p {
-      margin: 0 0 20px;
-      font-size: 14.5px;
-      color: var(--ink-2);
+    .pv-pre {
+      margin: 0;
+      white-space: pre-wrap;
+      line-height: 1.7;
+      font-size: 12.8px;
     }
-    .cell-cmd {
-      display: inline-block;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--sky);
-      background: var(--bg-sub);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r);
-      padding: 5px 11px;
-    }
-
-    /* Install & Platform Matrix */
-    .dl-bar {
+    .pv-row {
       display: flex;
-      padding: 0 var(--pad-x);
-      border-bottom: 1px solid var(--line);
-      overflow-x: auto;
-      background: var(--bg-sub);
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 8px;
+      border-radius: 5px;
+      font-size: 12.2px;
     }
-    .dl-os-btn {
-      font-family: var(--font-mono);
-      font-size: 13px;
+    .pv-row.sel { background: var(--t-sel); }
+    .c-ok { color: var(--t-green); }
+    .c-ac { color: var(--t-accent); }
+    .c-bl { color: var(--t-blue); }
+    .c-mu { color: var(--t-muted); }
+
+    /* Simple 3-Card Benefits */
+    .section {
+      width: 100%;
+      padding: 68px var(--pad);
+      border-top: 1px solid var(--border);
+    }
+    .sec-title {
+      margin: 0 0 12px;
+      font-size: clamp(26px, 3vw, 38px);
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+    .sec-sub {
+      margin: 0 0 40px;
+      font-size: 16.5px;
       color: var(--ink-2);
-      padding: 15px 24px;
-      border-right: 1px solid var(--line);
-      white-space: nowrap;
-      flex-shrink: 0;
+      max-width: 56ch;
     }
-    .dl-os-btn:first-child { border-left: 1px solid var(--line); }
-    .dl-os-btn:hover { color: var(--ink); background: var(--bg-elev); }
-    .dl-os-btn[aria-selected="true"] {
-      color: var(--sky);
-      background: var(--bg);
-      box-shadow: inset 0 -2px 0 var(--sky);
-      font-weight: 600;
-    }
-    .dl-steps {
+    .cards-3 {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      border-bottom: 1px solid var(--line);
-      padding: 0 var(--pad-x);
+      gap: 24px;
     }
-    .dl-step {
-      padding: 28px 28px;
-      border-right: 1px solid var(--line);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      min-width: 0;
-    }
-    .dl-step:first-child { padding-left: 0; }
-    .dl-step:last-child { border-right: none; padding-right: 0; }
-    .dl-step h3 { margin: 0; font-size: 16px; font-weight: 600; }
-    .dl-step p { margin: 0; font-size: 14px; color: var(--ink-2); }
-    .code-line {
-      margin-top: auto;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      border: 1px solid var(--line-strong);
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: var(--r);
-      background: var(--bg-sub);
-      padding: 9px 12px;
-      min-width: 0;
-    }
-    .code-line pre {
-      margin: 0;
-      flex: 1 1 auto;
-      min-width: 0;
-      overflow-x: auto;
-      font-size: 12px;
-      white-space: nowrap;
-      color: var(--sky);
-    }
-
-    /* Spec Table */
-    .spec-wrap {
-      overflow-x: auto;
-      padding: 28px var(--pad-x) 40px;
-    }
-    .spec-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-family: var(--font-mono);
-      font-size: 12.5px;
-    }
-    .spec-table th {
-      text-align: left;
-      color: var(--ink-3);
-      font-weight: 500;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--line-strong);
-      white-space: nowrap;
-    }
-    .spec-table td {
-      padding: 12px;
-      border-bottom: 1px solid var(--line);
-      color: var(--ink-2);
-      white-space: nowrap;
-    }
-    .spec-table tbody tr:hover td { background: rgba(23, 30, 44, 0.5); }
-    .spec-table td:first-child { color: var(--ink); font-weight: 500; }
-    .spec-table a { color: var(--sky); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(96, 165, 250, 0.4); }
-    .spec-table a:hover { color: var(--signal); text-decoration-color: var(--signal); }
-
-    /* Privacy 2-col */
-    .priv-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    }
-    .priv-col { padding: 36px var(--pad-x); min-width: 0; }
-    .priv-col:first-child { border-right: 1px solid var(--line); }
-    .priv-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
+      padding: 28px;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 12px;
     }
-    .priv-list li {
-      padding-left: 14px;
-      border-left: 2px solid var(--ok);
+    .card-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 600;
     }
-    .priv-list li strong {
-      display: block;
+    .i-amber { background: rgba(245, 185, 66, 0.14); color: var(--amber); }
+    .i-blue  { background: rgba(96, 165, 250, 0.14); color: var(--blue); }
+    .i-green { background: rgba(52, 211, 153, 0.14); color: var(--green); }
+    .card h3 {
+      margin: 4px 0 0;
+      font-size: 19px;
+      letter-spacing: -0.015em;
+    }
+    .card p {
+      margin: 0;
       font-size: 15px;
-      margin-bottom: 4px;
-      color: var(--ink);
-    }
-    .priv-list li span { font-size: 14px; color: var(--ink-2); }
-    .audit-box {
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r);
-      background: #090c12;
-      padding: 20px 24px;
-      font-family: var(--font-mono);
-      font-size: 12.5px;
-      line-height: 1.75;
-      color: var(--ink-2);
-      overflow-x: auto;
-    }
-
-    /* Keybinds + Config */
-    .keys-tbl {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-    }
-    .keys-tbl td {
-      padding: 10px 0;
-      border-bottom: 1px solid var(--line);
       color: var(--ink-2);
     }
-    .keys-tbl td:last-child { text-align: right; }
-    kbd {
-      font-size: 12px;
-      color: var(--signal);
-      background: var(--bg-elev);
-      border: 1px solid var(--line-strong);
-      border-radius: 4px;
-      padding: 3px 8px;
-      white-space: nowrap;
-    }
 
-    .cfg-checks {
+    /* 3 Simple Steps */
+    .steps {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+    }
+    .step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 26px 28px;
+      display: flex;
+      flex-direction: column;
       gap: 10px;
-      margin-bottom: 16px;
     }
-    .cfg-chk {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 10px 12px;
-      border: 1px solid var(--line);
-      border-radius: var(--r);
-      background: var(--bg-sub);
+    .step-n {
       font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--amber);
+    }
+    .step h3 { margin: 0; font-size: 18px; }
+    .step p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+    .step kbd, .step code {
+      display: inline-block;
+      margin-top: 8px;
+      align-self: flex-start;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      color: var(--blue);
       font-size: 12.5px;
-      color: var(--ink);
-      cursor: pointer;
-    }
-    .cfg-chk:hover { border-color: var(--line-strong); }
-    .cfg-chk input { accent-color: var(--signal); }
-    .cfg-out {
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r);
-      background: #090c12;
-      overflow: hidden;
-    }
-    .cfg-out-hdr {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 9px 14px;
-      border-bottom: 1px solid var(--line);
-      background: var(--bg-elev);
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--violet);
-    }
-    .cfg-out pre {
-      margin: 0;
-      padding: 16px;
-      font-size: 12.5px;
-      line-height: 1.65;
-      color: var(--ink);
-      overflow-x: auto;
     }
 
     /* Footer */
-    footer {
-      padding: 30px var(--pad-x);
+    .footer {
+      width: 100%;
+      padding: 32px var(--pad);
+      border-top: 1px solid var(--border);
+      background: var(--surface);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
       flex-wrap: wrap;
-      font-family: var(--font-mono);
-      font-size: 12.5px;
+      font-size: 13.5px;
       color: var(--ink-3);
-      background: var(--bg-sub);
     }
-    .foot-links { display: flex; gap: 20px; flex-wrap: wrap; }
-    .foot-links a:hover { color: var(--signal); }
+    .footer-links { display: flex; gap: 22px; flex-wrap: wrap; }
+    .footer-links a:hover { color: var(--amber); }
 
-    @media (max-width: 1180px) {
-      .hairline-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .hairline-grid-2 .cell:nth-child(3n) { border-right: 1px solid var(--line); }
-      .hairline-grid-2 .cell:nth-child(2n) { border-right: none; }
-      .hairline-grid-2 .cell:nth-last-child(-n+3) { border-bottom: 1px solid var(--line); }
-      .hairline-grid-2 .cell:nth-last-child(-n+2) { border-bottom: none; }
-    }
-
-    @media (max-width: 900px) {
+    @media (max-width: 960px) {
       .nav { display: none; }
-      .dl-bar, .dl-steps { padding: 0; }
-      .dl-os-btn:first-child { border-left: none; }
-      .dl-step:first-child { padding-left: 18px; }
-      .dl-step:last-child { padding-right: 18px; }
-      .hero-grid,
-      .tui-body,
-      .tui-split,
-      .hairline-grid-2,
-      .dl-steps,
-      .priv-grid,
-      .cfg-checks {
-        grid-template-columns: minmax(0, 1fr);
-      }
-      .hairline-grid-2 .cell,
-      .dl-step,
-      .priv-col:first-child,
-      .tui-split > div:first-child {
-        border-right: none;
-      }
-      .hairline-grid-2 .cell:nth-last-child(-n+3),
-      .hairline-grid-2 .cell:nth-last-child(-n+2) { border-bottom: 1px solid var(--line); }
-      .hairline-grid-2 .cell:last-child { border-bottom: none; }
-      .dl-step { border-bottom: 1px solid var(--line); padding: 24px 18px; }
-      .dl-step:last-child { border-bottom: none; }
-      .priv-col:first-child { border-bottom: 1px solid var(--line); }
-      .tui-split > div:first-child { border-bottom: 1px solid var(--t-line); }
-      .tui-sidebar { border-right: none; border-bottom: 1px solid var(--t-line); }
-      .install-note { display: none; }
+      .hero, .pv-grid, .cards-3, .steps { grid-template-columns: minmax(0, 1fr); }
+      .pv-left { border-right: none; border-bottom: 1px solid var(--t-border); }
+      .os-badge { display: none; }
+      .cmd-row { flex-direction: column; align-items: stretch; }
+      .btn-copy { width: 100%; }
     }
   </style>
 </head>
 <body id="top">
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="wordmark" href="#top">
+  <header class="header">
+    <div class="header-in">
+      <a class="brand" href="#top">
+        <span class="brand-mark"></span>
         <span>velm</span>
-        <span class="wordmark-ver">v0.2.0</span>
+        <span class="brand-ver">v0.2.0</span>
       </a>
-      <nav class="nav" aria-label="Main navigation">
-        <a href="#terminal" data-i18n="nav_tui">tui</a>
-        <a href="#features" data-i18n="nav_features">features</a>
-        <a href="#install" data-i18n="nav_install">install</a>
-        <a href="#privacy" data-i18n="nav_privacy">privacy</a>
-        <a href="#config" data-i18n="nav_config">config</a>
+      <nav class="nav" aria-label="Navigation">
+        <a href="#preview" data-i18n="nav_preview">Preview</a>
+        <a href="#why" data-i18n="nav_why">Why velm</a>
+        <a href="#start" data-i18n="nav_start">Get started</a>
       </nav>
-      <div class="topbar-right">
-        <div class="lang-switch" role="group" aria-label="Language">
-          <button class="lang-btn" type="button" data-lang="en" aria-pressed="true">EN</button>
-          <button class="lang-btn" type="button" data-lang="es" aria-pressed="false">ES</button>
+      <div class="header-actions">
+        <div class="lang" role="group" aria-label="Language">
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="es" aria-pressed="false">ES</button>
         </div>
-        <a class="gh-link" href="https://github.com/Nokky21/velm" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="btn-ghost" href="https://github.com/Nokky21/velm" target="_blank" rel="noopener">GitHub ↗</a>
       </div>
     </div>
   </header>
 
-  <div class="rail">
+  <main>
     <!-- HERO -->
-    <section class="band">
-      <div class="hero-grid">
-        <div>
-          <h1 data-i18n="hero_title">The local-first terminal workspace.</h1>
-          <p class="lead" data-i18n="hero_lead">
-            Persistent workspaces, split panes, and OSC 133 command blocks in Rust — with an opt-in local suite for Git repos, Claude token tracking, read-only SQL, and offline LLMs. Zero telemetry, verifiable in CI.
-          </p>
-        </div>
-        <div class="hero-meta">
-          <div><span data-i18n="meta_platforms_k">platforms</span><span>macOS · Linux · Windows</span></div>
-          <div><span data-i18n="meta_engine_k">runtime</span><span>Rust · libghostty-vt</span></div>
-          <div><span data-i18n="meta_telemetry_k">telemetry</span><span style="color:var(--ok);">0 external sockets</span></div>
-          <div><span data-i18n="meta_license_k">license</span><span>Apache-2.0 (herdr fork)</span></div>
-        </div>
+    <section class="hero">
+      <div class="hero-top">
+        <h1 data-i18n="hero_title">Your terminal, finally clear and ready to use.</h1>
+        <p class="hero-sub" data-i18n="hero_sub">
+          Open velm and get your shell, GitHub repos, and AI token monitor side by side — with clickable controls, a guided first-run tour, and 100% local privacy.
+        </p>
       </div>
 
-      <div class="install-strip">
-        <div class="install-tabs">
-          <div class="tab-row" role="tablist" aria-label="Install method">
-            <button class="os-tab" type="button" role="tab" data-hero-os="macos" aria-selected="true">macOS</button>
-            <button class="os-tab" type="button" role="tab" data-hero-os="linux" aria-selected="false">Linux</button>
-            <button class="os-tab" type="button" role="tab" data-hero-os="windows" aria-selected="false">Windows</button>
-            <button class="os-tab" type="button" role="tab" data-hero-os="cargo" aria-selected="false">Cargo</button>
+      <div class="install-col">
+        <div class="install-box">
+          <div class="os-bar">
+            <div class="os-tabs" role="tablist" aria-label="Operating system">
+              <button class="os-tab" type="button" role="tab" data-os="windows" aria-selected="false">Windows</button>
+              <button class="os-tab" type="button" role="tab" data-os="macos" aria-selected="true">macOS</button>
+              <button class="os-tab" type="button" role="tab" data-os="linux" aria-selected="false">Linux</button>
+            </div>
+            <span class="os-badge" data-i18n="install_badge">Free · Open source · 100% local</span>
           </div>
-          <span class="install-note" data-i18n="sha_note">SHA-256 verified · v0.2.0</span>
+          <div class="cmd-row">
+            <pre class="cmd-code"><span class="prompt" id="cmd-prompt">$</span><code id="cmd-text">curl -fsSL https://nokky21.github.io/velm/install.sh | sh</code></pre>
+            <button class="btn-copy" type="button" id="copy-btn" data-i18n="copy">Copy command</button>
+          </div>
         </div>
-        <div class="install-cmd-row">
-          <pre class="install-cmd"><span class="p" id="hero-prompt">$</span><code id="hero-cmd">curl -fsSL https://nokky21.github.io/velm/install.sh | sh</code></pre>
-          <button class="copy-btn" id="hero-copy" type="button" data-i18n="copy">copy</button>
+
+        <div class="install-foot">
+          <span data-i18n="after_install">Then just type <code>velm</code> to start.</span>
+          <a href="https://github.com/Nokky21/velm/releases/latest" target="_blank" rel="noopener" data-i18n="dl_all">Download installers manually ↗</a>
         </div>
       </div>
     </section>
 
-    <!-- AUTHENTIC INTERACTIVE TUI -->
-    <section class="tui-band" id="terminal">
-      <div class="tui-bar-meta">
-        <span data-i18n="tui_caption">Interactive TUI preview — click workspaces, sidebar dock tools, or type a command below.</span>
-        <div class="theme-row" aria-label="Terminal theme">
-          <span data-i18n="theme_label">theme:</span>
-          <button class="theme-btn" type="button" data-theme-pick="vesper" aria-pressed="true">vesper</button>
-          <button class="theme-btn" type="button" data-theme-pick="catppuccin" aria-pressed="false">catppuccin</button>
-          <button class="theme-btn" type="button" data-theme-pick="tokyo-night" aria-pressed="false">tokyo-night</button>
-          <button class="theme-btn" type="button" data-theme-pick="nord" aria-pressed="false">nord</button>
+    <!-- SIMPLE VISUAL PREVIEW -->
+    <section class="preview-wrap" id="preview">
+      <div class="preview-head">
+        <span class="preview-label" data-i18n="preview_label">What you see the moment you open velm — try switching themes:</span>
+        <div class="themes" role="group" aria-label="Themes">
+          <button class="theme-pill" type="button" data-theme="velm" aria-pressed="true">Vesper</button>
+          <button class="theme-pill" type="button" data-theme="tokyo" aria-pressed="false">Tokyo Night</button>
+          <button class="theme-pill" type="button" data-theme="catppuccin" aria-pressed="false">Catppuccin</button>
+          <button class="theme-pill" type="button" data-theme="nord" aria-pressed="false">Nord</button>
         </div>
       </div>
 
-      <div class="tui" id="tui" data-theme="vesper">
-        <div class="tui-titlebar">
-          <div class="tui-tabs" role="tablist" aria-label="TUI views">
-            <button class="tui-tab" type="button" data-view="main" aria-selected="true">1:shell</button>
-            <button class="tui-tab" type="button" data-view="overview" aria-selected="false">2:velm overview</button>
-            <button class="tui-tab" type="button" data-view="repos" aria-selected="false">3:repos</button>
-            <button class="tui-tab" type="button" data-view="tokens" aria-selected="false">4:tokens</button>
-            <button class="tui-tab" type="button" data-view="sql" aria-selected="false">5:sql</button>
-            <button class="tui-tab" type="button" data-view="ai" aria-selected="false">6:local-ai</button>
+      <div class="preview" id="preview-box" data-theme="velm">
+        <div class="pv-top">
+          <div class="pv-tabs">
+            <span class="pv-dots" aria-hidden="true">
+              <i style="background:#f87171"></i>
+              <i style="background:#f5b942"></i>
+              <i style="background:#34d399"></i>
+            </span>
+            <span class="pv-tab active">1: workspace</span>
+            <span class="pv-tab">+</span>
           </div>
-          <span>velm · prefix ctrl+b · 0 ext sockets</span>
+          <div class="pv-actions">
+            <span class="pv-chip">⊞ repos</span>
+            <span class="pv-chip">◈ tokens</span>
+            <span class="pv-chip">⚙ settings</span>
+            <span class="pv-chip">⌘ Ctrl+K</span>
+            <span class="pv-chip hi">? guide</span>
+          </div>
         </div>
 
-        <div class="tui-body">
-          <aside class="tui-sidebar">
+        <div class="pv-grid">
+          <!-- Left: Main Shell -->
+          <div class="pv-left">
             <div>
-              <div class="tui-sec-head"><span>spaces</span><span>+</span></div>
-              <button class="tui-ws-btn" type="button" data-ws="velm" aria-selected="true"><span>● velm</span><span class="t-muted">main</span></button>
-              <button class="tui-ws-btn" type="button" data-ws="api" aria-selected="false"><span>○ api-core</span><span class="t-muted">feat</span></button>
-              <button class="tui-ws-btn" type="button" data-ws="web" aria-selected="false"><span>○ web</span><span class="t-muted">main</span></button>
-
-              <div class="tui-divider"></div>
-              <div class="tui-sec-head"><span>agents</span><span>grouped</span></div>
-              <div class="tui-agent-row"><span><span class="t-ok">●</span> agy</span><span class="t-muted">velm</span></div>
-              <div class="tui-agent-row"><span><span class="t-warn">◐</span> claude</span><span class="t-muted">api-core</span></div>
-            </div>
-
-            <div>
-              <div class="tui-divider"></div>
-              <div class="tui-sec-head"><span class="t-accent" data-i18n="dock_title">local suite</span></div>
-              <button class="tui-dock-btn" type="button" data-view="repos" aria-selected="false"><span>⊞ repos (git)</span></button>
-              <button class="tui-dock-btn" type="button" data-view="tokens" aria-selected="false"><span>◈ claude · tokens</span></button>
-              <button class="tui-dock-btn" type="button" data-view="sql" aria-selected="false"><span>⛁ safe sql</span></button>
-              <button class="tui-dock-btn" type="button" data-view="ai" aria-selected="false"><span>✦ local ai</span></button>
-              <button class="tui-dock-btn" type="button" data-view="overview" aria-selected="false"><span class="t-accent">⚙ velm overview</span></button>
-            </div>
-          </aside>
-
-          <div class="tui-pane-area">
-            <div class="tui-screen" id="tui-screen"></div>
-            <form class="tui-prompt-bar" id="tui-form" autocomplete="off">
-              <div class="tui-input-group">
-                <span class="t-accent">$</span>
-                <input class="tui-input" id="tui-input" type="text" placeholder="velm overview · velm setup · term-repos · term-claude · term-sql · help" aria-label="Command simulator" />
+              <div class="pv-panel-hdr">
+                <span>~/projects/my-app</span>
+                <span class="c-ok">● ready</span>
               </div>
-              <div class="tui-hints">
-                <button class="tui-hint-btn" type="button" data-cmd="velm overview">velm overview</button>
-                <button class="tui-hint-btn" type="button" data-cmd="velm setup">velm setup</button>
-                <button class="tui-hint-btn" type="button" data-cmd="term-claude">term-claude</button>
-                <button class="tui-hint-btn" type="button" data-cmd="term-sql">term-sql</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
-    </section>
+              <pre class="pv-pre"><span class="c-ac">$</span> git status
+<span class="c-ok">On branch main — clean working tree</span>
 
-    <!-- 01 · CAPABILITIES -->
-    <section class="band-flush" id="features">
-      <div class="sec-head">
-        <div>
-          <span class="sec-idx">01 / CAPABILITIES</span>
-          <h2 data-i18n="feat_h2">Built for daily terminal work.</h2>
-        </div>
-        <p class="sec-note" data-i18n="feat_note">
-          Runs inside your existing emulator (Alacritty, Ghostty, WezTerm, Kitty, Windows Terminal). Optional tools stay off until you turn them on.
-        </p>
-      </div>
-
-      <div class="hairline-grid-2">
-        <div class="cell">
-          <div class="cell-num">01.1</div>
-          <h3 data-i18n="f1_h">Persistent workspaces &amp; OSC 133</h3>
-          <p data-i18n="f1_p">Mouse-first panes and tabs backed by a local daemon. Semantic shell marks let you copy the last command's exact output or explain errors with a single keystroke.</p>
-          <span class="cell-cmd">velm · Ctrl+B y · Ctrl+B Alt+E</span>
-        </div>
-
-        <div class="cell">
-          <div class="cell-num">01.2</div>
-          <h3 data-i18n="f2_h">Local LLMs &amp; startup agents</h3>
-          <p data-i18n="f2_p">Connect LM Studio, Ollama, or llama.cpp over plain HTTP on 127.0.0.1. Use Settings → local ai or the setup wizard to auto-launch Antigravity, Ollama, Claude, Codex, or OpenCode on startup.</p>
-          <span class="cell-cmd">velm setup · Ctrl+G (zsh)</span>
-        </div>
-
-        <div class="cell">
-          <div class="cell-num">01.3</div>
-          <h3 data-i18n="f3_h">One-click sidebar suite</h3>
-          <p data-i18n="f3_p">Open Git repo status (term-repos), live Claude context/token/cost tracking (term-claude), and read-only PostgreSQL browsing with prod hard-blocked (term-sql) straight from the sidebar dock.</p>
-          <span class="cell-cmd">term-repos · term-claude · term-sql</span>
-        </div>
-
-        <div class="cell">
-          <div class="cell-num">01.4</div>
-          <h3 data-i18n="f4_h">One command to inspect everything</h3>
-          <p data-i18n="f4_p">No hunting through docs or dotfiles. Run velm overview (or velm all) to see installed tools, active config, server state, commands, and shortcuts in one screen — or pass --json.</p>
-          <span class="cell-cmd">velm overview · velm all --json</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- 02 · INSTALL & PLATFORM MATRIX -->
-    <section class="band-flush" id="install">
-      <div class="sec-head">
-        <div>
-          <span class="sec-idx">02 / INSTALL</span>
-          <h2 data-i18n="dl_h2">Install on macOS, Linux, or Windows.</h2>
-        </div>
-        <p class="sec-note" data-i18n="dl_note">
-          Prebuilt release archives verified by SHA-256 checksums, or build from source with Rust 1.96.1 and Zig 0.16.0.
-        </p>
-      </div>
-
-      <div class="dl-bar" role="tablist" aria-label="Target OS">
-        <button class="dl-os-btn" type="button" role="tab" data-dl-os="macos" aria-selected="true">macOS (Apple Silicon / Intel)</button>
-        <button class="dl-os-btn" type="button" role="tab" data-dl-os="linux" aria-selected="false">Linux (x86_64 / arm64 musl)</button>
-        <button class="dl-os-btn" type="button" role="tab" data-dl-os="windows" aria-selected="false">Windows 10 / 11 (x86_64)</button>
-      </div>
-
-      <div class="dl-steps" id="dl-steps"></div>
-
-      <div class="spec-wrap">
-        <table class="spec-table">
-          <thead>
-            <tr>
-              <th data-i18n="tbl_target">TARGET</th>
-              <th data-i18n="tbl_archive">ARCHIVE (v0.2.0)</th>
-              <th data-i18n="tbl_core">velm + ai/repos/claude</th>
-              <th data-i18n="tbl_sql">term-sql keychain</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>macOS arm64 (M1–M4)</td>
-              <td><a href="https://github.com/Nokky21/velm/releases/latest" target="_blank" rel="noopener">velm-v0.2.0-macos-arm64.tar.gz</a></td>
-              <td class="t-ok" data-i18n="native">native</td>
-              <td class="t-ok">macOS Keychain</td>
-            </tr>
-            <tr>
-              <td>macOS x86_64 (Intel)</td>
-              <td><a href="https://github.com/Nokky21/velm/releases/latest" target="_blank" rel="noopener">velm-v0.2.0-macos-x86_64.tar.gz</a></td>
-              <td class="t-ok" data-i18n="native">native</td>
-              <td class="t-ok">macOS Keychain</td>
-            </tr>
-            <tr>
-              <td>Linux x86_64 / arm64</td>
-              <td><a href="https://github.com/Nokky21/velm/releases/latest" target="_blank" rel="noopener">velm-v0.2.0-linux-*.tar.gz (musl)</a></td>
-              <td class="t-ok" data-i18n="native">native</td>
-              <td class="t-muted" data-i18n="roadmap_linux">Secret Service (roadmap)</td>
-            </tr>
-            <tr>
-              <td>Windows 10/11 x86_64</td>
-              <td><a href="https://github.com/Nokky21/velm/releases/latest" target="_blank" rel="noopener">velm-v0.2.0-windows-x86_64.zip</a></td>
-              <td class="t-ok" data-i18n="native_win">native (ConPTY)</td>
-              <td class="t-muted" data-i18n="roadmap_win">Credential Manager (roadmap)</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- 03 · VERIFIABLE PRIVACY -->
-    <section class="band-flush" id="privacy">
-      <div class="sec-head">
-        <div>
-          <span class="sec-idx">03 / VERIFICATION</span>
-          <h2 data-i18n="priv_h2">Privacy enforced by the compiler and CI.</h2>
-        </div>
-        <p class="sec-note" data-i18n="priv_note">
-          Not a policy promise. Every push runs dependency bans, static scans, and runtime socket inspection.
-        </p>
-      </div>
-
-      <div class="priv-grid">
-        <div class="priv-col">
-          <ul class="priv-list">
-            <li>
-              <strong data-i18n="p1_h">Compile-time dependency lock (deny.toml)</strong>
-              <span data-i18n="p1_p">reqwest, hyper, rustls, native-tls, and openssl are banned across the workspace. Only term-ai may depend on ureq compiled without TLS.</span>
-            </li>
-            <li>
-              <strong data-i18n="p2_h">Loopback-only local AI (127.0.0.1 / ::1)</strong>
-              <span data-i18n="p2_p">term-ai rejects non-loopback hosts and disables HTTP redirects. Destructive shell suggestions are commented out with # and exit with code 4.</span>
-            </li>
-            <li>
-              <strong data-i18n="p3_h">Zero background network calls</strong>
-              <span data-i18n="p3_p">No telemetry, no automatic update pings, no remote plugin downloads, and no automatic git fetch in term-repos.</span>
-            </li>
-          </ul>
-        </div>
-        <div class="priv-col">
-          <div class="audit-box">
-            <div><span class="t-accent">$</span> cargo deny check bans</div>
-            <div class="t-ok">bans ok · 9 HTTP/TLS crates blocked</div>
-            <div style="margin-top:10px;"><span class="t-accent">$</span> scripts/net.sh --probe</div>
-            <div>[net] monitoring pid 41820 (velm) for 10s…</div>
-            <div class="t-ok">[net] 0 external TCP/UDP sockets observed</div>
-            <div style="margin-top:10px;"><span class="t-accent">$</span> term-sql --env prod</div>
-            <div class="t-err">error: env = "prod" is forbidden by term-config</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 04 · KEYBINDS & CONFIG -->
-    <section class="band-flush" id="config">
-      <div class="sec-head">
-        <div>
-          <span class="sec-idx">04 / CONFIGURATION</span>
-          <h2 data-i18n="cfg_h2">Keybindings and config.toml.</h2>
-        </div>
-        <p class="sec-note" data-i18n="cfg_note">
-          Configure interactively inside velm (Settings → local ai), via velm setup, or copy a minimal config below.
-        </p>
-      </div>
-
-      <div class="priv-grid">
-        <div class="priv-col">
-          <table class="keys-tbl">
-            <tbody>
-              <tr><td data-i18n="k1">Visual map of tools &amp; shortcuts</td><td><kbd>velm overview</kbd></td></tr>
-              <tr><td data-i18n="k2">20s wizard for local AI &amp; startup agent</td><td><kbd>velm setup</kbd></td></tr>
-              <tr><td data-i18n="k3">Open Settings / Keybinds inside velm</td><td><kbd>Ctrl+B ?</kbd></td></tr>
-              <tr><td data-i18n="k4">New tab / Split vertical or horizontal</td><td><kbd>Ctrl+B c</kbd> <kbd>%</kbd> <kbd>"</kbd></td></tr>
-              <tr><td data-i18n="k5">Copy last command output (OSC 133)</td><td><kbd>Ctrl+B y</kbd></td></tr>
-              <tr><td data-i18n="k6">Suggest command with local LLM (zsh)</td><td><kbd>Ctrl+G</kbd></td></tr>
-              <tr><td data-i18n="k7">Detach leaving sessions running</td><td><kbd>Ctrl+B d</kbd></td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="priv-col">
-          <div class="cfg-checks">
-            <label class="cfg-chk"><span>term-ai (local)</span><input type="checkbox" id="c-ai" checked /></label>
-            <label class="cfg-chk"><span>term-repos (git)</span><input type="checkbox" id="c-repos" checked /></label>
-            <label class="cfg-chk"><span>term-claude (tokens)</span><input type="checkbox" id="c-claude" checked /></label>
-            <label class="cfg-chk"><span>auto-start agent</span><input type="checkbox" id="c-start" checked /></label>
-          </div>
-          <div class="cfg-out">
-            <div class="cfg-out-hdr">
-              <span>config.toml</span>
-              <button class="copy-btn" id="copy-cfg" type="button" data-i18n="copy">copy</button>
+<span class="c-ac">$</span> velm overview
+<span class="c-bl">✓ velm v0.2.0 · 0 telemetry · 100% local</span>
+<span class="c-mu">Press Ctrl+K for commands or click ? guide anytime.</span></pre>
             </div>
-            <pre><code id="cfg-pre"></code></pre>
+            <div class="c-mu" style="font-size:12px;">
+              <span class="c-ac">Tip:</span> <span data-i18n="pv_tip">Click any button on the top bar — no need to memorize shortcuts.</span>
+            </div>
+          </div>
+
+          <!-- Right: Live Split Dashboard -->
+          <div class="pv-right">
+            <div class="pv-panel">
+              <div class="pv-panel-hdr">
+                <span class="pv-badge">◈ tokens &amp; agents</span>
+                <span class="c-ok">Claude · Antigravity · Ollama</span>
+              </div>
+              <div class="pv-row sel">
+                <span>my-app <span class="c-mu">(main)</span></span>
+                <span class="c-bl">████░░ 64%</span>
+                <span class="c-ac">$0.42</span>
+              </div>
+              <div class="pv-row">
+                <span>api-service <span class="c-mu">(feat)</span></span>
+                <span class="c-ok">██░░░░ 28%</span>
+                <span class="c-mu">$0.11</span>
+              </div>
+              <div class="pv-row">
+                <span class="c-mu">Local models</span>
+                <span class="c-ok">llama3.2 · qwen2.5</span>
+              </div>
+            </div>
+
+            <div class="pv-panel">
+              <div class="pv-panel-hdr">
+                <span class="pv-badge">⊞ repos · GitHub</span>
+                <span class="c-ok">@your-account</span>
+              </div>
+              <div class="pv-row sel">
+                <span>Nokky21/velm</span>
+                <span class="c-ok">✓ local</span>
+                <span class="c-bl">main</span>
+              </div>
+              <div class="pv-row">
+                <span>Nokky21/web-app</span>
+                <span class="c-ok">✓ local</span>
+                <span class="c-ac">2 mod</span>
+              </div>
+              <div class="pv-row">
+                <span>Nokky21/mobile-api</span>
+                <span class="c-mu">remote · Enter to clone</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <footer>
-      <div>velm · Apache-2.0 · fork of <a href="https://github.com/herdrdev/herdr" target="_blank" rel="noopener" style="text-decoration:underline;text-underline-offset:3px;">herdr</a></div>
-      <div class="foot-links">
-        <a href="https://github.com/Nokky21/velm" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/Nokky21/velm/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://github.com/Nokky21/velm/blob/main/README.md" target="_blank" rel="noopener">README (EN)</a>
-        <a href="https://github.com/Nokky21/velm/blob/main/README.es.md" target="_blank" rel="noopener">README (ES)</a>
-        <a href="https://github.com/Nokky21/velm/blob/main/NOTICE" target="_blank" rel="noopener">NOTICE</a>
-        <a href="https://github.com/Nokky21/velm/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>
+    <!-- 3 SIMPLE BENEFITS -->
+    <section class="section" id="why">
+      <h2 class="sec-title" data-i18n="why_title">Built to be easy from minute one.</h2>
+      <p class="sec-sub" data-i18n="why_sub">No empty black screen, no cryptic config files to edit before you can work.</p>
+
+      <div class="cards-3">
+        <article class="card">
+          <div class="card-icon i-amber">◫</div>
+          <h3 data-i18n="c1_t">Ready out of the box</h3>
+          <p data-i18n="c1_p">Opens with a split dashboard showing your shell, live AI tokens, and repos — plus a friendly 4-step tour on your first launch.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon i-blue">⊞</div>
+          <h3 data-i18n="c2_t">Your GitHub &amp; AI tools together</h3>
+          <p data-i18n="c2_p">Browse and clone your GitHub repos, switch themes live, and work with Claude, Antigravity, Codex, or local Ollama models in one window.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon i-green">✓</div>
+          <h3 data-i18n="c3_t">100% private on your computer</h3>
+          <p data-i18n="c3_p">No sign-up, no analytics, no data leaving your machine. Works natively on Windows, macOS, and Linux, and updates in one command.</p>
+        </article>
       </div>
-    </footer>
-  </div>
+    </section>
+
+    <!-- 3 SIMPLE STEPS -->
+    <section class="section" id="start">
+      <h2 class="sec-title" data-i18n="start_title">Three steps and you're set.</h2>
+      <p class="sec-sub" data-i18n="start_sub">Works the same way on Windows, Mac, and Linux.</p>
+
+      <div class="steps">
+        <div class="step">
+          <span class="step-n">01</span>
+          <h3 data-i18n="s1_t">Install in one paste</h3>
+          <p data-i18n="s1_p">Copy the command at the top and paste it into your terminal or PowerShell.</p>
+          <code id="step-cmd">curl -fsSL https://nokky21.github.io/velm/install.sh | sh</code>
+        </div>
+        <div class="step">
+          <span class="step-n">02</span>
+          <h3 data-i18n="s2_t">Open velm &amp; pick your style</h3>
+          <p data-i18n="s2_p">Run velm and follow the 4-step visual tour to choose your theme, layout, and favorite AI tool.</p>
+          <code>velm</code>
+        </div>
+        <div class="step">
+          <span class="step-n">03</span>
+          <h3 data-i18n="s3_t">Find anything with Ctrl+K</h3>
+          <p data-i18n="s3_p">Press Ctrl+K (or click the top buttons) to open repos, change themes, or run updates anytime.</p>
+          <kbd>Ctrl+K  ·  velm update</kbd>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>velm v0.2.0 · Apache-2.0</span>
+    <div class="footer-links">
+      <a href="https://github.com/Nokky21/velm" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/Nokky21/velm/releases" target="_blank" rel="noopener" data-i18n="f_releases">Releases</a>
+      <a href="https://github.com/Nokky21/velm/blob/main/README.md" target="_blank" rel="noopener" data-i18n="f_docs">Docs</a>
+      <a href="https://github.com/Nokky21/velm/blob/main/README.es.md" target="_blank" rel="noopener">Español (README)</a>
+    </div>
+  </footer>
 
   <script>
     (function () {
       const I18N = {
         en: {
-          nav_tui: 'tui',
-          nav_features: 'features',
-          nav_install: 'install',
-          nav_privacy: 'privacy',
-          nav_config: 'config',
-          hero_title: 'The local-first terminal workspace.',
-          hero_lead: 'Persistent workspaces, split panes, and OSC 133 command blocks in Rust — with an opt-in local suite for Git repos, Claude token tracking, read-only SQL, and offline LLMs. Zero telemetry, verifiable in CI.',
-          meta_platforms_k: 'platforms',
-          meta_engine_k: 'runtime',
-          meta_telemetry_k: 'telemetry',
-          meta_license_k: 'license',
-          sha_note: 'SHA-256 verified · v0.2.0',
-          copy: 'copy',
-          copied: 'copied',
-          tui_caption: 'Interactive TUI preview — click workspaces, sidebar dock tools, or type a command below.',
-          theme_label: 'theme:',
-          dock_title: 'local suite',
-          feat_h2: 'Built for daily terminal work.',
-          feat_note: 'Runs inside your existing emulator (Alacritty, Ghostty, WezTerm, Kitty, Windows Terminal). Optional tools stay off until you turn them on.',
-          f1_h: 'Persistent workspaces & OSC 133',
-          f1_p: 'Mouse-first panes and tabs backed by a local daemon. Semantic shell marks let you copy the last command\'s exact output or explain errors with a single keystroke.',
-          f2_h: 'Local LLMs & startup agents',
-          f2_p: 'Connect LM Studio, Ollama, or llama.cpp over plain HTTP on 127.0.0.1. Use Settings → local ai or the setup wizard to auto-launch Antigravity, Ollama, Claude, Codex, or OpenCode on startup.',
-          f3_h: 'One-click sidebar suite',
-          f3_p: 'Open Git repo status (term-repos), live Claude context/token/cost tracking (term-claude), and read-only PostgreSQL browsing with prod hard-blocked (term-sql) straight from the sidebar dock.',
-          f4_h: 'One command to inspect everything',
-          f4_p: 'No hunting through docs or dotfiles. Run velm overview (or velm all) to see installed tools, active config, server state, commands, and shortcuts in one screen — or pass --json.',
-          dl_h2: 'Install on macOS, Linux, or Windows.',
-          dl_note: 'Prebuilt release archives verified by SHA-256 checksums, or build from source with Rust 1.96.1 and Zig 0.16.0.',
-          tbl_target: 'TARGET',
-          tbl_archive: 'ARCHIVE (v0.2.0)',
-          tbl_core: 'velm + ai/repos/claude',
-          tbl_sql: 'term-sql keychain',
-          native: 'native',
-          native_win: 'native (ConPTY)',
-          roadmap_linux: 'Secret Service (roadmap)',
-          roadmap_win: 'Credential Manager (roadmap)',
-          priv_h2: 'Privacy enforced by the compiler and CI.',
-          priv_note: 'Not a policy promise. Every push runs dependency bans, static scans, and runtime socket inspection.',
-          p1_h: 'Compile-time dependency lock (deny.toml)',
-          p1_p: 'reqwest, hyper, rustls, native-tls, and openssl are banned across the workspace. Only term-ai may depend on ureq compiled without TLS.',
-          p2_h: 'Loopback-only local AI (127.0.0.1 / ::1)',
-          p2_p: 'term-ai rejects non-loopback hosts and disables HTTP redirects. Destructive shell suggestions are commented out with # and exit with code 4.',
-          p3_h: 'Zero background network calls',
-          p3_p: 'No telemetry, no automatic update pings, no remote plugin downloads, and no automatic git fetch in term-repos.',
-          cfg_h2: 'Keybindings and config.toml.',
-          cfg_note: 'Configure interactively inside velm (Settings → local ai), via velm setup, or copy a minimal config below.',
-          k1: 'Visual map of tools & shortcuts',
-          k2: '20s wizard for local AI & startup agent',
-          k3: 'Open Settings / Keybinds inside velm',
-          k4: 'New tab / Split vertical or horizontal',
-          k5: 'Copy last command output (OSC 133)',
-          k6: 'Suggest command with local LLM (zsh)',
-          k7: 'Detach leaving sessions running',
-          steps: {
-            macos: [
-              { h: 'Install binaries', p: 'Auto-detects Apple Silicon or Intel and verifies SHA-256.', c: 'curl -fsSL https://nokky21.github.io/velm/install.sh | sh' },
-              { h: 'Configure local AI & startup', p: '20s wizard for LM Studio/Ollama, Antigravity, repos, and tokens.', c: 'velm setup' },
-              { h: 'Launch workspace', p: 'Open velm or run velm overview to inspect installed tools.', c: 'velm' }
-            ],
-            linux: [
-              { h: 'Install static musl binaries', p: 'Supports x86_64 and arm64 across Ubuntu, Fedora, Arch, and NixOS.', c: 'curl -fsSL https://nokky21.github.io/velm/install.sh | sh' },
-              { h: 'Configure local AI & startup', p: 'Enable local LLMs, Git radar, Claude tokens, and auto-start agents.', c: 'velm setup' },
-              { h: 'Launch workspace', p: 'Runs natively inside Alacritty, Ghostty, WezTerm, or Kitty.', c: 'velm' }
-            ],
-            windows: [
-              { h: 'Install via PowerShell', p: 'Downloads 64-bit zip, verifies SHA-256, and updates your PATH immediately.', c: 'irm https://nokky21.github.io/velm/install.ps1 | iex' },
-              { h: 'Configure local AI & startup', p: 'Pick a theme, Ollama/LM Studio, Antigravity, and startup tabs in 20s.', c: 'velm setup' },
-              { h: 'Launch workspace', p: 'Native ConPTY inside Windows Terminal — no WSL required.', c: 'velm' }
-            ]
-          }
+          nav_preview: 'Preview',
+          nav_why: 'Why velm',
+          nav_start: 'Get started',
+          hero_title: 'Your terminal, finally clear and ready to use.',
+          hero_sub: 'Open velm and get your shell, GitHub repos, and AI token monitor side by side — with clickable controls, a guided first-run tour, and 100% local privacy.',
+          install_badge: 'Free · Open source · 100% local',
+          copy: 'Copy command',
+          copied: 'Copied ✓',
+          after_install: 'Then just type <code>velm</code> to start.',
+          dl_all: 'Download installers manually ↗',
+          preview_label: 'What you see the moment you open velm — try switching themes:',
+          pv_tip: 'Click any button on the top bar — no need to memorize shortcuts.',
+          why_title: 'Built to be easy from minute one.',
+          why_sub: 'No empty black screen, no cryptic config files to edit before you can work.',
+          c1_t: 'Ready out of the box',
+          c1_p: 'Opens with a split dashboard showing your shell, live AI tokens, and repos — plus a friendly 4-step tour on your first launch.',
+          c2_t: 'Your GitHub & AI tools together',
+          c2_p: 'Browse and clone your GitHub repos, switch themes live, and work with Claude, Antigravity, Codex, or local Ollama models in one window.',
+          c3_t: '100% private on your computer',
+          c3_p: 'No sign-up, no analytics, no data leaving your machine. Works natively on Windows, macOS, and Linux, and updates in one command.',
+          start_title: "Three steps and you're set.",
+          start_sub: 'Works the same way on Windows, Mac, and Linux.',
+          s1_t: 'Install in one paste',
+          s1_p: 'Copy the command at the top and paste it into your terminal or PowerShell.',
+          s2_t: 'Open velm & pick your style',
+          s2_p: 'Run velm and follow the 4-step visual tour to choose your theme, layout, and favorite AI tool.',
+          s3_t: 'Find anything with Ctrl+K',
+          s3_p: 'Press Ctrl+K (or click the top buttons) to open repos, change themes, or run updates anytime.',
+          f_releases: 'Releases',
+          f_docs: 'Docs',
         },
         es: {
-          nav_tui: 'tui',
-          nav_features: 'funciones',
-          nav_install: 'instalar',
-          nav_privacy: 'privacidad',
-          nav_config: 'config',
-          hero_title: 'Tu workspace de terminal, 100% local.',
-          hero_lead: 'Espacios persistentes, paneles divididos y bloques OSC 133 en Rust — con una suite local opcional para repos Git, tokens de Claude, SQL solo lectura y modelos offline. Cero telemetría, verificable en CI.',
-          meta_platforms_k: 'plataformas',
-          meta_engine_k: 'motor',
-          meta_telemetry_k: 'telemetría',
-          meta_license_k: 'licencia',
-          sha_note: 'Verificado SHA-256 · v0.2.0',
-          copy: 'copiar',
-          copied: 'copiado',
-          tui_caption: 'Vista previa interactiva de la TUI — haz clic en espacios, el dock lateral o escribe un comando abajo.',
-          theme_label: 'tema:',
-          dock_title: 'suite local',
-          feat_h2: 'Pensada para trabajar cada día en terminal.',
-          feat_note: 'Corre dentro de tu emulador favorito (Alacritty, Ghostty, WezTerm, Kitty, Windows Terminal). Las herramientas extra permanecen apagadas hasta que las activas.',
-          f1_h: 'Workspaces persistentes y OSC 133',
-          f1_p: 'Paneles y pestañas manejables con ratón o teclado sobre un daemon local. Las marcas semánticas permiten copiar la salida exacta del último comando o explicar errores al instante.',
-          f2_h: 'Modelos locales y agentes al inicio',
-          f2_p: 'Conecta LM Studio, Ollama o llama.cpp por HTTP plano en 127.0.0.1. Usa Settings → local ai o velm setup para arrancar Antigravity, Ollama, Claude, Codex u OpenCode automáticamente.',
-          f3_h: 'Suite local a 1 clic en la barra lateral',
-          f3_p: 'Abre estado de repos Git (term-repos), contexto/tokens/coste de Claude en vivo (term-claude) y SQL solo lectura con producción bloqueada (term-sql) desde el dock lateral.',
-          f4_h: 'Un solo comando para verlo todo',
-          f4_p: 'Sin rebuscar documentación. Ejecuta velm overview (o velm all) para ver herramientas instaladas, estado local, comandos y atajos en una sola pantalla — o añade --json.',
-          dl_h2: 'Instala en macOS, Linux o Windows.',
-          dl_note: 'Binarios precompilados verificados por SHA-256, o compila desde fuente con Rust 1.96.1 y Zig 0.16.0.',
-          tbl_target: 'PLATAFORMA',
-          tbl_archive: 'ARCHIVO (v0.2.0)',
-          tbl_core: 'velm + ai/repos/claude',
-          tbl_sql: 'llavero term-sql',
-          native: 'nativo',
-          native_win: 'nativo (ConPTY)',
-          roadmap_linux: 'Secret Service (roadmap)',
-          roadmap_win: 'Credential Manager (roadmap)',
-          priv_h2: 'Privacidad impuesta por el compilador y el CI.',
-          priv_note: 'No es una promesa de marketing. Cada push ejecuta bloqueos de dependencias, análisis estático y auditoría de sockets.',
-          p1_h: 'Candado en compilación (deny.toml)',
-          p1_p: 'reqwest, hyper, rustls, native-tls y openssl están prohibidos en todo el workspace. Solo term-ai puede usar ureq compilado sin TLS.',
-          p2_h: 'IA local solo en loopback (127.0.0.1 / ::1)',
-          p2_p: 'term-ai rechaza cualquier host externo y desactiva redirecciones HTTP. Comandos destructivos se devuelven comentados con # y código de salida 4.',
-          p3_h: 'Cero llamadas en segundo plano',
-          p3_p: 'Sin telemetría, sin pings de actualización, sin descarga remota de plugins y sin git fetch automático en term-repos.',
-          cfg_h2: 'Atajos y config.toml.',
-          cfg_note: 'Configura todo dentro de velm (Settings → local ai), con velm setup, o copia una configuración base abajo.',
-          k1: 'Mapa visual de herramientas y atajos',
-          k2: 'Asistente en 20s para IA local y arranque',
-          k3: 'Abrir Settings / Atajos dentro de velm',
-          k4: 'Nueva pestaña / Dividir panel',
-          k5: 'Copiar salida del último comando (OSC 133)',
-          k6: 'Sugerir comando con LLM local (zsh)',
-          k7: 'Salir dejando las sesiones activas',
-          steps: {
-            macos: [
-              { h: 'Instalar binarios', p: 'Detecta Apple Silicon o Intel y verifica SHA-256 automáticamente.', c: 'curl -fsSL https://nokky21.github.io/velm/install.sh | sh' },
-              { h: 'Configurar IA local y arranque', p: 'Asistente de 20s para LM Studio/Ollama, Antigravity, repos y tokens.', c: 'velm setup' },
-              { h: 'Abrir velm', p: 'Inicia tu workspace o ejecuta velm overview para ver todo.', c: 'velm' }
-            ],
-            linux: [
-              { h: 'Instalar binarios estáticos musl', p: 'Soporte x86_64 y arm64 en Ubuntu, Fedora, Arch y NixOS.', c: 'curl -fsSL https://nokky21.github.io/velm/install.sh | sh' },
-              { h: 'Configurar IA local y arranque', p: 'Activa modelos locales, radar Git, tokens de Claude y auto-inicio.', c: 'velm setup' },
-              { h: 'Abrir velm', p: 'Corre nativamente en Alacritty, Ghostty, WezTerm o Kitty.', c: 'velm' }
-            ],
-            windows: [
-              { h: 'Instalar con PowerShell', p: 'Descarga el zip de 64 bits, verifica SHA-256 y actualiza el PATH al instante.', c: 'irm https://nokky21.github.io/velm/install.ps1 | iex' },
-              { h: 'Configurar IA local y arranque', p: 'Elige tema, Ollama/LM Studio, Antigravity y pestañas automáticas.', c: 'velm setup' },
-              { h: 'Abrir velm', p: 'ConPTY nativo en Windows Terminal — sin WSL obligatorio.', c: 'velm' }
-            ]
-          }
-        }
+          nav_preview: 'Vista previa',
+          nav_why: 'Por qué velm',
+          nav_start: 'Empezar',
+          hero_title: 'Tu terminal, por fin clara y lista desde el primer segundo.',
+          hero_sub: 'Abre velm y ten a la vista tu consola, tus repos de GitHub y el monitor de tokens e IA — con botones clicables, tutorial paso a paso y 100% privacidad en tu equipo.',
+          install_badge: 'Gratis · Código abierto · 100% local',
+          copy: 'Copiar comando',
+          copied: 'Copiado ✓',
+          after_install: 'Después solo escribe <code>velm</code> para abrirla.',
+          dl_all: 'Descargar instaladores manualmente ↗',
+          preview_label: 'Esto es lo que ves nada más abrir velm — prueba los temas:',
+          pv_tip: 'Haz clic en los botones de arriba — no hace falta memorizar atajos.',
+          why_title: 'Pensada para que cualquiera la entienda al instante.',
+          why_sub: 'Sin pantallas vacías ni archivos raros que configurar antes de poder trabajar.',
+          c1_t: 'Lista nada más abrirla',
+          c1_p: 'Arranca con pantalla dividida mostrando tu shell, tokens en vivo y repositorios — más un tutorial interactivo de 4 pasos la primera vez.',
+          c2_t: 'Tu GitHub y tu IA en el mismo sitio',
+          c2_p: 'Ve y clona tus repos de GitHub, cambia el tema en vivo y usa Claude, Antigravity, Codex u Ollama local desde una sola ventana.',
+          c3_t: '100% privada en tu ordenador',
+          c3_p: 'Sin cuentas, sin rastreo y sin enviar datos fuera. Funciona de forma nativa en Windows, macOS y Linux, y se actualiza con un comando.',
+          start_title: 'Tres pasos y listo.',
+          start_sub: 'Igual de fácil en Windows, Mac y Linux.',
+          s1_t: 'Instala pegando una línea',
+          s1_p: 'Copia el comando de arriba y pégalo en PowerShell o en tu terminal.',
+          s2_t: 'Abre velm y elige tu estilo',
+          s2_p: 'Ejecuta velm y sigue el tutorial visual de 4 pasos para elegir tema, paneles y tu agente favorito.',
+          s3_t: 'Encuentra todo con Ctrl+K',
+          s3_p: 'Pulsa Ctrl+K (o usa los botones superiores) para abrir repos, cambiar colores o actualizar con velm update.',
+          f_releases: 'Descargas',
+          f_docs: 'Documentación',
+        },
       };
 
-      const HERO_CMDS = {
-        macos: { p: '$', c: 'curl -fsSL https://nokky21.github.io/velm/install.sh | sh' },
-        linux: { p: '$', c: 'curl -fsSL https://nokky21.github.io/velm/install.sh | sh' },
-        windows: { p: 'PS>', c: 'irm https://nokky21.github.io/velm/install.ps1 | iex' },
-        cargo: { p: '$', c: 'git clone https://github.com/Nokky21/velm && cd velm && cargo install --path . --locked' }
+      const CMDS = {
+        windows: { prompt: 'PS>', cmd: 'irm https://nokky21.github.io/velm/install.ps1 | iex' },
+        macos: { prompt: '$', cmd: 'curl -fsSL https://nokky21.github.io/velm/install.sh | sh' },
+        linux: { prompt: '$', cmd: 'curl -fsSL https://nokky21.github.io/velm/install.sh | sh' },
       };
 
-      const WS_DATA = {
-        velm: { dir: '~/projects/velm', cmd: 'cargo nextest run --bin velm', out: '3608 tests run: 3608 passed · 0 failed (1.4s)', right: 'agy (antigravity) · idle\nlast: OSC 133;D;0\n0 external sockets' },
-        api: { dir: '~/projects/api-core', cmd: 'cargo watch -x run', out: 'listening on 127.0.0.1:4000 · 0 warnings', right: 'claude · working (42s)\ntokens: 138k / 250k\nbranch: feat/idempotency' },
-        web: { dir: '~/projects/web', cmd: 'pnpm dev', out: 'ready in 190ms → http://localhost:5173', right: 'git status: 2 modified\nno conflicts\nlast commit: 14m ago' }
-      };
+      let lang = 'en';
+      let currentOS = 'macos';
 
-      let lang = (() => {
-        try {
-          const saved = localStorage.getItem('velm_lang');
-          if (saved === 'en' || saved === 'es') return saved;
-        } catch (_) {}
-        return (navigator.language || '').toLowerCase().startsWith('es') ? 'es' : 'en';
-      })();
-      let activeOS = (() => {
+      function detectOS() {
         const ua = (navigator.userAgent || '').toLowerCase();
         if (ua.includes('win')) return 'windows';
-        if (ua.includes('linux') && !ua.includes('android')) return 'linux';
+        if (ua.includes('linux')) return 'linux';
         return 'macos';
-      })();
-      let activeView = 'main';
-      let activeWs = 'velm';
-      let sqlWrite = false;
-
-      function t(key) { return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key; }
-
-      function copyText(text, btn) {
-        const done = () => {
-          btn.textContent = t('copied');
-          btn.classList.add('ok');
-          setTimeout(() => { btn.textContent = t('copy'); btn.classList.remove('ok'); }, 1400);
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
-        } else { fallbackCopy(text, done); }
-      }
-      function fallbackCopy(text, cb) {
-        const ta = document.createElement('textarea');
-        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-        document.body.appendChild(ta); ta.select();
-        try { document.execCommand('copy'); } catch (_) {}
-        document.body.removeChild(ta); cb();
       }
 
-      function applyLang() {
+      function setOS(os) {
+        currentOS = CMDS[os] ? os : 'macos';
+        document.getElementById('cmd-prompt').textContent = CMDS[currentOS].prompt;
+        document.getElementById('cmd-text').textContent = CMDS[currentOS].cmd;
+        document.getElementById('step-cmd').textContent = CMDS[currentOS].cmd;
+        document.querySelectorAll('.os-tab').forEach((btn) => {
+          btn.setAttribute('aria-selected', String(btn.dataset.os === currentOS));
+        });
+      }
+
+      function setLang(next) {
+        lang = next === 'es' ? 'es' : 'en';
         document.documentElement.lang = lang;
-        document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
-        document.querySelectorAll('[data-i18n]').forEach((el) => {
-          const val = t(el.dataset.i18n);
-          if (val) el.textContent = val;
-        });
-        renderDownloadSteps(activeOS);
-        renderTui();
-      }
-      document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
-        lang = b.dataset.lang;
         try { localStorage.setItem('velm_lang', lang); } catch (_) {}
-        applyLang();
-      }));
-
-      // Hero OS switcher
-      const heroPrompt = document.getElementById('hero-prompt');
-      const heroCmd = document.getElementById('hero-cmd');
-      const heroCopy = document.getElementById('hero-copy');
-      function setHeroOS(os) {
-        const item = HERO_CMDS[os] || HERO_CMDS.macos;
-        document.querySelectorAll('[data-hero-os]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.heroOs === os)));
-        heroPrompt.textContent = item.p;
-        heroCmd.textContent = item.c;
-      }
-      document.querySelectorAll('[data-hero-os]').forEach((b) => b.addEventListener('click', () => setHeroOS(b.dataset.heroOs)));
-      heroCopy.addEventListener('click', () => copyText(heroCmd.textContent, heroCopy));
-
-      // TUI theme switcher
-      const tuiEl = document.getElementById('tui');
-      document.querySelectorAll('[data-theme-pick]').forEach((b) => b.addEventListener('click', () => {
-        tuiEl.dataset.theme = b.dataset.themePick;
-        document.querySelectorAll('[data-theme-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      }));
-
-      // TUI Renderer
-      const screen = document.getElementById('tui-screen');
-      function renderTui(customHtml) {
-        document.querySelectorAll('.tui-tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === activeView)));
-        document.querySelectorAll('.tui-dock-btn').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === activeView)));
-        document.querySelectorAll('.tui-ws-btn').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ws === activeWs)));
-
-        if (customHtml) { screen.innerHTML = customHtml; return; }
-
-        if (activeView === 'main') {
-          const w = WS_DATA[activeWs] || WS_DATA.velm;
-          screen.innerHTML = `
-            <div class="tui-split">
-              <div>
-                <div class="tui-pane-hdr"><span>${w.dir}</span><span class="t-ok">OSC 133;D;0</span></div>
-                <pre class="tui-pre"><span class="t-accent">$</span> ${w.cmd}
-<span class="t-ok">${w.out}</span>
-
-<span class="t-accent">$</span> velm overview
-<span class="t-muted">${lang === 'es' ? '→ haz clic en el dock lateral o escribe un comando abajo' : '→ click any tool in the sidebar dock or type below'}</span></pre>
-              </div>
-              <div>
-                <div class="tui-pane-hdr"><span>pane 2</span><span class="t-accent">active</span></div>
-                <pre class="tui-pre">${w.right}</pre>
-              </div>
-            </div>
-          `;
-        } else if (activeView === 'overview') {
-          screen.innerHTML = `<pre class="tui-pre"><span class="t-accent">╭──────────────────────────────────────────────────────────────╮
-│</span>  velm v0.2.0 · ${activeOS} · <span class="t-ok">0 telemetry · 100% local</span>
-<span class="t-accent">╰──────────────────────────────────────────────────────────────╯</span>
-
-<span class="t-accent">▸ suite</span>
-  velm         <span class="t-ok">✓ installed</span>  [core]     workspaces, panes, OSC 133
-  term-ai      <span class="t-ok">✓ installed</span>  [enabled]  local LLM on 127.0.0.1 (no TLS)
-  term-repos   <span class="t-ok">✓ installed</span>  [enabled]  read-only Git repo radar
-  term-claude  <span class="t-ok">✓ installed</span>  [enabled]  local context, tokens &amp; cost
-  term-sql     <span class="t-ok">✓ installed</span>  [off]      read-only Postgres (prod blocked)
-
-<span class="t-accent">▸ commands</span>
-  velm setup     │ 20s interactive wizard (local AI + startup agent)
-  velm overview  │ this screen (aliases: velm all, velm guide)</pre>`;
-        } else if (activeView === 'repos') {
-          screen.innerHTML = `
-            <div class="tui-pane-hdr"><span>term-repos · ~/projects</span><span class="t-ok">read-only · 0 fetch</span></div>
-            <table class="tui-tbl">
-              <thead><tr><th>REPO</th><th>BRANCH</th><th>STATE</th><th>REMOTE</th><th>UPDATED</th></tr></thead>
-              <tbody>
-                <tr class="hi"><td>velm</td><td class="t-accent">main</td><td class="t-ok">clean</td><td class="t-muted">origin/main</td><td class="t-muted">4m</td></tr>
-                <tr><td>api-core</td><td>feat/idempotency</td><td class="t-warn">3M 1?</td><td class="t-accent">↑2 ↓0</td><td class="t-muted">1h</td></tr>
-                <tr><td>web</td><td>main</td><td class="t-err">1 conflict</td><td class="t-warn">↑0 ↓3</td><td class="t-muted">1d</td></tr>
-                <tr><td>infra</td><td class="t-muted">detached</td><td class="t-ok">clean</td><td class="t-muted">none</td><td class="t-muted">4d</td></tr>
-              </tbody>
-            </table>
-          `;
-        } else if (activeView === 'tokens') {
-          screen.innerHTML = `
-            <div class="tui-pane-hdr"><span>term-claude · ~/.claude/projects (7d)</span><span class="t-ok">local read-only</span></div>
-            <table class="tui-tbl">
-              <thead><tr><th>SESSION</th><th>CONTEXT</th><th>SIDECHAIN</th><th>COST</th></tr></thead>
-              <tbody>
-                <tr class="hi"><td>velm / tui-dock</td><td class="t-ok">42k / 250k (17%)</td><td class="t-muted">8k</td><td>$0.31</td></tr>
-                <tr><td>api-core / auth</td><td class="t-accent">138k / 250k (55%)</td><td class="t-muted">21k</td><td>$1.14</td></tr>
-                <tr><td>db-migrate <span class="t-err">⚠</span></td><td class="t-err">264k / 250k (105%)</td><td class="t-muted">49k</td><td>$2.45</td></tr>
-              </tbody>
-            </table>
-          `;
-        } else if (activeView === 'sql') {
-          screen.innerHTML = `
-            <div class="tui-sql-bar">
-              <span class="${sqlWrite ? 't-warn' : 't-ok'}">${sqlWrite ? '● WRITE (dev) · AST checked · tx expires in 54s · [c] COMMIT / [r] ROLLBACK' : '● READ-ONLY (local-app) · default_transaction_read_only=on · prod blocked'}</span>
-              <button class="tui-inline-btn" id="sql-mode-btn" type="button">${sqlWrite ? 'F2 → READ-ONLY' : 'F2 → test WRITE'}</button>
-            </div>
-            ${sqlWrite
-              ? `<pre class="tui-pre"><span class="t-accent">SQL&gt;</span> UPDATE feature_flags SET enabled = true WHERE key = 'osc133';
-<span class="t-warn">sqlparser AST ok · single statement with WHERE · awaiting confirmation</span></pre>`
-              : `<table class="tui-tbl">
-                  <thead><tr><th>id</th><th>env</th><th>status</th><th>updated_at</th></tr></thead>
-                  <tbody>
-                    <tr><td>412</td><td class="t-ok">local</td><td>ready</td><td class="t-muted">2026-11-28 11:20</td></tr>
-                    <tr><td>411</td><td class="t-warn">dev</td><td>ready</td><td class="t-muted">2026-11-27 20:15</td></tr>
-                  </tbody>
-                </table>`
-            }
-          `;
-          const btn = document.getElementById('sql-mode-btn');
-          if (btn) btn.addEventListener('click', () => { sqlWrite = !sqlWrite; renderTui(); });
-        } else if (activeView === 'ai') {
-          screen.innerHTML = `<pre class="tui-pre"><span class="t-muted"># term-ai · HTTP loopback only (127.0.0.1 · no TLS · no redirects)</span>
-<span class="t-accent">$</span> term-ai doctor
-  LM Studio   http://127.0.0.1:1234/v1   <span class="t-ok">● reachable (qwen2.5-coder-14b)</span>
-  Ollama      http://127.0.0.1:11434     <span class="t-muted">○ not running</span>
-
-<span class="t-accent">prompt&gt;</span> find which process listens on port 3000  <span class="t-muted">[Ctrl+G]</span>
-<span class="t-ok">buffer&gt;</span> lsof -nP -iTCP:3000 -sTCP:LISTEN</pre>`;
-        }
-      }
-
-      document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
-        activeView = b.dataset.view; renderTui();
-      }));
-      document.querySelectorAll('[data-ws]').forEach((b) => b.addEventListener('click', () => {
-        activeWs = b.dataset.ws; activeView = 'main'; renderTui();
-      }));
-
-      const tuiForm = document.getElementById('tui-form');
-      const tuiInput = document.getElementById('tui-input');
-      function runCmd(raw) {
-        const c = raw.trim().toLowerCase();
-        if (!c) return;
-        if (c.includes('overview') || c === 'velm all' || c === 'velm guide') { activeView = 'overview'; renderTui(); }
-        else if (c.includes('repos') || c === 'git') { activeView = 'repos'; renderTui(); }
-        else if (c.includes('claude') || c.includes('token')) { activeView = 'tokens'; renderTui(); }
-        else if (c.includes('sql')) { activeView = 'sql'; renderTui(); }
-        else if (c.includes('ai')) { activeView = 'ai'; renderTui(); }
-        else if (c.includes('setup')) {
-          renderTui(`<pre class="tui-pre"><span class="t-accent">$</span> velm setup --preset full --local-ai ollama --agent antigravity
-<span class="t-ok">✓ saved ~/.config/velm/config.toml</span>
-  theme          : catppuccin
-  local AI       : ON (ollama · 127.0.0.1:11434)
-  suite          : repos=ON · claude/tokens=ON · sql=OFF
-  auto-start     : ON · startup agent: agy</pre>`);
-        } else if (c === 'clear' || c === 'velm') { activeView = 'main'; renderTui(); }
-        else {
-          renderTui(`<pre class="tui-pre"><span class="t-accent">$</span> ${raw}
-<span class="t-muted">Try: velm overview · velm setup · term-repos · term-claude · term-sql · term-ai · clear</span></pre>`);
-        }
-        tuiInput.value = '';
-      }
-      tuiForm.addEventListener('submit', (e) => { e.preventDefault(); runCmd(tuiInput.value); });
-      document.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => runCmd(b.dataset.cmd)));
-
-      // Download 3-step renderer
-      const dlStepsEl = document.getElementById('dl-steps');
-      function renderDownloadSteps(os) {
-        activeOS = os;
-        document.querySelectorAll('[data-dl-os]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.dlOs === os)));
-        const list = (I18N[lang].steps[os] || I18N.en.steps.macos);
-        dlStepsEl.innerHTML = list.map((s, idx) => `
-          <div class="dl-step">
-            <div class="cell-num">0${idx + 1}</div>
-            <h3>${s.h}</h3>
-            <p>${s.p}</p>
-            <div class="code-line">
-              <pre><code>${s.c}</code></pre>
-              <button class="copy-btn" type="button" data-copy-dl="${idx}">${t('copy')}</button>
-            </div>
-          </div>
-        `).join('');
-        dlStepsEl.querySelectorAll('[data-copy-dl]').forEach((btn) => {
-          const i = Number(btn.dataset.copyDl);
-          btn.addEventListener('click', () => copyText(list[i].c, btn));
+        document.querySelectorAll('.lang button').forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.lang === lang));
+        });
+        const dict = I18N[lang];
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (dict[key]) el.innerHTML = dict[key];
         });
       }
-      document.querySelectorAll('[data-dl-os]').forEach((b) => b.addEventListener('click', () => renderDownloadSteps(b.dataset.dlOs)));
 
-      // Config generator
-      const cAi = document.getElementById('c-ai');
-      const cRepos = document.getElementById('c-repos');
-      const cClaude = document.getElementById('c-claude');
-      const cStart = document.getElementById('c-start');
-      const cfgPre = document.getElementById('cfg-pre');
-      const copyCfg = document.getElementById('copy-cfg');
-      function renderCfg() {
-        const lines = ['[theme]', 'name = "vesper"'];
-        if (cAi.checked) lines.push('', '[term.ai]', 'enabled = true', 'server = "auto"      # lmstudio | ollama | llamacpp', 'zsh_key = "^G"');
-        if (cRepos.checked) lines.push('', '[term.repos]', 'enabled = true', 'roots = ["~/Projects"]');
-        if (cClaude.checked) lines.push('', '[term.claude]', 'enabled = true', 'days = 7');
-        if (cStart.checked) lines.push('', '[term.startup]', 'auto_open_suite = true', 'local_agent = "agy"  # agy | ollama run llama3.2 | claude | codex');
-        cfgPre.textContent = lines.join('\n');
-      }
-      [cAi, cRepos, cClaude, cStart].forEach((el) => el.addEventListener('change', renderCfg));
-      copyCfg.addEventListener('click', () => copyText(cfgPre.textContent, copyCfg));
+      document.querySelectorAll('.os-tab').forEach((btn) => {
+        btn.addEventListener('click', () => setOS(btn.dataset.os));
+      });
+      document.querySelectorAll('.lang button').forEach((btn) => {
+        btn.addEventListener('click', () => setLang(btn.dataset.lang));
+      });
+      document.querySelectorAll('.theme-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const theme = btn.dataset.theme;
+          document.getElementById('preview-box').setAttribute('data-theme', theme);
+          document.querySelectorAll('.theme-pill').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b === btn));
+          });
+        });
+      });
 
-      // Init
-      setHeroOS(activeOS);
-      renderCfg();
-      applyLang();
+      const copyBtn = document.getElementById('copy-btn');
+      copyBtn.addEventListener('click', async () => {
+        const text = CMDS[currentOS].cmd;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        copyBtn.textContent = I18N[lang].copied;
+        copyBtn.classList.add('ok');
+        setTimeout(() => {
+          copyBtn.textContent = I18N[lang].copy;
+          copyBtn.classList.remove('ok');
+        }, 1600);
+      });
+
+      setOS(detectOS());
+      let saved = null;
+      try { saved = localStorage.getItem('velm_lang'); } catch (_) {}
+      const browserLang = (navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en';
+      setLang(saved || browserLang);
     })();
   </script>
 </body>
