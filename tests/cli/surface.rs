@@ -286,14 +286,14 @@ fn root_and_command_group_help_point_agents_to_plain_text_docs() {
         assert!(output.status.success(), "herdr {} failed", args.join(" "));
         let stdout = String::from_utf8_lossy(&output.stdout);
         for expected in [
-            "Are you an AI? Use these resources ONLY IF your task specifically asks you to:",
-            "https://herdr.dev/agent-guide.md",
-            "https://herdr.dev/llms.txt",
-            "herdr --skill",
+            "Quick start with velm:",
+            "velm overview",
+            "velm setup",
+            "https://nokky21.github.io/velm/",
         ] {
             assert!(
                 stdout.contains(expected),
-                "herdr {} help did not contain {expected:?}: {stdout}",
+                "velm {} help did not contain {expected:?}: {stdout}",
                 args.join(" ")
             );
         }
