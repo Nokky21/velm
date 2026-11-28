@@ -38,6 +38,7 @@ impl ClientShellState {
             selected: theme_index(&self.config.theme_name),
             original_theme_name: self.config.theme_name.clone(),
             original_palette: self.config.palette.clone(),
+            local_suite: crate::config::read_local_suite_settings(),
             integrations: Vec::new(),
             integration_messages: Vec::new(),
             loading_integrations: false,
@@ -51,6 +52,7 @@ impl ClientShellState {
             ClientSettingsSection::Indicators => indicator_index(self.config.status_indicators),
             ClientSettingsSection::Sound => usize::from(!self.config.sound_enabled),
             ClientSettingsSection::Toast => toast_index(self.config.toast_delivery),
+            ClientSettingsSection::LocalSuite => 0,
             ClientSettingsSection::Integrations => 0,
         }
     }
@@ -73,6 +75,9 @@ impl ClientShellState {
         if let Some(ClientShellOverlay::Settings(settings)) = self.overlay.as_mut() {
             settings.section = section;
             settings.selected = selected;
+            if section == ClientSettingsSection::LocalSuite {
+                settings.local_suite = crate::config::read_local_suite_settings();
+            }
         }
         if request_integrations {
             self.queue_integration_list(outcome, true);
@@ -99,6 +104,7 @@ impl ClientShellState {
                 ClientSettingsSection::Theme => crate::config::THEME_NAMES.len(),
                 ClientSettingsSection::Indicators | ClientSettingsSection::Sound => 2,
                 ClientSettingsSection::Toast => 4,
+                ClientSettingsSection::LocalSuite => 7,
                 ClientSettingsSection::Integrations => settings.integrations.len(),
             },
             _ => 0,
@@ -187,6 +193,7 @@ impl ClientShellState {
         };
         let section = settings.section;
         let selected = settings.selected;
+        let current_suite = settings.local_suite.clone();
         match section {
             ClientSettingsSection::Theme => {
                 let Some(name) = crate::config::THEME_NAMES.get(selected).copied() else {
@@ -222,7 +229,111 @@ impl ClientShellState {
                     outcome,
                 );
             }
+            ClientSettingsSection::LocalSuite => {
+                self.apply_local_suite_choice(selected, current_suite, outcome);
+            }
             ClientSettingsSection::Integrations => self.install_recommended_integrations(outcome),
+        }
+    }
+
+    fn apply_local_suite_choice(
+        &mut self,
+        selected: usize,
+        mut suite: crate::config::LocalSuiteSettings,
+        outcome: &mut ClientShellInput,
+    ) {
+        let saved = match selected {
+            0 => {
+                let (next_enabled, next_server) = if !suite.ai_enabled {
+                    (true, "auto")
+                } else {
+                    match suite.ai_server.as_str() {
+                        "auto" => (true, "lmstudio"),
+                        "lmstudio" => (true, "ollama"),
+                        "ollama" => (true, "llamacpp"),
+                        _ => (false, "auto"),
+                    }
+                };
+                suite.ai_enabled = next_enabled;
+                suite.ai_server = next_server.to_string();
+                self.save_settings_edit(
+                    crate::config::ConfigEdit::TermAi {
+                        enabled: next_enabled,
+                        server: next_server,
+                    },
+                    outcome,
+                )
+            }
+            1 => {
+                suite.repos_enabled = !suite.repos_enabled;
+                self.save_settings_edit(
+                    crate::config::ConfigEdit::TermTool {
+                        section: "term.repos",
+                        enabled: suite.repos_enabled,
+                    },
+                    outcome,
+                )
+            }
+            2 => {
+                suite.claude_enabled = !suite.claude_enabled;
+                self.save_settings_edit(
+                    crate::config::ConfigEdit::TermTool {
+                        section: "term.claude",
+                        enabled: suite.claude_enabled,
+                    },
+                    outcome,
+                )
+            }
+            3 => {
+                suite.sql_enabled = !suite.sql_enabled;
+                self.save_settings_edit(
+                    crate::config::ConfigEdit::TermTool {
+                        section: "term.sql",
+                        enabled: suite.sql_enabled,
+                    },
+                    outcome,
+                )
+            }
+            4 => {
+                suite.auto_open_suite = !suite.auto_open_suite;
+                let agent = suite.local_agent.clone();
+                self.save_settings_edit(
+                    crate::config::ConfigEdit::TermStartup {
+                        auto_open_suite: suite.auto_open_suite,
+                        local_agent: &agent,
+                    },
+                    outcome,
+                )
+            }
+            5 => {
+                let next_agent = match suite.local_agent.trim() {
+                    "" => "agy",
+                    "agy" | "antigravity" => "ollama run llama3.2",
+                    s if s.starts_with("ollama") => "claude",
+                    "claude" => "codex",
+                    "codex" => "opencode",
+                    _ => "",
+                };
+                suite.local_agent = next_agent.to_string();
+                self.save_settings_edit(
+                    crate::config::ConfigEdit::TermStartup {
+                        auto_open_suite: suite.auto_open_suite,
+                        local_agent: next_agent,
+                    },
+                    outcome,
+                )
+            }
+            6 => {
+                self.overlay = None;
+                self.launch_tool_tab("velm", "velm overview", outcome);
+                return;
+            }
+            _ => false,
+        };
+        if saved {
+            if let Some(ClientShellOverlay::Settings(settings)) = self.overlay.as_mut() {
+                settings.local_suite = suite;
+            }
         }
     }
 

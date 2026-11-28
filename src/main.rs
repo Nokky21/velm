@@ -631,6 +631,10 @@ fn main() -> io::Result<()> {
                 "Show visual map of tools, commands, and shortcuts (alias: all, guide)",
             ),
             (
+                "velm setup [--preset full]",
+                "Interactive wizard for local AI, suite tools, and startup agent",
+            ),
+            (
                 "velm status [server|client]",
                 "Show local client and running server status",
             ),

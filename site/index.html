@@ -1674,8 +1674,8 @@
         macos: {
           steps: [
             { title: 'Instala velm', desc: 'Detecta Apple Silicon (M1–M4) o Intel y verifica SHA-256 automáticamente.', cmd: 'curl -fsSL https://nokky21.github.io/velm/install.sh | sh' },
-            { title: 'Mira todo lo que hay', desc: 'Comprueba tus herramientas instaladas, estado y atajos en una sola vista.', cmd: 'velm overview' },
-            { title: 'Abre tu terminal', desc: 'Arranca tu sesión persistente (opcional: activa zsh con term.zsh).', cmd: 'velm' }
+            { title: 'Configura IA local y arranque', desc: 'Asistente en 20s para LM Studio/Ollama, Antigravity, repos y tokens.', cmd: 'velm setup' },
+            { title: 'Abre tu terminal', desc: 'Arranca tu sesión visual con accesos rápidos en la barra lateral (o velm overview).', cmd: 'velm' }
           ],
           note: 'Incluye los 5 binarios (velm y term-*), shell/term.zsh y config lista para Alacritty 0.17.0.',
           files: ['velm-macos-arm64.tar.gz', 'velm-macos-x86_64.tar.gz', 'SHA256SUMS.txt']
@@ -1683,17 +1683,17 @@
         linux: {
           steps: [
             { title: 'Instala velm', desc: 'Binarios estáticos musl para x86_64 y arm64 (Ubuntu, Fedora, Arch, NixOS).', cmd: 'curl -fsSL https://nokky21.github.io/velm/install.sh | sh' },
-            { title: 'Mira todo lo que hay', desc: 'Comprueba tu instalación, rutas, estado local y atajos de un vistazo.', cmd: 'velm overview' },
-            { title: 'Abre tu terminal', desc: 'Funciona dentro de Alacritty, Ghostty, WezTerm o Kitty.', cmd: 'velm' }
+            { title: 'Configura IA local y arranque', desc: 'Activa modelos locales, repos Git, tokens de Claude y tu agente al inicio.', cmd: 'velm setup' },
+            { title: 'Abre tu terminal', desc: 'Funciona dentro de Alacritty, Ghostty, WezTerm o Kitty (o prueba velm overview).', cmd: 'velm' }
           ],
           note: 'velm, term-ai, term-repos y term-claude corren de forma nativa en Linux. Llavero nativo para term-sql en roadmap.',
           files: ['velm-linux-x86_64.tar.gz', 'velm-linux-arm64.tar.gz', 'SHA256SUMS.txt']
         },
         windows: {
           steps: [
-            { title: 'Instala con PowerShell', desc: 'Descarga los binarios de 64 bits, verifica SHA-256 y los añade al PATH.', cmd: 'irm https://nokky21.github.io/velm/install.ps1 | iex' },
-            { title: 'Mira todo lo que hay', desc: 'Verás tus herramientas listas, comandos útiles y atajos en color.', cmd: 'velm overview' },
-            { title: 'Abre tu terminal', desc: 'Corre nativamente sobre Windows Terminal con ConPTY (sin WSL obligatorio).', cmd: 'velm' }
+            { title: 'Instala con PowerShell', desc: 'Descarga los binarios de 64 bits, verifica SHA-256 y los añade al PATH al instante.', cmd: 'irm https://nokky21.github.io/velm/install.ps1 | iex' },
+            { title: 'Configura IA local y arranque', desc: 'Elige tema, LM Studio/Ollama, Antigravity y paneles automáticos en 20s.', cmd: 'velm setup' },
+            { title: 'Abre tu terminal', desc: 'Corre sobre Windows Terminal con accesos 1-clic a repos, tokens y SQL.', cmd: 'velm' }
           ],
           note: 'velm, term-ai, term-repos y term-claude funcionan nativamente en Windows 10/11. Credential Manager para term-sql en roadmap.',
           files: ['velm-windows-x86_64.zip', 'SHA256SUMS.txt']

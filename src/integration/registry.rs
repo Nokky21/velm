@@ -53,13 +53,15 @@ pub(crate) fn integration_target_command_names(
         crate::api::schema::IntegrationTarget::Qwen => &["qwen"],
         crate::api::schema::IntegrationTarget::Cursor => cursor_command_names(),
         crate::api::schema::IntegrationTarget::Mastracode => &["mastracode"],
-        crate::api::schema::IntegrationTarget::AntigravityCli => &["agy"],
+        crate::api::schema::IntegrationTarget::AntigravityCli => {
+            &["agy", "antigravity", "antigravity-cli"]
+        }
         crate::api::schema::IntegrationTarget::Grok => &["grok"],
     }
 }
 
 pub(crate) fn cursor_command_names() -> &'static [&'static str] {
-    &["cursor-agent"]
+    &["cursor-agent", "cursor"]
 }
 
 pub(crate) fn integration_target_supported(target: crate::api::schema::IntegrationTarget) -> bool {
@@ -121,8 +123,37 @@ pub(crate) fn integration_target_install_layout_available(
     match target {
         crate::api::schema::IntegrationTarget::Codex => codex_standalone_binary_available(),
         crate::api::schema::IntegrationTarget::Hermes => hermes_install_layout_available(),
+        crate::api::schema::IntegrationTarget::AntigravityCli => {
+            antigravity_install_layout_available()
+        }
+        crate::api::schema::IntegrationTarget::Claude => claude_dir().is_ok_and(|dir| dir.is_dir()),
+        crate::api::schema::IntegrationTarget::Opencode => {
+            opencode_dir().is_ok_and(|dir| dir.is_dir())
+        }
+        crate::api::schema::IntegrationTarget::Cursor => cursor_dir().is_ok_and(|dir| dir.is_dir()),
         _ => false,
     }
+}
+
+pub(crate) fn antigravity_install_layout_available() -> bool {
+    if antigravity_cli_dir().is_ok_and(|dir| dir.is_dir()) {
+        return true;
+    }
+    if let Ok(home) = home_dir() {
+        if home.join(".antigravity").is_dir() || home.join(".gemini").join("antigravity").is_dir() {
+            return true;
+        }
+    }
+    #[cfg(windows)]
+    {
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            let dir = PathBuf::from(local).join("Programs").join("Antigravity");
+            if dir.is_dir() {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 pub(crate) fn command_available(command: &str) -> bool {

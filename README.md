@@ -51,14 +51,15 @@ Instalador PowerShell con verificación SHA-256 y alta en `PATH` de usuario ([`s
 irm https://nokky21.github.io/velm/install.ps1 | iex
 ```
 
-### Primer comando recomendado: ver todo lo que hay
+### Primeros comandos recomendados: ver todo y configurar IA local
 
-Nada más instalar, ejecuta `velm overview` (alias `velm all` o `velm guide`) para ver un mapa visual de tu estado local, las herramientas instaladas, comandos más útiles y atajos esenciales:
+Nada más instalar, ejecuta `velm overview` (alias `velm all` / `velm guide`) para ver el mapa completo, o `velm setup` para configurar en 20 segundos tu tema, modelos locales (`LM Studio` / `Ollama` / `llama.cpp`), paneles (`term-repos`, `term-claude`, `term-sql`) y el agente que quieres corriendo automáticamente al iniciar `velm`:
 
 ```bash
-velm overview          # vista visual en color
-velm overview --plain  # sin códigos ANSI
-velm overview --json   # salida estructurada para scripts
+velm overview                  # mapa visual en color (alias: velm all, velm guide)
+velm setup                     # asistente interactivo para IA local, paneles y arranque
+velm setup --preset full       # activa IA local (auto), repos, tokens de Claude y auto-inicio
+velm                           # abre la terminal visual con el dock "suite local" en la barra lateral
 ```
 
 ### Compilar desde código fuente (cualquier plataforma)

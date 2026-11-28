@@ -1542,7 +1542,8 @@ impl ClientShellState {
                         Some(ClientShellOverlay::Settings(ClientSettingsOverlay {
                             section: ClientSettingsSection::Indicators
                                 | ClientSettingsSection::Sound
-                                | ClientSettingsSection::Toast,
+                                | ClientSettingsSection::Toast
+                                | ClientSettingsSection::LocalSuite,
                             ..
                         }))
                     );
@@ -1948,6 +1949,16 @@ impl ClientShellState {
                     outcome.repaint = true;
                     outcome.resize = true;
                     self.persist_chrome_preferences(outcome);
+                    return;
+                }
+                if let Some((_, action)) = self
+                    .hits
+                    .suite_dock
+                    .iter()
+                    .find(|(rect, _)| super::contains(*rect, point))
+                    .copied()
+                {
+                    self.activate_suite_dock_action(action, outcome);
                     return;
                 }
                 if super::contains(self.hits.sidebar_divider, point) {

@@ -262,6 +262,10 @@ fn default_commands() -> Vec<CommandEntry> {
             summary: "Muestra este mapa completo (alias: velm all, velm guide)",
         },
         CommandEntry {
+            command: "velm setup",
+            summary: "Asistente en 20s para IA local, paneles y agente al iniciar",
+        },
+        CommandEntry {
             command: "velm status",
             summary: "Comprueba si el servidor local está activo",
         },

@@ -430,14 +430,74 @@ pub(crate) fn render_sidebar(
         }
     }
 
+    hits.suite_dock.clear();
+    let dock_items: [(&str, SuiteDockAction); 5] = [
+        (" ⊞ repos (git)", SuiteDockAction::Repos),
+        (" ◈ claude · tokens", SuiteDockAction::ClaudeTokens),
+        (" ⛁ sql seguro", SuiteDockAction::Sql),
+        (" ✦ ia local", SuiteDockAction::LocalAi),
+        (" ⚙ config ia · inicio", SuiteDockAction::LocalAiSettings),
+    ];
+    let dock_height: u16 = 8; // divider + header + 5 rows + 1 bottom row for toggle
+    let (agent_area, dock_area) =
+        if detail_area.height >= dock_height.saturating_add(5) && detail_area.width >= 10 {
+            let agent_h = detail_area.height.saturating_sub(dock_height);
+            (
+                Rect::new(detail_area.x, detail_area.y, detail_area.width, agent_h),
+                Some(Rect::new(
+                    detail_area.x,
+                    detail_area.y.saturating_add(agent_h),
+                    detail_area.width,
+                    dock_height,
+                )),
+            )
+        } else {
+            (detail_area, None)
+        };
+
     super::render_agent_panel(
         buffer,
-        detail_area,
+        agent_area,
         snapshot,
         config,
         state.agent_scroll,
         hits,
     );
+
+    if let Some(dock) = dock_area {
+        put_text(
+            buffer,
+            dock.x,
+            dock.y,
+            dock.width,
+            &"─".repeat(dock.width as usize),
+            Style::default().fg(palette.surface_dim),
+        );
+        put_text(
+            buffer,
+            dock.x,
+            dock.y.saturating_add(1),
+            dock.width,
+            " suite local",
+            Style::default()
+                .fg(palette.accent)
+                .add_modifier(Modifier::BOLD),
+        );
+        for (idx, (label, action)) in dock_items.iter().enumerate() {
+            let row_y = dock.y.saturating_add(2).saturating_add(idx as u16);
+            if row_y >= dock.bottom().saturating_sub(1) {
+                break;
+            }
+            let row_rect = Rect::new(dock.x, row_y, dock.width, 1);
+            let style = if *action == SuiteDockAction::LocalAiSettings {
+                Style::default().fg(palette.accent)
+            } else {
+                Style::default().fg(palette.subtext0)
+            };
+            put_text(buffer, row_rect.x, row_rect.y, row_rect.width, label, style);
+            hits.suite_dock.push((row_rect, *action));
+        }
+    }
 
     hits.sidebar_toggle = Rect::new(
         area.right().saturating_sub(2),

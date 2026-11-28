@@ -188,11 +188,14 @@ pub(super) fn render_settings_overlay(
                 content,
                 "notification popups",
                 "choose where background popup notifications should appear",
-                &["off", "inside herdr", "via terminal", "via system"],
+                &["off", "inside velm", "via terminal", "via system"],
                 settings.selected,
                 palette,
                 &mut choice_hits,
             );
+        }
+        ClientSettingsSection::LocalSuite => {
+            render_local_suite(buffer, content, settings, palette, &mut choice_hits);
         }
         ClientSettingsSection::Integrations => {
             render_integrations(buffer, content, settings, palette);
@@ -204,7 +207,7 @@ pub(super) fn render_settings_overlay(
         .iter()
         .any(super::super::settings::integration_needs_install);
     let show_primary = settings.section != ClientSettingsSection::Integrations || installable;
-    let labels = if show_primary { vec![10, 12] } else { vec![12] };
+    let labels = if show_primary { vec![12, 12] } else { vec![12] };
     let buttons = row(inner, &labels, 2, inner.height.saturating_sub(1));
     let (primary, close) = if show_primary {
         let primary = buttons[0];
@@ -213,8 +216,10 @@ pub(super) fn render_settings_overlay(
             primary,
             if settings.section == ClientSettingsSection::Integrations {
                 " ↵ install "
+            } else if settings.section == ClientSettingsSection::LocalSuite {
+                " ↵ toggle  "
             } else {
-                " ↵ apply "
+                " ↵ apply   "
             },
             Style::default()
                 .fg(contrast(palette))
@@ -295,6 +300,82 @@ fn render_choice_section(
     }
 }
 
+fn render_local_suite(
+    buffer: &mut Buffer,
+    area: Rect,
+    settings: &ClientSettingsOverlay,
+    palette: &Palette,
+    hits: &mut Vec<(Rect, usize)>,
+) {
+    put_text(
+        buffer,
+        area.x,
+        area.y,
+        area.width,
+        "ia local, suite term-* y arranque automático",
+        Style::default()
+            .fg(palette.text)
+            .bg(palette.panel_bg)
+            .add_modifier(Modifier::BOLD),
+    );
+    put_text(
+        buffer,
+        area.x,
+        area.y + 1,
+        area.width,
+        "haz clic o pulsa Enter para activar/cambiar (se guarda en config.toml)",
+        Style::default().fg(palette.overlay1).bg(palette.panel_bg),
+    );
+
+    let s = &settings.local_suite;
+    let ai_state = if s.ai_enabled {
+        format!("ON · {}", s.ai_server)
+    } else {
+        "OFF".to_string()
+    };
+    let on_off = |enabled: bool| if enabled { "ON " } else { "OFF" };
+    let agent_label = if s.local_agent.trim().is_empty() {
+        "ninguno".to_string()
+    } else {
+        s.local_agent.clone()
+    };
+    let rows = [
+        format!("ia local (term-ai)        [{ai_state}]"),
+        format!("radar git (term-repos)    [{}]", on_off(s.repos_enabled)),
+        format!("tokens claude (contexto)  [{}]", on_off(s.claude_enabled)),
+        format!("sql seguro (term-sql)     [{}]", on_off(s.sql_enabled)),
+        format!("auto-abrir suite inicio   [{}]", on_off(s.auto_open_suite)),
+        format!("agente local al iniciar   [{agent_label}]"),
+        "abrir ahora → mapa completo (velm overview)".to_string(),
+    ];
+
+    for (index, label) in rows.iter().enumerate() {
+        let y = area.y + 3 + index as u16;
+        if y >= area.bottom() {
+            break;
+        }
+        let rect = Rect::new(area.x, y, area.width, 1);
+        let active_flag = match index {
+            0 => s.ai_enabled,
+            1 => s.repos_enabled,
+            2 => s.claude_enabled,
+            3 => s.sql_enabled,
+            4 => s.auto_open_suite,
+            5 => !s.local_agent.trim().is_empty(),
+            _ => false,
+        };
+        draw_choice(
+            buffer,
+            rect,
+            label,
+            index == settings.selected,
+            active_flag,
+            palette,
+        );
+        hits.push((rect, index));
+    }
+}
+
 fn render_integrations(
     buffer: &mut Buffer,
     area: Rect,
@@ -317,7 +398,7 @@ fn render_integrations(
         area.x,
         area.y + 1,
         area.width,
-        "enable session restore and, where supported, direct status updates",
+        "enable hooks for detected agents (for local LLMs use the 'local ai' tab)",
         Style::default().fg(palette.overlay1).bg(palette.panel_bg),
     );
     if settings.loading_integrations {
@@ -371,15 +452,15 @@ fn render_integrations(
             buffer,
             area.x + 3,
             y,
-            11.min(area.width.saturating_sub(3)),
-            &format!("{:<9}", integration.label),
+            17.min(area.width.saturating_sub(3)),
+            &format!("{:<16}", integration.label),
             Style::default().fg(palette.subtext0).bg(palette.panel_bg),
         );
         put_text(
             buffer,
-            area.x + 14,
+            area.x + 20,
             y,
-            area.width.saturating_sub(14),
+            area.width.saturating_sub(20),
             status,
             Style::default().fg(palette.overlay1).bg(palette.panel_bg),
         );

@@ -2163,6 +2163,23 @@ async fn run_client_loop(
                             &mut write_stream,
                             &mut prefix_input_source,
                         )?;
+                        if endpoint_id.is_local() && !projection_pending {
+                            let startup_actions = state
+                                .shell
+                                .as_mut()
+                                .map(|shell| shell.take_local_startup_actions())
+                                .unwrap_or_default();
+                            if !startup_actions.is_empty() {
+                                let _ = dispatch_client_shell_actions(
+                                    startup_actions,
+                                    &mut endpoint_commands,
+                                    &mut write_stream,
+                                    state.shell.as_mut(),
+                                    &mut state.detached_process_children,
+                                    &mut scheduled_activation,
+                                )?;
+                            }
+                        }
                         if matches!(
                             activation_progress,
                             Some(endpoint::SurfaceActivationProgress::Ready)

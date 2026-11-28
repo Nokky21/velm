@@ -1,9 +1,82 @@
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LocalSuiteSettings {
+    pub(crate) ai_enabled: bool,
+    pub(crate) ai_server: String,
+    pub(crate) repos_enabled: bool,
+    pub(crate) claude_enabled: bool,
+    pub(crate) sql_enabled: bool,
+    pub(crate) auto_open_suite: bool,
+    pub(crate) local_agent: String,
+}
+
+impl Default for LocalSuiteSettings {
+    fn default() -> Self {
+        Self {
+            ai_enabled: false,
+            ai_server: "auto".to_string(),
+            repos_enabled: false,
+            claude_enabled: false,
+            sql_enabled: false,
+            auto_open_suite: false,
+            local_agent: String::new(),
+        }
+    }
+}
+
+pub(crate) fn read_local_suite_settings() -> LocalSuiteSettings {
+    read_local_suite_settings_at(&super::config_path())
+}
+
+pub(crate) fn read_local_suite_settings_at(path: &std::path::Path) -> LocalSuiteSettings {
+    let Ok(Some(raw)) = super::io::read_optional_config(path) else {
+        return LocalSuiteSettings::default();
+    };
+    let Ok(parsed) = raw.parse::<toml::Value>() else {
+        return LocalSuiteSettings::default();
+    };
+    let term = parsed.get("term");
+    let bool_at = |section: &str, key: &str| {
+        term.and_then(|t| t.get(section))
+            .and_then(|s| s.get(key))
+            .and_then(toml::Value::as_bool)
+            .unwrap_or(false)
+    };
+    let str_at = |section: &str, key: &str, fallback: &str| {
+        term.and_then(|t| t.get(section))
+            .and_then(|s| s.get(key))
+            .and_then(toml::Value::as_str)
+            .unwrap_or(fallback)
+            .to_string()
+    };
+    LocalSuiteSettings {
+        ai_enabled: bool_at("ai", "enabled"),
+        ai_server: str_at("ai", "server", "auto"),
+        repos_enabled: bool_at("repos", "enabled"),
+        claude_enabled: bool_at("claude", "enabled"),
+        sql_enabled: bool_at("sql", "enabled"),
+        auto_open_suite: bool_at("startup", "auto_open_suite"),
+        local_agent: str_at("startup", "local_agent", ""),
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) enum ConfigEdit<'a> {
     Theme(&'a str),
     StatusIndicators(super::StatusIndicatorStyle),
     Sound(bool),
     ToastDelivery(super::ToastDelivery),
+    TermAi {
+        enabled: bool,
+        server: &'a str,
+    },
+    TermTool {
+        section: &'a str,
+        enabled: bool,
+    },
+    TermStartup {
+        auto_open_suite: bool,
+        local_agent: &'a str,
+    },
 }
 
 impl ConfigEdit<'_> {
@@ -13,6 +86,9 @@ impl ConfigEdit<'_> {
             Self::StatusIndicators(_) => "status indicators",
             Self::Sound(_) => "sound setting",
             Self::ToastDelivery(_) => "toast setting",
+            Self::TermAi { .. } => "local AI setting",
+            Self::TermTool { .. } => "local suite setting",
+            Self::TermStartup { .. } => "startup auto-launch setting",
         }
     }
 
@@ -41,6 +117,37 @@ impl ConfigEdit<'_> {
                 };
                 let content = super::upsert_section_value(content, "ui.toast", "delivery", value);
                 super::remove_section_key(&content, "ui.toast", "enabled")
+            }
+            Self::TermAi { enabled, server } => {
+                let content = super::upsert_section_bool(content, "term.ai", "enabled", enabled);
+                let escaped = server.replace('\\', "\\\\").replace('"', "\\\"");
+                super::upsert_section_value(
+                    &content,
+                    "term.ai",
+                    "server",
+                    &format!("\"{escaped}\""),
+                )
+            }
+            Self::TermTool { section, enabled } => {
+                super::upsert_section_bool(content, section, "enabled", enabled)
+            }
+            Self::TermStartup {
+                auto_open_suite,
+                local_agent,
+            } => {
+                let content = super::upsert_section_bool(
+                    content,
+                    "term.startup",
+                    "auto_open_suite",
+                    auto_open_suite,
+                );
+                let escaped = local_agent.replace('\\', "\\\\").replace('"', "\\\"");
+                super::upsert_section_value(
+                    &content,
+                    "term.startup",
+                    "local_agent",
+                    &format!("\"{escaped}\""),
+                )
             }
         }
     }

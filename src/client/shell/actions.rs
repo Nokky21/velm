@@ -831,6 +831,24 @@ impl ClientShellState {
                 };
                 return (repaint, Vec::new());
             }
+            PendingEndpointKind::LaunchToolTab { command } => {
+                if let Ok(crate::api::schema::ResponseResult::TabCreated { root_pane, .. }) = result
+                {
+                    let mut outcome = ClientShellInput::default();
+                    self.push_endpoint_method(
+                        crate::api::schema::Method::PaneSendInput(
+                            crate::api::schema::PaneSendInputParams {
+                                pane_id: root_pane.pane_id,
+                                text: command,
+                                keys: vec!["Enter".to_string()],
+                            },
+                        ),
+                        &mut outcome,
+                    );
+                    return (true, outcome.actions);
+                }
+                return (true, Vec::new());
+            }
             kind @ (PendingEndpointKind::IntegrationList
             | PendingEndpointKind::IntegrationInstall) => {
                 return self.handle_settings_endpoint_result(kind, result);
@@ -1116,5 +1134,81 @@ impl ClientShellState {
             })),
             _ => None,
         }
+    }
+
+    pub(super) fn launch_tool_tab(
+        &mut self,
+        label: &str,
+        command: &str,
+        outcome: &mut ClientShellInput,
+    ) {
+        let workspace_id = self
+            .snapshot
+            .as_deref()
+            .and_then(|snapshot| snapshot.focused_workspace_id.clone());
+        self.push_endpoint_method_with_kind(
+            crate::api::schema::Method::TabCreate(crate::api::schema::TabCreateParams {
+                workspace_id,
+                cwd: None,
+                focus: true,
+                label: Some(label.to_string()),
+                env: Default::default(),
+            }),
+            PendingEndpointKind::LaunchToolTab {
+                command: command.to_string(),
+            },
+            outcome,
+        );
+        outcome.repaint = true;
+    }
+
+    pub(super) fn activate_suite_dock_action(
+        &mut self,
+        action: SuiteDockAction,
+        outcome: &mut ClientShellInput,
+    ) {
+        match action {
+            SuiteDockAction::Repos => self.launch_tool_tab("repos", "term-repos", outcome),
+            SuiteDockAction::ClaudeTokens => {
+                self.launch_tool_tab("tokens", "term-claude", outcome);
+            }
+            SuiteDockAction::Sql => self.launch_tool_tab("sql", "term-sql", outcome),
+            SuiteDockAction::LocalAi => {
+                self.launch_tool_tab("ia-local", "term-ai doctor", outcome);
+            }
+            SuiteDockAction::LocalAiSettings => {
+                self.open_settings_overlay();
+                self.select_settings_section(ClientSettingsSection::LocalSuite, outcome);
+            }
+        }
+    }
+
+    pub(crate) fn take_local_startup_actions(&mut self) -> Vec<ClientShellAction> {
+        if self.startup_suite_dispatched {
+            return Vec::new();
+        }
+        let Some(snapshot) = self.snapshot.as_deref() else {
+            return Vec::new();
+        };
+        self.startup_suite_dispatched = true;
+        if snapshot.workspaces.len() != 1 || snapshot.tabs.len() != 1 || snapshot.panes.len() != 1 {
+            return Vec::new();
+        }
+
+        let suite = crate::config::read_local_suite_settings();
+        let mut outcome = ClientShellInput::default();
+        if suite.auto_open_suite {
+            if suite.repos_enabled {
+                self.launch_tool_tab("repos", "term-repos", &mut outcome);
+            }
+            if suite.claude_enabled {
+                self.launch_tool_tab("tokens", "term-claude", &mut outcome);
+            }
+        }
+        let local_agent = suite.local_agent.trim();
+        if !local_agent.is_empty() {
+            self.launch_tool_tab("agente", local_agent, &mut outcome);
+        }
+        outcome.actions
     }
 }

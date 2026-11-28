@@ -103,6 +103,7 @@ pub(super) struct ShellHitMap {
     pub(super) sidebar_divider: Rect,
     pub(super) sidebar_section_divider: Rect,
     pub(super) sidebar_toggle: Rect,
+    pub(super) suite_dock: Vec<(Rect, SuiteDockAction)>,
     pub(super) new_workspace: Rect,
     pub(super) new_tab: Rect,
     pub(super) tab_scroll_left: Rect,
@@ -382,11 +383,21 @@ pub(super) struct ClientGlobalMenuOverlay {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SuiteDockAction {
+    Repos,
+    ClaudeTokens,
+    Sql,
+    LocalAi,
+    LocalAiSettings,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ClientSettingsSection {
     Theme,
     Indicators,
     Sound,
     Toast,
+    LocalSuite,
     Integrations,
 }
 
@@ -397,6 +408,7 @@ impl ClientSettingsSection {
         Self::Sound,
         Self::Toast,
         Self::Integrations,
+        Self::LocalSuite,
     ];
 
     pub(super) fn label(self) -> &'static str {
@@ -405,6 +417,7 @@ impl ClientSettingsSection {
             Self::Indicators => "indicators",
             Self::Sound => "sound",
             Self::Toast => "toasts",
+            Self::LocalSuite => "local ai",
             Self::Integrations => "integrations",
         }
     }
@@ -416,6 +429,7 @@ pub(super) struct ClientSettingsOverlay {
     pub(super) selected: usize,
     pub(super) original_theme_name: String,
     pub(super) original_palette: Palette,
+    pub(super) local_suite: crate::config::LocalSuiteSettings,
     pub(super) integrations: Vec<crate::api::schema::IntegrationInfo>,
     pub(super) integration_messages: Vec<String>,
     pub(super) loading_integrations: bool,
@@ -626,6 +640,9 @@ pub(super) enum PendingEndpointKind {
     ReleaseNotesDismiss,
     PopupCommand,
     ReloadConfig,
+    LaunchToolTab {
+        command: String,
+    },
     IntegrationList,
     IntegrationInstall,
     PrepareWorktreeCreate {
@@ -943,6 +960,7 @@ pub(crate) struct ClientShellState {
     pub(super) next_request_id: u64,
     pub(super) pending_requests: HashMap<String, PendingEndpointRequest>,
     pub(super) pending_integration_installs: usize,
+    pub(super) startup_suite_dispatched: bool,
     pub(super) pending_notifications: Vec<ClientPendingNotification>,
     pub(super) visible_notification: Option<ClientVisibleNotification>,
     pub(super) queued_notifications: VecDeque<ClientVisibleNotification>,
@@ -1111,6 +1129,7 @@ impl ClientShellState {
             next_request_id: 1,
             pending_requests: HashMap::new(),
             pending_integration_installs: 0,
+            startup_suite_dispatched: false,
             pending_notifications: Vec::new(),
             visible_notification: None,
             queued_notifications: VecDeque::new(),

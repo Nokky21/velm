@@ -31,6 +31,7 @@ pub(super) fn command() -> Command {
         )
         .subcommand(completion::command())
         .subcommand(overview_command())
+        .subcommand(setup_command())
         .subcommand(status_command())
         .subcommand(config_command())
         .subcommand(channel_command())
@@ -119,6 +120,20 @@ fn overview_command() -> Command {
         .about("Show a visual summary of installed tools, local state, commands, and shortcuts")
         .arg(json_flag())
         .arg(flag("plain").help("Disable ANSI colors in output"))
+}
+
+fn setup_command() -> Command {
+    Command::new("setup")
+        .about("Interactive setup wizard for local AI, term-* suite, and startup agent")
+        .arg(option("preset", "NAME").help("Apply preset (e.g. full)"))
+        .arg(option("theme", "NAME").help("Choose TUI theme"))
+        .arg(
+            option("local-ai", "MODE")
+                .help("Configure local AI server (off, auto, lmstudio, ollama, llamacpp)"),
+        )
+        .arg(option("agent", "CMD").help("Startup local agent command (none, agy, ollama, claude, codex, opencode, or custom)"))
+        .arg(flag("auto-start").help("Auto-open enabled suite tabs when velm starts"))
+        .arg(flag("no-auto-start").help("Disable auto-opening suite tabs on startup"))
 }
 
 fn status_command() -> Command {
