@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>velm — A visual, private terminal for everyone</title>
-  <meta name="description" content="velm is a fast, visual terminal for Windows, macOS, and Linux with split panels, GitHub repos, AI token tracking, and zero tracking." />
-  <meta name="theme-color" content="#0d1117" />
+  <title>velm — A visual, local-first terminal</title>
+  <meta name="description" content="velm is a fast, visual terminal for Windows, macOS, and Linux. Opens with your shell, GitHub repos, and AI token monitor side by side — with clickable controls, a guided tour, and 100% local privacy." />
+  <meta name="theme-color" content="#0b0d11" />
   <link rel="canonical" href="https://nokky21.github.io/velm/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="velm" />
   <meta property="og:url" content="https://nokky21.github.io/velm/" />
-  <meta property="og:title" content="velm — A visual, private terminal for everyone" />
-  <meta property="og:description" content="Your shell, GitHub repos, and AI agents side by side. Guided first-run tour, mouse-friendly, 100% private on your computer." />
+  <meta property="og:title" content="velm — A visual, local-first terminal" />
+  <meta property="og:description" content="Your shell, GitHub repos, and AI token monitor side by side. Built for mouse and keyboard, 100% private on your computer." />
   <meta property="og:image" content="https://nokky21.github.io/velm/og-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -19,73 +19,76 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0d1117;
-      --surface: #141a24;
-      --surface-2: #1a2230;
-      --border: #253042;
-      --border-strong: #35455f;
-      --ink: #f4f7fb;
-      --ink-2: #a9b6cb;
-      --ink-3: #73829b;
-      --amber: #f5b942;
-      --green: #34d399;
-      --blue: #60a5fa;
-      --violet: #a78bfa;
-      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --bg: #0b0d11;
+      --bg-2: #11141b;
+      --bg-3: #171b24;
+      --line: #212633;
+      --line-strong: #323a4c;
+      --ink: #f4f1ea;
+      --ink-2: #b4b0a7;
+      --ink-3: #76746e;
+      --amber: #e8a23b;
+      --amber-dim: rgba(232, 162, 59, 0.14);
+      --sage: #46c98b;
+      --sage-dim: rgba(70, 201, 139, 0.12);
+      --sky: #5aa6f7;
+      --sky-dim: rgba(90, 166, 247, 0.12);
+      --coral: #eb6f77;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-serif: 'Instrument Serif', Georgia, serif;
       --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      --r: 10px;
-      --pad: clamp(20px, 5vw, 80px);
+      --pad: clamp(20px, 5vw, 84px);
 
-      /* Preview themes */
-      --t-bg: #10151f;
-      --t-bar: #161d2b;
-      --t-side: #0c1018;
-      --t-border: #263248;
-      --t-ink: #edf2fa;
-      --t-muted: #7f8fa9;
-      --t-accent: #f5b942;
-      --t-green: #34d399;
-      --t-blue: #60a5fa;
-      --t-sel: #1d2638;
+      /* Live TUI Stage themes */
+      --t-bg: #101319;
+      --t-bar: #151922;
+      --t-side: #0c0e13;
+      --t-line: #252b38;
+      --t-ink: #f2efe9;
+      --t-muted: #7f8493;
+      --t-accent: #e8a23b;
+      --t-ok: #46c98b;
+      --t-sky: #5aa6f7;
+      --t-sel: #1c222e;
     }
 
-    .preview[data-theme="tokyo"] {
+    .stage-win[data-theme="tokyo"] {
       --t-bg: #1a1b26;
       --t-bar: #13141c;
       --t-side: #15161f;
-      --t-border: #2a2f45;
+      --t-line: #2a2f45;
       --t-ink: #c8d3f5;
-      --t-muted: #6b76a3;
+      --t-muted: #68739e;
       --t-accent: #7aa2f7;
-      --t-green: #9ece6a;
-      --t-blue: #7dcfff;
+      --t-ok: #9ece6a;
+      --t-sky: #7dcfff;
       --t-sel: #24283b;
     }
-    .preview[data-theme="catppuccin"] {
+    .stage-win[data-theme="catppuccin"] {
       --t-bg: #1e1e2e;
       --t-bar: #11111b;
       --t-side: #181825;
-      --t-border: #313244;
+      --t-line: #313244;
       --t-ink: #cdd6f4;
       --t-muted: #7f849c;
       --t-accent: #f9e2af;
-      --t-green: #a6e3a1;
-      --t-blue: #89b4fa;
+      --t-ok: #a6e3a1;
+      --t-sky: #89b4fa;
       --t-sel: #27293d;
     }
-    .preview[data-theme="nord"] {
+    .stage-win[data-theme="nord"] {
       --t-bg: #2e3440;
       --t-bar: #232832;
       --t-side: #272c36;
-      --t-border: #3d4657;
+      --t-line: #3d4657;
       --t-ink: #eceff4;
       --t-muted: #8f9bb3;
       --t-accent: #88c0d0;
-      --t-green: #a3be8c;
-      --t-blue: #81a1c1;
+      --t-ok: #a3be8c;
+      --t-sky: #81a1c1;
       --t-sel: #373f4e;
     }
 
@@ -105,33 +108,27 @@
       line-height: 1.6;
       background: var(--bg);
     }
-    body::before {
-      content: "";
-      display: block;
-      height: 3px;
-      background: linear-gradient(90deg, var(--amber), var(--green), var(--blue));
-    }
     a { color: inherit; text-decoration: none; }
     button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
     code, pre, kbd { font-family: var(--font-mono); }
 
-    /* Header */
-    .header {
+    /* Top Bar */
+    .topbar {
       position: sticky;
       top: 0;
-      z-index: 30;
-      background: rgba(13, 17, 23, 0.9);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
+      z-index: 40;
+      background: rgba(11, 13, 17, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
     }
-    .header-in {
+    .topbar-in {
       width: 100%;
       padding: 0 var(--pad);
-      height: 64px;
+      height: 62px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 20px;
+      gap: 24px;
     }
     .brand {
       display: inline-flex;
@@ -139,669 +136,1068 @@
       gap: 10px;
       font-family: var(--font-mono);
       font-weight: 600;
-      font-size: 17px;
-    }
-    .brand-mark {
-      width: 10px;
-      height: 10px;
-      border-radius: 3px;
-      background: var(--amber);
+      font-size: 16px;
+      letter-spacing: -0.02em;
     }
     .brand-ver {
-      font-size: 11.5px;
-      font-weight: 500;
-      color: var(--green);
-      background: rgba(52, 211, 153, 0.12);
-      border: 1px solid rgba(52, 211, 153, 0.28);
-      border-radius: 99px;
-      padding: 2px 9px;
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--ink-3);
+      margin-left: 2px;
     }
     .nav {
       display: flex;
       align-items: center;
-      gap: 28px;
+      gap: 30px;
       font-size: 14px;
       color: var(--ink-2);
     }
+    .nav a { transition: color 0.14s ease; }
     .nav a:hover { color: var(--ink); }
-    .header-actions {
+    .top-right {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 16px;
     }
-    .lang {
+    .lang-toggle {
       display: inline-flex;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      overflow: hidden;
-      background: var(--surface);
+      align-items: center;
+      gap: 6px;
       font-family: var(--font-mono);
-      font-size: 12px;
-    }
-    .lang button {
-      padding: 5px 10px;
+      font-size: 12.5px;
       color: var(--ink-3);
     }
-    .lang button[aria-pressed="true"] {
-      background: var(--amber);
-      color: #0d1117;
-      font-weight: 600;
+    .lang-toggle button {
+      padding: 2px 4px;
+      color: var(--ink-3);
+      border-bottom: 1px solid transparent;
     }
-    .btn-ghost {
-      font-size: 13px;
-      font-weight: 500;
-      padding: 7px 14px;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      background: var(--surface);
+    .lang-toggle button[aria-pressed="true"] {
       color: var(--ink);
+      border-bottom-color: var(--amber);
     }
-    .btn-ghost:hover { border-color: var(--blue); color: var(--blue); }
+    .top-gh {
+      font-size: 13.5px;
+      color: var(--ink-2);
+    }
+    .top-gh:hover { color: var(--ink); }
+    .top-dl {
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 7px 15px;
+      border-radius: 6px;
+      background: var(--ink);
+      color: var(--bg);
+      transition: background 0.14s ease;
+    }
+    .top-dl:hover { background: var(--amber); }
 
-    /* Hero */
-    .hero {
+    /* Hero + Studio Stage */
+    .hero-band {
       width: 100%;
-      padding: clamp(36px, 4.5vw, 60px) var(--pad) 34px;
-      background: linear-gradient(180deg, rgba(26, 34, 48, 0.55) 0%, rgba(13, 17, 23, 0) 100%);
-      display: grid;
-      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-      gap: clamp(28px, 4vw, 56px);
-      align-items: center;
+      padding: clamp(44px, 5vw, 72px) var(--pad) 56px;
+      background:
+        radial-gradient(900px 420px at 78% 8%, rgba(232, 162, 59, 0.08), transparent 70%),
+        radial-gradient(760px 380px at 18% 0%, rgba(90, 166, 247, 0.06), transparent 70%);
+      border-bottom: 1px solid var(--line);
     }
-    .hero-top {
-      min-width: 0;
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: clamp(28px, 4vw, 64px);
+      align-items: end;
+      margin-bottom: 42px;
+    }
+    .kicker {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--amber);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+      display: block;
     }
     h1 {
-      margin: 0 0 14px;
-      font-size: clamp(34px, 4.1vw, 56px);
-      line-height: 1.06;
+      margin: 0 0 18px;
+      font-size: clamp(38px, 4.6vw, 64px);
+      line-height: 1.03;
       letter-spacing: -0.035em;
       font-weight: 700;
+      color: var(--ink);
     }
-    .hero-sub {
+    h1 em {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 400;
+      font-size: 1.12em;
+      color: var(--amber);
+      letter-spacing: -0.01em;
+    }
+    .hero-lead {
       margin: 0;
-      font-size: clamp(16px, 1.35vw, 19px);
-      line-height: 1.6;
+      font-size: clamp(16px, 1.3vw, 18.5px);
+      line-height: 1.65;
       color: var(--ink-2);
-      max-width: 52ch;
+      max-width: 54ch;
     }
 
-    /* Simple Install Box */
-    .install-col { min-width: 0; }
-    .install-box {
-      width: 100%;
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: var(--r);
+    /* Clean Install Strip */
+    .install-panel {
+      background: var(--bg-2);
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
       overflow: hidden;
     }
-    .os-bar {
+    .install-tabs {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 0 16px;
-      background: var(--surface-2);
-      border-bottom: 1px solid var(--border);
+      padding: 0 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.02);
     }
-    .os-tabs {
+    .os-list {
       display: flex;
-      gap: 6px;
+      gap: 4px;
       overflow-x: auto;
       overflow-y: hidden;
       scrollbar-width: none;
     }
-    .os-tabs::-webkit-scrollbar { display: none; }
-    .os-tab {
-      padding: 12px 14px 10px;
-      font-size: 13.5px;
+    .os-list::-webkit-scrollbar { display: none; }
+    .os-btn {
+      font-size: 13px;
       font-weight: 500;
       color: var(--ink-3);
+      padding: 11px 12px 9px;
       border-bottom: 2px solid transparent;
       white-space: nowrap;
     }
-    .os-tab:hover { color: var(--ink); }
-    .os-tab[aria-selected="true"] {
-      color: var(--amber);
+    .os-btn:hover { color: var(--ink); }
+    .os-btn[aria-selected="true"] {
+      color: var(--ink);
       border-bottom-color: var(--amber);
     }
-    .os-badge {
+    .install-meta {
       font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--green);
+      font-size: 11.5px;
+      color: var(--sage);
       white-space: nowrap;
     }
-    .cmd-row {
+    .install-body {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      padding: 18px 20px;
+      gap: 14px;
+      padding: 16px 18px;
     }
-    .cmd-code {
+    .install-pre {
       margin: 0;
       flex: 1 1 auto;
       min-width: 0;
       overflow-x: auto;
       white-space: nowrap;
-      font-size: 14.5px;
-      color: var(--blue);
+      font-size: 13.5px;
+      color: var(--ink);
     }
-    .cmd-code .prompt { color: var(--amber); margin-right: 10px; user-select: none; }
-    .btn-copy {
+    .install-pre .p { color: var(--amber); margin-right: 10px; user-select: none; }
+    .copy-cta {
       flex-shrink: 0;
-      padding: 9px 18px;
-      border-radius: 8px;
-      background: var(--amber);
-      color: #0d1117;
+      font-size: 13px;
       font-weight: 600;
-      font-size: 13.5px;
-      transition: opacity 0.14s ease, background 0.14s ease;
+      padding: 8px 16px;
+      border-radius: 6px;
+      background: var(--amber);
+      color: #0b0d11;
+      transition: background 0.14s ease;
     }
-    .btn-copy:hover { opacity: 0.9; }
-    .btn-copy.ok { background: var(--green); }
-    .install-foot {
-      margin-top: 14px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 18px;
-      font-size: 13.5px;
-      color: var(--ink-3);
-    }
-    .install-foot a { color: var(--blue); }
-    .install-foot a:hover { text-decoration: underline; }
-
-    /* Visual Terminal Preview */
-    .preview-wrap {
-      width: 100%;
-      padding: 12px var(--pad) 64px;
-    }
-    .preview-head {
+    .copy-cta:hover { background: #f3b557; }
+    .copy-cta.ok { background: var(--sage); }
+    .install-links {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 14px;
       flex-wrap: wrap;
-      margin-bottom: 14px;
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--ink-3);
     }
-    .preview-label {
-      font-size: 14px;
+    .install-links a { color: var(--ink-2); border-bottom: 1px solid var(--line-strong); }
+    .install-links a:hover { color: var(--amber); border-bottom-color: var(--amber); }
+
+    /* Interactive App Stage */
+    .stage-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: var(--ink-3);
+    }
+    .stage-hint strong { color: var(--ink-2); font-weight: 600; }
+    .stage-hint code, .install-links code {
       color: var(--ink-2);
+      background: var(--bg-2);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 6px;
+      margin: 0 2px;
+      font-size: 11.5px;
     }
-    .themes {
+    .theme-switcher {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
     }
-    .theme-pill {
-      padding: 5px 12px;
-      border-radius: 99px;
-      font-size: 12.5px;
-      font-weight: 500;
-      color: var(--ink-2);
-      background: var(--surface);
-      border: 1px solid var(--border);
+    .theme-switcher button {
+      color: var(--ink-3);
+      padding-bottom: 2px;
+      border-bottom: 1px solid transparent;
     }
-    .theme-pill:hover { color: var(--ink); border-color: var(--border-strong); }
-    .theme-pill[aria-pressed="true"] {
-      background: var(--amber);
-      border-color: var(--amber);
-      color: #0d1117;
-      font-weight: 600;
+    .theme-switcher button:hover { color: var(--ink-2); }
+    .theme-switcher button[aria-pressed="true"] {
+      color: var(--amber);
+      border-bottom-color: var(--amber);
     }
 
-    .preview {
+    .stage-win {
+      position: relative;
       width: 100%;
-      border: 1px solid var(--t-border);
-      border-radius: 12px;
+      border: 1px solid var(--t-line);
+      border-radius: 8px;
       background: var(--t-bg);
       color: var(--t-ink);
       font-family: var(--font-mono);
-      font-size: 13px;
+      font-size: 12.8px;
       overflow: hidden;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.5);
       transition: background 0.18s ease, border-color 0.18s ease;
     }
-    .pv-top {
+    .tui-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 10px 16px;
+      padding: 8px 14px;
       background: var(--t-bar);
-      border-bottom: 1px solid var(--t-border);
+      border-bottom: 1px solid var(--t-line);
       flex-wrap: wrap;
     }
-    .pv-dots { display: inline-flex; align-items: center; gap: 7px; }
-    .pv-dots i { width: 10px; height: 10px; border-radius: 50%; display: block; opacity: 0.85; }
-    .pv-tabs { display: flex; align-items: center; gap: 6px; }
-    .pv-tab {
-      padding: 3px 10px;
-      border-radius: 5px;
+    .tui-tabs { display: flex; align-items: center; gap: 4px; }
+    .tui-tab {
+      font-family: var(--font-mono);
       font-size: 12px;
       color: var(--t-muted);
+      padding: 3px 10px;
+      border-radius: 4px;
     }
-    .pv-tab.active {
+    .tui-tab.active {
       background: var(--t-sel);
       color: var(--t-ink);
       box-shadow: inset 0 -2px 0 var(--t-accent);
     }
-    .pv-actions {
+    .tui-tools {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       flex-wrap: wrap;
     }
-    .pv-chip {
-      padding: 3px 9px;
-      border-radius: 5px;
+    .tui-tool {
+      font-family: var(--font-mono);
       font-size: 11.5px;
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--t-ink);
+      padding: 3px 9px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid transparent;
+      color: var(--t-muted);
+      transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
     }
-    .pv-chip.hi {
+    .tui-tool:hover { color: var(--t-ink); border-color: var(--t-line); }
+    .tui-tool.active, .tui-tool.guide {
       color: var(--t-accent);
-      border: 1px solid rgba(245, 185, 66, 0.35);
+      background: var(--t-sel);
+      border-color: rgba(232, 162, 59, 0.35);
     }
 
-    /* Authentic Option B Split Dashboard */
-    .pv-grid {
+    .tui-layout {
       display: grid;
-      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      grid-template-columns: 205px minmax(0, 1.3fr) minmax(0, 1fr);
       min-height: 410px;
     }
-    .pv-left {
-      padding: 20px 24px;
-      border-right: 1px solid var(--t-border);
+    .tui-side {
+      background: var(--t-side);
+      border-right: 1px solid var(--t-line);
+      padding: 12px 0;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 18px;
+      font-size: 12px;
     }
-    .pv-right {
+    .side-lbl {
+      font-size: 10.5px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--t-muted);
+      padding: 4px 14px 6px;
+    }
+    .side-row {
+      width: 100%;
+      text-align: left;
+      padding: 5px 14px;
+      color: var(--t-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .side-row:hover { color: var(--t-ink); background: rgba(255,255,255,0.03); }
+    .side-row.active {
+      color: var(--t-ink);
+      background: var(--t-sel);
+      border-left: 2px solid var(--t-accent);
+      padding-left: 12px;
+    }
+    .side-sep { border-top: 1px solid var(--t-line); margin: 10px 0; }
+
+    .tui-shell {
+      padding: 18px 22px;
+      border-right: 1px solid var(--t-line);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+    .pane-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--t-muted);
+      border-bottom: 1px solid var(--t-line);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    .shell-pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.72;
+      font-size: 12.6px;
+    }
+    .tui-right {
       display: grid;
       grid-template-rows: 1fr 1fr;
+      min-width: 0;
     }
-    .pv-panel {
-      padding: 16px 20px;
+    .tui-subpane {
+      padding: 14px 18px;
+      min-width: 0;
     }
-    .pv-panel:first-child {
-      border-bottom: 1px solid var(--t-border);
-    }
-    .pv-panel-hdr {
+    .tui-subpane:first-child { border-bottom: 1px solid var(--t-line); }
+    .sub-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      font-size: 11.5px;
-      color: var(--t-muted);
-      margin-bottom: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--t-border);
-    }
-    .pv-badge {
-      padding: 2px 8px;
+      padding: 5px 8px;
       border-radius: 4px;
-      font-weight: 600;
-      font-size: 11px;
-      background: var(--t-sel);
-      color: var(--t-accent);
+      font-size: 12px;
     }
-    .pv-pre {
-      margin: 0;
-      white-space: pre-wrap;
-      line-height: 1.7;
-      font-size: 12.8px;
-    }
-    .pv-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 6px 8px;
-      border-radius: 5px;
-      font-size: 12.2px;
-    }
-    .pv-row.sel { background: var(--t-sel); }
-    .c-ok { color: var(--t-green); }
+    .sub-row.hi { background: var(--t-sel); }
     .c-ac { color: var(--t-accent); }
-    .c-bl { color: var(--t-blue); }
+    .c-ok { color: var(--t-ok); }
+    .c-sk { color: var(--t-sky); }
     .c-mu { color: var(--t-muted); }
 
-    /* Simple 3-Card Benefits */
-    .section {
-      width: 100%;
-      padding: 68px var(--pad);
-      border-top: 1px solid var(--border);
+    /* Interactive Modal Overlay inside the TUI Stage (Real Ctrl+K / Tutorial!) */
+    .tui-modal-backdrop {
+      position: absolute;
+      inset: 38px 0 0 0;
+      background: rgba(8, 10, 14, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 10;
     }
-    .sec-title {
+    .tui-modal-backdrop.open { display: flex; }
+    .tui-modal {
+      width: 100%;
+      max-width: 560px;
+      background: var(--t-bar);
+      border: 1px solid var(--t-accent);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .tui-modal-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--t-line);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--t-ink);
+    }
+    .tui-modal-close {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--t-muted);
+      padding: 2px 7px;
+      border: 1px solid var(--t-line);
+      border-radius: 4px;
+    }
+    .tui-modal-close:hover { color: var(--t-ink); border-color: var(--t-accent); }
+    .tui-modal-body { padding: 14px; }
+    .tui-modal-input {
+      width: 100%;
+      background: var(--t-bg);
+      border: 1px solid var(--t-line);
+      border-radius: 4px;
+      padding: 8px 10px;
+      color: var(--t-ink);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      margin-bottom: 10px;
+      outline: none;
+    }
+    .tui-modal-input:focus { border-color: var(--t-accent); }
+    .tui-modal-row {
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.2px;
+      color: var(--t-ink);
+    }
+    .tui-modal-row:hover, .tui-modal-row.sel {
+      background: var(--t-accent);
+      color: #0b0d11;
+      font-weight: 600;
+    }
+    .tui-modal-row:hover .c-mu, .tui-modal-row.sel .c-mu { color: #0b0d11; opacity: 0.75; }
+    .tui-modal-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-top: 1px solid var(--t-line);
+      font-size: 11.5px;
+      color: var(--t-muted);
+    }
+    .tui-btn {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 5px 12px;
+      border-radius: 4px;
+      border: 1px solid var(--t-line);
+      color: var(--t-ink);
+    }
+    .tui-btn.primary {
+      background: var(--t-accent);
+      border-color: var(--t-accent);
+      color: #0b0d11;
+      font-weight: 600;
+    }
+
+    /* Editorial Alternating Feature Showcases (Zed / Warp craft — zero icon cards!) */
+    .showcase {
+      width: 100%;
+      padding: clamp(56px, 6vw, 92px) var(--pad);
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: clamp(32px, 5vw, 84px);
+      align-items: center;
+    }
+    .showcase.alt {
+      background: var(--bg-2);
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    }
+    .sc-copy { min-width: 0; }
+    .sc-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      margin-bottom: 14px;
+      display: inline-block;
+    }
+    .sc-copy h2 {
+      margin: 0 0 16px;
+      font-size: clamp(28px, 3vw, 42px);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      font-weight: 700;
+    }
+    .sc-copy p {
+      margin: 0 0 22px;
+      font-size: 16.5px;
+      line-height: 1.65;
+      color: var(--ink-2);
+      max-width: 48ch;
+    }
+    .sc-controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .seg-btn {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      padding: 7px 13px;
+      border-radius: 6px;
+      border: 1px solid var(--line-strong);
+      color: var(--ink-2);
+      background: var(--bg);
+      transition: all 0.14s ease;
+    }
+    .seg-btn:hover { color: var(--ink); border-color: var(--ink-3); }
+    .seg-btn[aria-pressed="true"] {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: var(--amber-dim);
+    }
+
+    /* Bespoke Interactive Feature Visuals */
+    .sc-visual {
+      min-width: 0;
+      background: #0d1016;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      padding: 20px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+    }
+
+    /* Visual 1: Interactive Layout Diagram */
+    .layout-demo {
+      display: grid;
+      gap: 10px;
+      min-height: 250px;
+      transition: all 0.2s ease;
+    }
+    .layout-demo[data-mode="dashboard"] {
+      grid-template-columns: 1.3fr 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+    .layout-demo[data-mode="dashboard"] .ld-shell { grid-row: 1 / 3; }
+    .layout-demo[data-mode="tabs"] {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr;
+    }
+    .layout-demo[data-mode="minimal"] {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+    }
+    .ld-box {
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 14px 16px;
+      background: var(--bg-2);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .ld-box.focus { border-color: var(--amber); }
+    .ld-tabs-strip {
+      display: none;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .layout-demo[data-mode="tabs"] .ld-tabs-strip { display: flex; }
+    .layout-demo[data-mode="tabs"] .ld-side,
+    .layout-demo[data-mode="minimal"] .ld-side { display: none; }
+
+    /* Visual 2: GitHub + Tokens Inspector */
+    .meter {
+      width: 100%;
+      height: 7px;
+      border-radius: 4px;
+      background: var(--bg-3);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .meter > i { display: block; height: 100%; border-radius: 4px; }
+    .vis-list { display: flex; flex-direction: column; gap: 10px; }
+    .vis-item {
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--bg-2);
+    }
+    .vis-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .vis-tag {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--line-strong);
+    }
+    .vis-tag.ok { color: var(--sage); border-color: rgba(70, 201, 139, 0.35); background: var(--sage-dim); }
+    .vis-tag.sky { color: var(--sky); border-color: rgba(90, 166, 247, 0.35); background: var(--sky-dim); }
+
+    /* Download & Privacy Band */
+    .bottom-band {
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      border-bottom: 1px solid var(--line);
+    }
+    .dl-col {
+      padding: clamp(48px, 5vw, 72px) var(--pad);
+      border-right: 1px solid var(--line);
+      min-width: 0;
+    }
+    .priv-col {
+      padding: clamp(48px, 5vw, 72px) var(--pad);
+      background: var(--bg-2);
+      min-width: 0;
+    }
+    .col-h2 {
       margin: 0 0 12px;
-      font-size: clamp(26px, 3vw, 38px);
+      font-size: clamp(24px, 2.5vw, 34px);
       letter-spacing: -0.03em;
       line-height: 1.15;
     }
-    .sec-sub {
-      margin: 0 0 40px;
-      font-size: 16.5px;
+    .col-sub {
+      margin: 0 0 28px;
+      font-size: 15.5px;
       color: var(--ink-2);
-      max-width: 56ch;
     }
-    .cards-3 {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 24px;
+    .os-rows {
+      border-top: 1px solid var(--line);
     }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--r);
-      padding: 28px;
+    .os-row {
       display: flex;
-      flex-direction: column;
-      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
     }
-    .card-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 8px;
-      display: grid;
-      place-items: center;
+    .os-row strong { font-size: 15px; display: block; }
+    .os-row small { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); }
+    .os-row a {
       font-family: var(--font-mono);
-      font-size: 17px;
-      font-weight: 600;
+      font-size: 12.5px;
+      color: var(--sky);
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 6px 12px;
+      white-space: nowrap;
     }
-    .i-amber { background: rgba(245, 185, 66, 0.14); color: var(--amber); }
-    .i-blue  { background: rgba(96, 165, 250, 0.14); color: var(--blue); }
-    .i-green { background: rgba(52, 211, 153, 0.14); color: var(--green); }
-    .card h3 {
-      margin: 4px 0 0;
-      font-size: 19px;
-      letter-spacing: -0.015em;
-    }
-    .card p {
-      margin: 0;
-      font-size: 15px;
-      color: var(--ink-2);
-    }
+    .os-row a:hover { border-color: var(--amber); color: var(--amber); }
 
-    /* 3 Simple Steps */
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 24px;
-    }
-    .step {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--r);
-      padding: 26px 28px;
+    .priv-points {
+      list-style: none;
+      margin: 0 0 24px;
+      padding: 0;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 18px;
     }
-    .step-n {
+    .priv-points li {
+      padding-left: 16px;
+      border-left: 2px solid var(--sage);
+    }
+    .priv-points strong { display: block; font-size: 15.5px; margin-bottom: 3px; }
+    .priv-points span { font-size: 14.5px; color: var(--ink-2); }
+    .priv-link {
       font-family: var(--font-mono);
       font-size: 13px;
-      font-weight: 600;
-      color: var(--amber);
+      color: var(--sage);
+      border-bottom: 1px solid rgba(70, 201, 139, 0.4);
+      padding-bottom: 2px;
     }
-    .step h3 { margin: 0; font-size: 18px; }
-    .step p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
-    .step kbd, .step code {
-      display: inline-block;
-      margin-top: 8px;
-      align-self: flex-start;
-      padding: 5px 10px;
-      border-radius: 6px;
-      background: var(--bg);
-      border: 1px solid var(--border-strong);
-      color: var(--blue);
-      font-size: 12.5px;
-    }
+    .priv-link:hover { color: var(--ink); border-bottom-color: var(--ink); }
 
     /* Footer */
     .footer {
       width: 100%;
-      padding: 32px var(--pad);
-      border-top: 1px solid var(--border);
-      background: var(--surface);
+      padding: 28px var(--pad);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
       flex-wrap: wrap;
-      font-size: 13.5px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
       color: var(--ink-3);
     }
     .footer-links { display: flex; gap: 22px; flex-wrap: wrap; }
-    .footer-links a:hover { color: var(--amber); }
+    .footer-links a:hover { color: var(--ink); }
 
-    @media (max-width: 960px) {
+    @media (max-width: 1024px) {
       .nav { display: none; }
-      .hero, .pv-grid, .cards-3, .steps { grid-template-columns: minmax(0, 1fr); }
-      .pv-left { border-right: none; border-bottom: 1px solid var(--t-border); }
-      .os-badge { display: none; }
-      .cmd-row { flex-direction: column; align-items: stretch; }
-      .btn-copy { width: 100%; }
+      .hero-grid,
+      .tui-layout,
+      .showcase,
+      .showcase.alt,
+      .bottom-band {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .tui-side, .tui-shell, .dl-col { border-right: none; border-bottom: 1px solid var(--line); }
+      .tui-side { display: none; }
+      .showcase.alt .sc-visual { order: 2; }
+    }
+    @media (max-width: 640px) {
+      .install-meta, .top-gh { display: none; }
+      .install-body { flex-direction: column; align-items: stretch; }
+      .copy-cta { width: 100%; }
+      .layout-demo[data-mode="dashboard"] { grid-template-columns: 1fr; grid-template-rows: auto; }
+      .layout-demo[data-mode="dashboard"] .ld-shell { grid-row: auto; }
     }
   </style>
 </head>
 <body id="top">
-  <header class="header">
-    <div class="header-in">
+  <header class="topbar">
+    <div class="topbar-in">
       <a class="brand" href="#top">
-        <span class="brand-mark"></span>
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="16" height="16" rx="3" stroke="#e8a23b" stroke-width="1.6"/>
+          <line x1="9.5" y1="1.5" x2="9.5" y2="16.5" stroke="#e8a23b" stroke-width="1.4"/>
+          <line x1="9.5" y1="9" x2="16.5" y2="9" stroke="#46c98b" stroke-width="1.4"/>
+        </svg>
         <span>velm</span>
-        <span class="brand-ver">v0.2.0</span>
+        <span class="brand-ver">0.2.0</span>
       </a>
-      <nav class="nav" aria-label="Navigation">
-        <a href="#preview" data-i18n="nav_preview">Preview</a>
-        <a href="#why" data-i18n="nav_why">Why velm</a>
-        <a href="#start" data-i18n="nav_start">Get started</a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="#workspace" data-i18n="nav_workspace">Workspace</a>
+        <a href="#github-ai" data-i18n="nav_github">GitHub &amp; AI</a>
+        <a href="#controls" data-i18n="nav_controls">Controls</a>
+        <a href="#download" data-i18n="nav_download">Download</a>
       </nav>
-      <div class="header-actions">
-        <div class="lang" role="group" aria-label="Language">
+      <div class="top-right">
+        <div class="lang-toggle" role="group" aria-label="Language">
           <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <span>/</span>
           <button type="button" data-lang="es" aria-pressed="false">ES</button>
         </div>
-        <a class="btn-ghost" href="https://github.com/Nokky21/velm" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="top-gh" href="https://github.com/Nokky21/velm" target="_blank" rel="noopener">GitHub</a>
+        <a class="top-dl" href="#download" data-i18n="top_dl">Install</a>
       </div>
     </div>
   </header>
 
   <main>
-    <!-- HERO -->
-    <section class="hero">
-      <div class="hero-top">
-        <h1 data-i18n="hero_title">Your terminal, finally clear and ready to use.</h1>
-        <p class="hero-sub" data-i18n="hero_sub">
-          Open velm and get your shell, GitHub repos, and AI token monitor side by side — with clickable controls, a guided first-run tour, and 100% local privacy.
-        </p>
-      </div>
-
-      <div class="install-col">
-        <div class="install-box">
-          <div class="os-bar">
-            <div class="os-tabs" role="tablist" aria-label="Operating system">
-              <button class="os-tab" type="button" role="tab" data-os="windows" aria-selected="false">Windows</button>
-              <button class="os-tab" type="button" role="tab" data-os="macos" aria-selected="true">macOS</button>
-              <button class="os-tab" type="button" role="tab" data-os="linux" aria-selected="false">Linux</button>
-            </div>
-            <span class="os-badge" data-i18n="install_badge">Free · Open source · 100% local</span>
-          </div>
-          <div class="cmd-row">
-            <pre class="cmd-code"><span class="prompt" id="cmd-prompt">$</span><code id="cmd-text">curl -fsSL https://nokky21.github.io/velm/install.sh | sh</code></pre>
-            <button class="btn-copy" type="button" id="copy-btn" data-i18n="copy">Copy command</button>
-          </div>
+    <!-- HERO + LIVE INTERACTIVE APP STAGE -->
+    <section class="hero-band">
+      <div class="hero-grid">
+        <div>
+          <span class="kicker" data-i18n="kicker">Open-source terminal · Windows · macOS · Linux</span>
+          <h1 data-i18n="hero_h1">A <em>calmer</em>, visual terminal where everything is already open.</h1>
+          <p class="hero-lead" data-i18n="hero_lead">
+            Open velm and see your console, your GitHub repositories, and your AI agents side by side. Guided first-run setup, clickable controls, and zero data leaving your computer.
+          </p>
         </div>
 
-        <div class="install-foot">
-          <span data-i18n="after_install">Then just type <code>velm</code> to start.</span>
-          <a href="https://github.com/Nokky21/velm/releases/latest" target="_blank" rel="noopener" data-i18n="dl_all">Download installers manually ↗</a>
-        </div>
-      </div>
-    </section>
-
-    <!-- SIMPLE VISUAL PREVIEW -->
-    <section class="preview-wrap" id="preview">
-      <div class="preview-head">
-        <span class="preview-label" data-i18n="preview_label">What you see the moment you open velm — try switching themes:</span>
-        <div class="themes" role="group" aria-label="Themes">
-          <button class="theme-pill" type="button" data-theme="velm" aria-pressed="true">Vesper</button>
-          <button class="theme-pill" type="button" data-theme="tokyo" aria-pressed="false">Tokyo Night</button>
-          <button class="theme-pill" type="button" data-theme="catppuccin" aria-pressed="false">Catppuccin</button>
-          <button class="theme-pill" type="button" data-theme="nord" aria-pressed="false">Nord</button>
-        </div>
-      </div>
-
-      <div class="preview" id="preview-box" data-theme="velm">
-        <div class="pv-top">
-          <div class="pv-tabs">
-            <span class="pv-dots" aria-hidden="true">
-              <i style="background:#f87171"></i>
-              <i style="background:#f5b942"></i>
-              <i style="background:#34d399"></i>
-            </span>
-            <span class="pv-tab active">1: workspace</span>
-            <span class="pv-tab">+</span>
-          </div>
-          <div class="pv-actions">
-            <span class="pv-chip">⊞ repos</span>
-            <span class="pv-chip">◈ tokens</span>
-            <span class="pv-chip">⚙ settings</span>
-            <span class="pv-chip">⌘ Ctrl+K</span>
-            <span class="pv-chip hi">? guide</span>
-          </div>
-        </div>
-
-        <div class="pv-grid">
-          <!-- Left: Main Shell -->
-          <div class="pv-left">
-            <div>
-              <div class="pv-panel-hdr">
-                <span>~/projects/my-app</span>
-                <span class="c-ok">● ready</span>
+        <div>
+          <div class="install-panel">
+            <div class="install-tabs">
+              <div class="os-list" role="tablist" aria-label="Platform">
+                <button class="os-btn" type="button" role="tab" data-os="windows" aria-selected="false">Windows</button>
+                <button class="os-btn" type="button" role="tab" data-os="macos" aria-selected="true">macOS</button>
+                <button class="os-btn" type="button" role="tab" data-os="linux" aria-selected="false">Linux</button>
               </div>
-              <pre class="pv-pre"><span class="c-ac">$</span> git status
+              <span class="install-meta" data-i18n="install_meta">Free · 100% local</span>
+            </div>
+            <div class="install-body">
+              <pre class="install-pre"><span class="p" id="cmd-prompt">$</span><code id="cmd-text">curl -fsSL https://nokky21.github.io/velm/install.sh | sh</code></pre>
+              <button class="copy-cta" type="button" id="copy-btn" data-i18n="copy">Copy</button>
+            </div>
+          </div>
+          <div class="install-links">
+            <span data-i18n="after_install">Run <code>velm</code> to launch · Update anytime with <code>velm update</code></span>
+            <a href="https://github.com/Nokky21/velm/releases/latest" target="_blank" rel="noopener" data-i18n="manual_dl">Manual downloads ↗</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE LIVE STAGE -->
+      <div class="stage-bar">
+        <span class="stage-hint" data-i18n="stage_hint"><strong>Interactive preview</strong> — click <code>⌘ Ctrl+K</code>, <code>? guide</code>, or <code>⊞ repos</code> inside the window below.</span>
+        <div class="theme-switcher" role="group" aria-label="Theme">
+          <button type="button" data-theme="velm" aria-pressed="true">vesper</button>
+          <button type="button" data-theme="tokyo" aria-pressed="false">tokyo-night</button>
+          <button type="button" data-theme="catppuccin" aria-pressed="false">catppuccin</button>
+          <button type="button" data-theme="nord" aria-pressed="false">nord</button>
+        </div>
+      </div>
+
+      <div class="stage-win" id="stage-win" data-theme="velm">
+        <div class="tui-top">
+          <div class="tui-tabs">
+            <span class="tui-tab active">1: workspace</span>
+            <span class="tui-tab">+</span>
+          </div>
+          <div class="tui-tools">
+            <button class="tui-tool" type="button" data-stage-btn="repos">⊞ repos</button>
+            <button class="tui-tool" type="button" data-stage-btn="tokens">◈ tokens</button>
+            <button class="tui-tool" type="button" data-stage-btn="palette">⌘ Ctrl+K</button>
+            <button class="tui-tool guide" type="button" data-stage-btn="tutorial">? guide</button>
+          </div>
+        </div>
+
+        <div class="tui-layout">
+          <aside class="tui-side">
+            <div>
+              <div class="side-lbl">spaces</div>
+              <button class="side-row active" type="button"><span>● my-app</span><span class="c-sk">main</span></button>
+              <button class="side-row" type="button"><span>○ api-service</span><span class="c-mu">feat</span></button>
+              <button class="side-row" type="button"><span>○ docs</span><span class="c-mu">main</span></button>
+              <div class="side-sep"></div>
+              <div class="side-lbl">agents</div>
+              <div class="side-row"><span><span class="c-ok">●</span> Antigravity</span><span class="c-mu">ready</span></div>
+              <div class="side-row"><span><span class="c-ac">●</span> Claude</span><span class="c-mu">64%</span></div>
+              <div class="side-row"><span><span class="c-ok">●</span> Ollama</span><span class="c-mu">local</span></div>
+            </div>
+            <div>
+              <div class="side-sep"></div>
+              <div class="side-lbl">quick tools</div>
+              <button class="side-row" type="button" data-stage-btn="repos"><span>⊞ repos &amp; GitHub</span></button>
+              <button class="side-row" type="button" data-stage-btn="tokens"><span>◈ tokens &amp; context</span></button>
+              <button class="side-row" type="button" data-stage-btn="tutorial"><span class="c-ac">? 4-step guide</span></button>
+            </div>
+          </aside>
+
+          <div class="tui-shell">
+            <div>
+              <div class="pane-hdr">
+                <span>~/projects/my-app</span>
+                <span class="c-ok">● local · 0 telemetry</span>
+              </div>
+              <pre class="shell-pre" id="stage-shell"><span class="c-ac">$</span> git status
 <span class="c-ok">On branch main — clean working tree</span>
 
 <span class="c-ac">$</span> velm overview
-<span class="c-bl">✓ velm v0.2.0 · 0 telemetry · 100% local</span>
-<span class="c-mu">Press Ctrl+K for commands or click ? guide anytime.</span></pre>
+<span class="c-sk">velm v0.2.0</span> · split dashboard active
+  <span class="c-ok">✓</span> Top-right: live AI tokens, context &amp; local Ollama models
+  <span class="c-ok">✓</span> Bottom-right: local folders + GitHub repos via <code>gh</code>
+
+<span class="c-mu">Click ⌘ Ctrl+K or ? guide in the top bar to try them live.</span></pre>
             </div>
-            <div class="c-mu" style="font-size:12px;">
-              <span class="c-ac">Tip:</span> <span data-i18n="pv_tip">Click any button on the top bar — no need to memorize shortcuts.</span>
+            <div class="c-mu" style="font-size:11.5px; padding-top:12px; border-top:1px solid var(--t-line);">
+              <span class="c-ac">velm</span> · focus stays in your shell while panels update live
             </div>
           </div>
 
-          <!-- Right: Live Split Dashboard -->
-          <div class="pv-right">
-            <div class="pv-panel">
-              <div class="pv-panel-hdr">
-                <span class="pv-badge">◈ tokens &amp; agents</span>
+          <div class="tui-right">
+            <div class="tui-subpane">
+              <div class="pane-hdr">
+                <span class="c-ac">◈ tokens &amp; agents</span>
                 <span class="c-ok">Claude · Antigravity · Ollama</span>
               </div>
-              <div class="pv-row sel">
+              <div class="sub-row hi">
                 <span>my-app <span class="c-mu">(main)</span></span>
-                <span class="c-bl">████░░ 64%</span>
+                <span class="c-sk">████░░ 64%</span>
                 <span class="c-ac">$0.42</span>
               </div>
-              <div class="pv-row">
+              <div class="sub-row">
                 <span>api-service <span class="c-mu">(feat)</span></span>
                 <span class="c-ok">██░░░░ 28%</span>
                 <span class="c-mu">$0.11</span>
               </div>
-              <div class="pv-row">
-                <span class="c-mu">Local models</span>
+              <div class="sub-row">
+                <span class="c-mu">Ollama local</span>
                 <span class="c-ok">llama3.2 · qwen2.5</span>
               </div>
             </div>
 
-            <div class="pv-panel">
-              <div class="pv-panel-hdr">
-                <span class="pv-badge">⊞ repos · GitHub</span>
+            <div class="tui-subpane">
+              <div class="pane-hdr">
+                <span class="c-ac" id="stage-repo-title">⊞ 2:GitHub (14)</span>
                 <span class="c-ok">@your-account</span>
               </div>
-              <div class="pv-row sel">
+              <div class="sub-row hi">
                 <span>Nokky21/velm</span>
                 <span class="c-ok">✓ local</span>
-                <span class="c-bl">main</span>
+                <span class="c-sk">main</span>
               </div>
-              <div class="pv-row">
+              <div class="sub-row">
                 <span>Nokky21/web-app</span>
                 <span class="c-ok">✓ local</span>
                 <span class="c-ac">2 mod</span>
               </div>
-              <div class="pv-row">
+              <div class="sub-row">
                 <span>Nokky21/mobile-api</span>
-                <span class="c-mu">remote · Enter to clone</span>
+                <span class="c-mu">remote · Enter clone</span>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- LIVE MODAL INSIDE THE TUI STAGE -->
+        <div class="tui-modal-backdrop" id="tui-modal-bg">
+          <div class="tui-modal" role="dialog" aria-modal="true">
+            <div class="tui-modal-hdr">
+              <span id="tui-modal-title">⌘ Command Palette</span>
+              <button class="tui-modal-close" type="button" id="tui-modal-close">Esc</button>
+            </div>
+            <div class="tui-modal-body" id="tui-modal-body"></div>
+            <div class="tui-modal-foot" id="tui-modal-foot"></div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 3 SIMPLE BENEFITS -->
-    <section class="section" id="why">
-      <h2 class="sec-title" data-i18n="why_title">Built to be easy from minute one.</h2>
-      <p class="sec-sub" data-i18n="why_sub">No empty black screen, no cryptic config files to edit before you can work.</p>
+    <!-- SHOWCASE 1: DEFAULT SPLIT DASHBOARD -->
+    <section class="showcase" id="workspace">
+      <div class="sc-copy">
+        <span class="sc-eyebrow" style="color:var(--amber);" data-i18n="sc1_eye">Default workspace</span>
+        <h2 data-i18n="sc1_h2">Never start on an empty black screen again.</h2>
+        <p data-i18n="sc1_p">
+          Most terminals drop you into a blinking cursor and leave you to figure everything out. velm opens with your main shell on the left and live panels for AI tokens and repositories on the right — and lets you switch to tabs or a clean shell whenever you want.
+        </p>
+        <div class="sc-controls" role="group" aria-label="Layout modes">
+          <button class="seg-btn" type="button" data-layout="dashboard" aria-pressed="true" data-i18n="lay_split">Split dashboard</button>
+          <button class="seg-btn" type="button" data-layout="tabs" aria-pressed="false" data-i18n="lay_tabs">Separate tabs</button>
+          <button class="seg-btn" type="button" data-layout="minimal" aria-pressed="false" data-i18n="lay_min">Clean shell</button>
+        </div>
+      </div>
 
-      <div class="cards-3">
-        <article class="card">
-          <div class="card-icon i-amber">◫</div>
-          <h3 data-i18n="c1_t">Ready out of the box</h3>
-          <p data-i18n="c1_p">Opens with a split dashboard showing your shell, live AI tokens, and repos — plus a friendly 4-step tour on your first launch.</p>
-        </article>
-        <article class="card">
-          <div class="card-icon i-blue">⊞</div>
-          <h3 data-i18n="c2_t">Your GitHub &amp; AI tools together</h3>
-          <p data-i18n="c2_p">Browse and clone your GitHub repos, switch themes live, and work with Claude, Antigravity, Codex, or local Ollama models in one window.</p>
-        </article>
-        <article class="card">
-          <div class="card-icon i-green">✓</div>
-          <h3 data-i18n="c3_t">100% private on your computer</h3>
-          <p data-i18n="c3_p">No sign-up, no analytics, no data leaving your machine. Works natively on Windows, macOS, and Linux, and updates in one command.</p>
-        </article>
+      <div class="sc-visual">
+        <div class="layout-demo" id="layout-demo" data-mode="dashboard">
+          <div class="ld-tabs-strip">
+            <span class="c-ac">1: shell</span>
+            <span class="c-mu">2: tokens</span>
+            <span class="c-mu">3: repos</span>
+          </div>
+          <div class="ld-box focus ld-shell">
+            <div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:10px;">
+                <span class="c-ac">main shell</span>
+                <span class="c-ok">focused</span>
+              </div>
+              <div class="c-mu">$ npm run dev</div>
+              <div class="c-ok">ready in 240ms</div>
+            </div>
+            <div class="c-mu" style="font-size:11.5px;">ready to type immediately</div>
+          </div>
+          <div class="ld-box ld-side">
+            <div style="display:flex;justify-content:space-between;">
+              <span class="c-sk">◈ tokens &amp; agents</span>
+              <span class="c-ok">live</span>
+            </div>
+            <div class="c-mu" style="margin-top:8px;">context 64% · Ollama ready</div>
+          </div>
+          <div class="ld-box ld-side">
+            <div style="display:flex;justify-content:space-between;">
+              <span class="c-ok">⊞ repos &amp; GitHub</span>
+              <span class="c-mu">Tab</span>
+            </div>
+            <div class="c-mu" style="margin-top:8px;">14 GitHub repos · 3 local</div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- 3 SIMPLE STEPS -->
-    <section class="section" id="start">
-      <h2 class="sec-title" data-i18n="start_title">Three steps and you're set.</h2>
-      <p class="sec-sub" data-i18n="start_sub">Works the same way on Windows, Mac, and Linux.</p>
+    <!-- SHOWCASE 2: GITHUB & AI AGENTS -->
+    <section class="showcase alt" id="github-ai">
+      <div class="sc-visual" id="gh-ai-visual"></div>
 
-      <div class="steps">
-        <div class="step">
-          <span class="step-n">01</span>
-          <h3 data-i18n="s1_t">Install in one paste</h3>
-          <p data-i18n="s1_p">Copy the command at the top and paste it into your terminal or PowerShell.</p>
-          <code id="step-cmd">curl -fsSL https://nokky21.github.io/velm/install.sh | sh</code>
+      <div class="sc-copy">
+        <span class="sc-eyebrow" style="color:var(--sky);" data-i18n="sc2_eye">GitHub &amp; local AI</span>
+        <h2 data-i18n="sc2_h2">Your repositories and AI usage in plain sight.</h2>
+        <p data-i18n="sc2_p">
+          Already signed in to GitHub CLI? velm automatically lists every public and private repo you can access — press Enter to clone or open it. Right above it, track your context window, token spend, and installed local models from Claude, Antigravity, Codex, or Ollama.
+        </p>
+        <div class="sc-controls" role="group" aria-label="Panel preview">
+          <button class="seg-btn" type="button" data-panel="github" aria-pressed="true" data-i18n="btn_gh">GitHub repos</button>
+          <button class="seg-btn" type="button" data-panel="tokens" aria-pressed="false" data-i18n="btn_tk">Tokens &amp; context</button>
         </div>
-        <div class="step">
-          <span class="step-n">02</span>
-          <h3 data-i18n="s2_t">Open velm &amp; pick your style</h3>
-          <p data-i18n="s2_p">Run velm and follow the 4-step visual tour to choose your theme, layout, and favorite AI tool.</p>
-          <code>velm</code>
+      </div>
+    </section>
+
+    <!-- SHOWCASE 3: BUILT FOR EVERYONE (MOUSE + CTRL+K + 4-STEP TOUR) -->
+    <section class="showcase" id="controls">
+      <div class="sc-copy">
+        <span class="sc-eyebrow" style="color:var(--sage);" data-i18n="sc3_eye">Zero learning curve</span>
+        <h2 data-i18n="sc3_h2">Click what you need, or just press Ctrl+K.</h2>
+        <p data-i18n="sc3_p">
+          You don't need to memorize cryptic terminal shortcuts. The first time you open velm, a friendly 4-step tour helps you pick your theme, panels, and AI agent. After that, every control stays clickable in the top bar — or searchable in English and Spanish with Ctrl+K.
+        </p>
+      </div>
+
+      <div class="sc-visual">
+        <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:10px;" data-i18n="live_search_hint">Try typing here (e.g. theme, github, tokens, tutorial):</div>
+        <input class="tui-modal-input" id="mini-palette-input" type="text" placeholder="> search any action..." autocomplete="off" />
+        <div id="mini-palette-list"></div>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD + PRIVACY SPLIT BAND -->
+    <section class="bottom-band" id="download">
+      <div class="dl-col">
+        <h2 class="col-h2" data-i18n="dl_h2">Install on any computer.</h2>
+        <p class="col-sub" data-i18n="dl_sub">Native binaries for Windows, macOS, and Linux. Stay up to date anytime with <code>velm update</code>.</p>
+        <div class="os-rows">
+          <div class="os-row">
+            <div>
+              <strong>Windows 10 / 11</strong>
+              <small>irm https://nokky21.github.io/velm/install.ps1 | iex</small>
+            </div>
+            <a href="https://github.com/Nokky21/velm/releases/latest" target="_blank" rel="noopener">.zip ↗</a>
+          </div>
+          <div class="os-row">
+            <div>
+              <strong>macOS (Apple Silicon &amp; Intel)</strong>
+              <small>curl -fsSL https://nokky21.github.io/velm/install.sh | sh</small>
+            </div>
+            <a href="https://github.com/Nokky21/velm/releases/latest" target="_blank" rel="noopener">.tar.gz ↗</a>
+          </div>
+          <div class="os-row">
+            <div>
+              <strong>Linux (x86_64 &amp; ARM64)</strong>
+              <small>curl -fsSL https://nokky21.github.io/velm/install.sh | sh</small>
+            </div>
+            <a href="https://github.com/Nokky21/velm/releases/latest" target="_blank" rel="noopener">.tar.gz ↗</a>
+          </div>
         </div>
-        <div class="step">
-          <span class="step-n">03</span>
-          <h3 data-i18n="s3_t">Find anything with Ctrl+K</h3>
-          <p data-i18n="s3_p">Press Ctrl+K (or click the top buttons) to open repos, change themes, or run updates anytime.</p>
-          <kbd>Ctrl+K  ·  velm update</kbd>
-        </div>
+      </div>
+
+      <div class="priv-col">
+        <h2 class="col-h2" data-i18n="priv_h2">Private by design, not by promise.</h2>
+        <p class="col-sub" data-i18n="priv_sub">Everything runs locally on your machine.</p>
+        <ul class="priv-points">
+          <li>
+            <strong data-i18n="p1_t">No accounts, no cloud sync</strong>
+            <span data-i18n="p1_d">Install and start working immediately. Your code, prompts, and command history never leave your computer.</span>
+          </li>
+          <li>
+            <strong data-i18n="p2_t">Zero background tracking</strong>
+            <span data-i18n="p2_d">No analytics, no telemetry, and no hidden background calls. Every release is checked automatically in CI.</span>
+          </li>
+          <li>
+            <strong data-i18n="p3_t">Open source &amp; verifiable</strong>
+            <span data-i18n="p3_d">Licensed under Apache-2.0. Inspect the source code, build it yourself, or verify downloads with SHA-256.</span>
+          </li>
+        </ul>
+        <a class="priv-link" href="https://github.com/Nokky21/velm#privacy" target="_blank" rel="noopener" data-i18n="priv_more">Read the technical privacy audit on GitHub ↗</a>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <span>velm v0.2.0 · Apache-2.0</span>
+    <span>velm v0.2.0 · Apache-2.0 · Fork of herdr</span>
     <div class="footer-links">
       <a href="https://github.com/Nokky21/velm" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/Nokky21/velm/releases" target="_blank" rel="noopener" data-i18n="f_releases">Releases</a>
-      <a href="https://github.com/Nokky21/velm/blob/main/README.md" target="_blank" rel="noopener" data-i18n="f_docs">Docs</a>
-      <a href="https://github.com/Nokky21/velm/blob/main/README.es.md" target="_blank" rel="noopener">Español (README)</a>
+      <a href="https://github.com/Nokky21/velm/blob/main/README.md" target="_blank" rel="noopener">README (EN)</a>
+      <a href="https://github.com/Nokky21/velm/blob/main/README.es.md" target="_blank" rel="noopener">README (ES)</a>
     </div>
   </footer>
 
@@ -809,68 +1205,90 @@
     (function () {
       const I18N = {
         en: {
-          nav_preview: 'Preview',
-          nav_why: 'Why velm',
-          nav_start: 'Get started',
-          hero_title: 'Your terminal, finally clear and ready to use.',
-          hero_sub: 'Open velm and get your shell, GitHub repos, and AI token monitor side by side — with clickable controls, a guided first-run tour, and 100% local privacy.',
-          install_badge: 'Free · Open source · 100% local',
-          copy: 'Copy command',
-          copied: 'Copied ✓',
-          after_install: 'Then just type <code>velm</code> to start.',
-          dl_all: 'Download installers manually ↗',
-          preview_label: 'What you see the moment you open velm — try switching themes:',
-          pv_tip: 'Click any button on the top bar — no need to memorize shortcuts.',
-          why_title: 'Built to be easy from minute one.',
-          why_sub: 'No empty black screen, no cryptic config files to edit before you can work.',
-          c1_t: 'Ready out of the box',
-          c1_p: 'Opens with a split dashboard showing your shell, live AI tokens, and repos — plus a friendly 4-step tour on your first launch.',
-          c2_t: 'Your GitHub & AI tools together',
-          c2_p: 'Browse and clone your GitHub repos, switch themes live, and work with Claude, Antigravity, Codex, or local Ollama models in one window.',
-          c3_t: '100% private on your computer',
-          c3_p: 'No sign-up, no analytics, no data leaving your machine. Works natively on Windows, macOS, and Linux, and updates in one command.',
-          start_title: "Three steps and you're set.",
-          start_sub: 'Works the same way on Windows, Mac, and Linux.',
-          s1_t: 'Install in one paste',
-          s1_p: 'Copy the command at the top and paste it into your terminal or PowerShell.',
-          s2_t: 'Open velm & pick your style',
-          s2_p: 'Run velm and follow the 4-step visual tour to choose your theme, layout, and favorite AI tool.',
-          s3_t: 'Find anything with Ctrl+K',
-          s3_p: 'Press Ctrl+K (or click the top buttons) to open repos, change themes, or run updates anytime.',
+          nav_workspace: 'Workspace',
+          nav_github: 'GitHub & AI',
+          nav_controls: 'Controls',
+          nav_download: 'Download',
+          top_dl: 'Install',
+          kicker: 'Open-source terminal · Windows · macOS · Linux',
+          hero_h1: 'A <em>calmer</em>, visual terminal where everything is already open.',
+          hero_lead: 'Open velm and see your console, your GitHub repositories, and your AI agents side by side. Guided first-run setup, clickable controls, and zero data leaving your computer.',
+          install_meta: 'Free · 100% local',
+          copy: 'Copy',
+          copied: 'Copied',
+          after_install: 'Run <code>velm</code> to launch · Update anytime with <code>velm update</code>',
+          manual_dl: 'Manual downloads ↗',
+          stage_hint: '<strong>Interactive preview</strong> — click <code>⌘ Ctrl+K</code>, <code>? guide</code>, or <code>⊞ repos</code> inside the window below.',
+          sc1_eye: 'Default workspace',
+          sc1_h2: 'Never start on an empty black screen again.',
+          sc1_p: 'Most terminals drop you into a blinking cursor and leave you to figure everything out. velm opens with your main shell on the left and live panels for AI tokens and repositories on the right — and lets you switch to tabs or a clean shell whenever you want.',
+          lay_split: 'Split dashboard',
+          lay_tabs: 'Separate tabs',
+          lay_min: 'Clean shell',
+          sc2_eye: 'GitHub & local AI',
+          sc2_h2: 'Your repositories and AI usage in plain sight.',
+          sc2_p: 'Already signed in to GitHub CLI? velm automatically lists every public and private repo you can access — press Enter to clone or open it. Right above it, track your context window, token spend, and installed local models from Claude, Antigravity, Codex, or Ollama.',
+          btn_gh: 'GitHub repos',
+          btn_tk: 'Tokens & context',
+          sc3_eye: 'Zero learning curve',
+          sc3_h2: 'Click what you need, or just press Ctrl+K.',
+          sc3_p: "You don't need to memorize cryptic terminal shortcuts. The first time you open velm, a friendly 4-step tour helps you pick your theme, panels, and AI agent. After that, every control stays clickable in the top bar — or searchable in English and Spanish with Ctrl+K.",
+          live_search_hint: 'Try typing here (e.g. theme, github, tokens, tutorial):',
+          dl_h2: 'Install on any computer.',
+          dl_sub: 'Native binaries for Windows, macOS, and Linux. Stay up to date anytime with <code>velm update</code>.',
+          priv_h2: 'Private by design, not by promise.',
+          priv_sub: 'Everything runs locally on your machine.',
+          p1_t: 'No accounts, no cloud sync',
+          p1_d: 'Install and start working immediately. Your code, prompts, and command history never leave your computer.',
+          p2_t: 'Zero background tracking',
+          p2_d: 'No analytics, no telemetry, and no hidden background calls. Every release is checked automatically in CI.',
+          p3_t: 'Open source & verifiable',
+          p3_d: 'Licensed under Apache-2.0. Inspect the source code, build it yourself, or verify downloads with SHA-256.',
+          priv_more: 'Read the technical privacy audit on GitHub ↗',
           f_releases: 'Releases',
-          f_docs: 'Docs',
         },
         es: {
-          nav_preview: 'Vista previa',
-          nav_why: 'Por qué velm',
-          nav_start: 'Empezar',
-          hero_title: 'Tu terminal, por fin clara y lista desde el primer segundo.',
-          hero_sub: 'Abre velm y ten a la vista tu consola, tus repos de GitHub y el monitor de tokens e IA — con botones clicables, tutorial paso a paso y 100% privacidad en tu equipo.',
-          install_badge: 'Gratis · Código abierto · 100% local',
-          copy: 'Copiar comando',
-          copied: 'Copiado ✓',
-          after_install: 'Después solo escribe <code>velm</code> para abrirla.',
-          dl_all: 'Descargar instaladores manualmente ↗',
-          preview_label: 'Esto es lo que ves nada más abrir velm — prueba los temas:',
-          pv_tip: 'Haz clic en los botones de arriba — no hace falta memorizar atajos.',
-          why_title: 'Pensada para que cualquiera la entienda al instante.',
-          why_sub: 'Sin pantallas vacías ni archivos raros que configurar antes de poder trabajar.',
-          c1_t: 'Lista nada más abrirla',
-          c1_p: 'Arranca con pantalla dividida mostrando tu shell, tokens en vivo y repositorios — más un tutorial interactivo de 4 pasos la primera vez.',
-          c2_t: 'Tu GitHub y tu IA en el mismo sitio',
-          c2_p: 'Ve y clona tus repos de GitHub, cambia el tema en vivo y usa Claude, Antigravity, Codex u Ollama local desde una sola ventana.',
-          c3_t: '100% privada en tu ordenador',
-          c3_p: 'Sin cuentas, sin rastreo y sin enviar datos fuera. Funciona de forma nativa en Windows, macOS y Linux, y se actualiza con un comando.',
-          start_title: 'Tres pasos y listo.',
-          start_sub: 'Igual de fácil en Windows, Mac y Linux.',
-          s1_t: 'Instala pegando una línea',
-          s1_p: 'Copia el comando de arriba y pégalo en PowerShell o en tu terminal.',
-          s2_t: 'Abre velm y elige tu estilo',
-          s2_p: 'Ejecuta velm y sigue el tutorial visual de 4 pasos para elegir tema, paneles y tu agente favorito.',
-          s3_t: 'Encuentra todo con Ctrl+K',
-          s3_p: 'Pulsa Ctrl+K (o usa los botones superiores) para abrir repos, cambiar colores o actualizar con velm update.',
+          nav_workspace: 'Espacio',
+          nav_github: 'GitHub e IA',
+          nav_controls: 'Controles',
+          nav_download: 'Descargar',
+          top_dl: 'Instalar',
+          kicker: 'Terminal abierta · Windows · macOS · Linux',
+          hero_h1: 'Una terminal <em>visual</em> donde todo ya está abierto para ti.',
+          hero_lead: 'Abre velm y ten a la vista tu consola, tus repositorios de GitHub y tus agentes de IA lado a lado. Tutorial guiado al empezar, botones clicables y privacidad 100% en tu ordenador.',
+          install_meta: 'Gratis · 100% local',
+          copy: 'Copiar',
+          copied: 'Copiado',
+          after_install: 'Ejecuta <code>velm</code> para abrirla · Actualiza cuando quieras con <code>velm update</code>',
+          manual_dl: 'Descargas manuales ↗',
+          stage_hint: '<strong>Vista interactiva</strong> — haz clic en <code>⌘ Ctrl+K</code>, <code>? guide</code> o <code>⊞ repos</code> dentro de la ventana.',
+          sc1_eye: 'Vista por defecto',
+          sc1_h2: 'No vuelvas a empezar frente a una pantalla negra vacía.',
+          sc1_p: 'La mayoría de terminales te dejan con un cursor parpadeando y sin ninguna guía. velm arranca con tu consola a la izquierda y los paneles de tokens y repositorios a la derecha — y puedes cambiar a pestañas o consola limpia cuando quieras.',
+          lay_split: 'Panel dividido',
+          lay_tabs: 'Pestañas separadas',
+          lay_min: 'Solo consola',
+          sc2_eye: 'GitHub e IA local',
+          sc2_h2: 'Tus repositorios y tu consumo de IA siempre a la vista.',
+          sc2_p: '¿Tienes sesión en GitHub CLI? velm muestra automáticamente todos los repositorios públicos y privados a los que tienes acceso: pulsa Enter para clonar o abrir. Justo encima verás tu ventana de contexto, tokens y modelos locales de Claude, Antigravity, Codex u Ollama.',
+          btn_gh: 'Repos de GitHub',
+          btn_tk: 'Tokens y contexto',
+          sc3_eye: 'Sin curva de aprendizaje',
+          sc3_h2: 'Haz clic en lo que necesites, o pulsa Ctrl+K.',
+          sc3_p: 'No hace falta memorizar atajos raros. La primera vez que abres velm, un tutorial visual de 4 pasos te ayuda a elegir tema, paneles y agente de IA. Después todo sigue visible en la barra superior o buscable en español e inglés con Ctrl+K.',
+          live_search_hint: 'Prueba a escribir aquí (ej. tema, github, tokens, tutorial):',
+          dl_h2: 'Instálala en cualquier ordenador.',
+          dl_sub: 'Binarios nativos para Windows, macOS y Linux. Actualiza en un segundo con <code>velm update</code>.',
+          priv_h2: 'Privada por diseño, no por promesa.',
+          priv_sub: 'Todo funciona en local dentro de tu equipo.',
+          p1_t: 'Sin cuentas ni nube obligatoria',
+          p1_d: 'Instala y empieza a trabajar al momento. Tu código, prompts e historial nunca salen de tu ordenador.',
+          p2_t: 'Cero rastreo en segundo plano',
+          p2_d: 'Sin analítica, sin telemetría y sin conexiones ocultas. Cada versión se verifica automáticamente en CI.',
+          p3_t: 'Código abierto y verificable',
+          p3_d: 'Licencia Apache-2.0. Puedes revisar el código, compilarla tú mismo o comprobar las descargas con SHA-256.',
+          priv_more: 'Ver la auditoría técnica de privacidad en GitHub ↗',
           f_releases: 'Descargas',
-          f_docs: 'Documentación',
         },
       };
 
@@ -880,8 +1298,50 @@
         linux: { prompt: '$', cmd: 'curl -fsSL https://nokky21.github.io/velm/install.sh | sh' },
       };
 
+      const PALETTE_CMDS = [
+        { label_en: '⊞ Open local & GitHub repositories', label_es: '⊞ Abrir repos locales y de GitHub', hint: 'term-repos', kw: 'repos git github clone' },
+        { label_en: '◈ Open AI tokens & context monitor', label_es: '◈ Abrir monitor de tokens y contexto', hint: 'term-claude', kw: 'tokens context contexto claude ollama ai ia' },
+        { label_en: '◐ Change visual theme live', label_es: '◐ Cambiar tema visual en vivo', hint: 'settings', kw: 'theme tema color colors colores vesper tokyo nord' },
+        { label_en: '? Launch 4-step guided tutorial', label_es: '? Abrir tutorial guiado (4 pasos)', hint: 'guide', kw: 'tutorial guide guia help ayuda onboarding' },
+        { label_en: '◫ Open split dashboard now', label_es: '◫ Abrir panel dividido ahora', hint: 'split', kw: 'dashboard split panel dividido' },
+        { label_en: '⚙ Configure local AI & auto-start agent', label_es: '⚙ Configurar IA local y agente al iniciar', hint: 'setup', kw: 'ai ia ollama antigravity agy codex startup' },
+      ];
+
+      const TUTORIAL_STEPS = [
+        {
+          title_en: '1/4 · Pick your visual theme',
+          title_es: '1/4 · Elige tu tema visual',
+          body_en: 'Switch between Vesper, Tokyo Night, Catppuccin, or Nord with live preview.',
+          body_es: 'Cambia entre Vesper, Tokyo Night, Catppuccin o Nord viendo los colores en vivo.',
+          opts: ['vesper', 'tokyo', 'catppuccin', 'nord'],
+        },
+        {
+          title_en: '2/4 · Choose your default startup view',
+          title_es: '2/4 · Elige cómo quieres que abra velm',
+          body_en: 'Start with the split dashboard (shell + tokens + repos), separate tabs, or a clean shell.',
+          body_es: 'Empieza con el panel dividido (consola + tokens + repos), pestañas o solo consola.',
+          opts: ['Split dashboard (recommended)', 'Separate tabs', 'Clean shell'],
+        },
+        {
+          title_en: '3/4 · Connect your AI agents & GitHub',
+          title_es: '3/4 · Conecta tus agentes de IA y GitHub',
+          body_en: 'velm detects Antigravity, Claude, Codex, Ollama, and GitHub CLI automatically.',
+          body_es: 'velm detecta Antigravity, Claude, Codex, Ollama y GitHub CLI automáticamente.',
+          opts: ['Antigravity (agy)', 'Claude Code', 'Ollama (local models)', 'None for now'],
+        },
+        {
+          title_en: '4/4 · Everything stays one click away',
+          title_es: '4/4 · Todo siempre a un clic',
+          body_en: 'Use the top bar buttons anytime, press Ctrl+K to search commands, or run velm update.',
+          body_es: 'Usa los botones de arriba cuando quieras, pulsa Ctrl+K para buscar o ejecuta velm update.',
+          opts: [],
+        },
+      ];
+
       let lang = 'en';
       let currentOS = 'macos';
+      let currentPanel = 'github';
+      let tutStep = 0;
 
       function detectOS() {
         const ua = (navigator.userAgent || '').toLowerCase();
@@ -894,9 +1354,182 @@
         currentOS = CMDS[os] ? os : 'macos';
         document.getElementById('cmd-prompt').textContent = CMDS[currentOS].prompt;
         document.getElementById('cmd-text').textContent = CMDS[currentOS].cmd;
-        document.getElementById('step-cmd').textContent = CMDS[currentOS].cmd;
-        document.querySelectorAll('.os-tab').forEach((btn) => {
-          btn.setAttribute('aria-selected', String(btn.dataset.os === currentOS));
+        document.querySelectorAll('.os-btn').forEach((b) => {
+          b.setAttribute('aria-selected', String(b.dataset.os === currentOS));
+        });
+      }
+
+      function setTheme(theme) {
+        document.getElementById('stage-win').setAttribute('data-theme', theme);
+        document.querySelectorAll('.theme-switcher button').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b.dataset.theme === theme));
+        });
+      }
+
+      function renderGhAiVisual() {
+        const box = document.getElementById('gh-ai-visual');
+        if (currentPanel === 'github') {
+          box.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--line);">
+              <span class="c-ac">⊞ 1:Local (3)  ·  <strong>2:GitHub (14)</strong></span>
+              <span class="c-ok">@your-account</span>
+            </div>
+            <div class="vis-list">
+              <div class="vis-item">
+                <div class="vis-item-top">
+                  <span><strong>Nokky21/velm</strong> <span class="c-mu">· main</span></span>
+                  <span class="vis-tag ok">✓ cloned locally</span>
+                </div>
+                <div class="c-mu" style="margin-top:6px;font-size:12px;">Press Enter to open in a new workspace</div>
+              </div>
+              <div class="vis-item">
+                <div class="vis-item-top">
+                  <span><strong>Nokky21/client-portal</strong> <span class="c-mu">· private</span></span>
+                  <span class="vis-tag sky">Enter → clone</span>
+                </div>
+                <div class="c-mu" style="margin-top:6px;font-size:12px;">Clones via your local gh CLI into ~/Projects</div>
+              </div>
+              <div class="vis-item">
+                <div class="vis-item-top">
+                  <span><strong>Nokky21/mobile-api</strong> <span class="c-mu">· main</span></span>
+                  <span class="vis-tag ok">✓ 2 modified</span>
+                </div>
+                <div class="c-mu" style="margin-top:6px;font-size:12px;">Updated 14m ago · clean branch status</div>
+              </div>
+            </div>`;
+        } else {
+          box.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--line);">
+              <span class="c-ac">◈ Tokens &amp; Context Window</span>
+              <span class="c-ok">Claude · Antigravity · Ollama</span>
+            </div>
+            <div class="vis-list">
+              <div class="vis-item">
+                <div class="vis-item-top">
+                  <span><strong>my-app</strong> <span class="c-mu">· claude-sonnet-4</span></span>
+                  <span class="c-sk">128k / 200k (64%) · <span class="c-ac">$0.42</span></span>
+                </div>
+                <div class="meter"><i style="width:64%;background:var(--sky);"></i></div>
+              </div>
+              <div class="vis-item">
+                <div class="vis-item-top">
+                  <span><strong>api-service</strong> <span class="c-mu">· claude-opus-4</span></span>
+                  <span class="c-ok">56k / 200k (28%) · <span class="c-mu">$0.11</span></span>
+                </div>
+                <div class="meter"><i style="width:28%;background:var(--sage);"></i></div>
+              </div>
+              <div class="vis-item">
+                <div class="vis-item-top">
+                  <span><strong>Local Ollama models</strong></span>
+                  <span class="c-ok">llama3.2 · qwen2.5-coder · $0.00</span>
+                </div>
+                <div class="c-mu" style="margin-top:6px;font-size:12px;">Running 100% offline on 127.0.0.1</div>
+              </div>
+            </div>`;
+        }
+      }
+
+      function renderMiniPalette(query) {
+        const q = (query || '').trim().toLowerCase();
+        const list = document.getElementById('mini-palette-list');
+        const matches = PALETTE_CMDS.filter((c) => {
+          const lbl = (lang === 'es' ? c.label_es : c.label_en).toLowerCase();
+          return !q || lbl.includes(q) || c.hint.includes(q) || c.kw.includes(q);
+        });
+        if (!matches.length) {
+          list.innerHTML = `<div class="c-mu" style="padding:10px;">${lang === 'es' ? 'Sin coincidencias' : 'No matching commands'}</div>`;
+          return;
+        }
+        list.innerHTML = matches.map((c, idx) => `
+          <div class="tui-modal-row ${idx === 0 ? 'sel' : ''}">
+            <span>${lang === 'es' ? c.label_es : c.label_en}</span>
+            <span class="c-mu">${c.hint}</span>
+          </div>
+        `).join('');
+      }
+
+      // Live Stage Modal (real interactive Ctrl+K and 4-step tutorial!)
+      const modalBg = document.getElementById('tui-modal-bg');
+      const modalTitle = document.getElementById('tui-modal-title');
+      const modalBody = document.getElementById('tui-modal-body');
+      const modalFoot = document.getElementById('tui-modal-foot');
+
+      function closeModal() { modalBg.classList.remove('open'); }
+
+      function openStagePalette() {
+        modalTitle.textContent = lang === 'es' ? '⌘ Paleta de comandos (Ctrl+K)' : '⌘ Command Palette (Ctrl+K)';
+        modalBody.innerHTML = `
+          <input class="tui-modal-input" id="stage-cp-in" type="text" placeholder="${lang === 'es' ? '> buscar acción (repos, tema, tutorial…)' : '> search action (repos, theme, tutorial…)'}" />
+          <div id="stage-cp-rows"></div>`;
+        modalFoot.innerHTML = `<span>${lang === 'es' ? 'Haz clic en una acción o pulsa Esc' : 'Click any action or press Esc'}</span>`;
+        modalBg.classList.add('open');
+
+        const input = document.getElementById('stage-cp-in');
+        const drawRows = () => {
+          const q = input.value.trim().toLowerCase();
+          const rows = PALETTE_CMDS.filter((c) => {
+            const lbl = (lang === 'es' ? c.label_es : c.label_en).toLowerCase();
+            return !q || lbl.includes(q) || c.kw.includes(q) || c.hint.includes(q);
+          });
+          const el = document.getElementById('stage-cp-rows');
+          el.innerHTML = rows.map((c, i) => `
+            <button type="button" class="tui-modal-row ${i === 0 ? 'sel' : ''}" data-cp-hint="${c.hint}">
+              <span>${lang === 'es' ? c.label_es : c.label_en}</span>
+              <span class="c-mu">${c.hint}</span>
+            </button>
+          `).join('');
+          el.querySelectorAll('button').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              if (btn.dataset.cpHint === 'guide') {
+                tutStep = 0;
+                openStageTutorial();
+              } else if (btn.dataset.cpHint === 'settings') {
+                const order = ['velm', 'tokyo', 'catppuccin', 'nord'];
+                const cur = document.getElementById('stage-win').getAttribute('data-theme');
+                setTheme(order[(order.indexOf(cur) + 1) % order.length]);
+                closeModal();
+              } else {
+                closeModal();
+              }
+            });
+          });
+        };
+        drawRows();
+        input.addEventListener('input', drawRows);
+        input.focus();
+      }
+
+      function openStageTutorial() {
+        const s = TUTORIAL_STEPS[tutStep];
+        modalTitle.textContent = lang === 'es' ? `velm · ${s.title_es}` : `velm · ${s.title_en}`;
+        const optsHtml = s.opts.map((opt, idx) => `
+          <button type="button" class="tui-modal-row ${idx === 0 ? 'sel' : ''}" data-tut-opt="${opt}">
+            <span>${opt}</span>
+            <span class="c-mu">${tutStep === 0 ? (lang === 'es' ? 'clic para probar' : 'click to preview') : '✓'}</span>
+          </button>
+        `).join('');
+        modalBody.innerHTML = `
+          <p style="margin:0 0 12px;color:var(--t-muted);font-family:var(--font-sans);font-size:13.5px;">${lang === 'es' ? s.body_es : s.body_en}</p>
+          ${optsHtml}`;
+        modalFoot.innerHTML = `
+          <button class="tui-btn" type="button" id="tut-prev">${tutStep === 0 ? (lang === 'es' ? 'Cerrar' : 'Close') : (lang === 'es' ? '← Atrás' : '← Back')}</button>
+          <button class="tui-btn primary" type="button" id="tut-next">${tutStep === 3 ? (lang === 'es' ? 'Empezar ✓' : 'Finish ✓') : (lang === 'es' ? 'Siguiente →' : 'Next →')}</button>`;
+        modalBg.classList.add('open');
+
+        modalBody.querySelectorAll('[data-tut-opt]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (tutStep === 0) setTheme(btn.dataset.tutOpt);
+            modalBody.querySelectorAll('[data-tut-opt]').forEach((b) => b.classList.remove('sel'));
+            btn.classList.add('sel');
+          });
+        });
+        document.getElementById('tut-prev').addEventListener('click', () => {
+          if (tutStep === 0) closeModal();
+          else { tutStep--; openStageTutorial(); }
+        });
+        document.getElementById('tut-next').addEventListener('click', () => {
+          if (tutStep >= 3) { tutStep = 0; closeModal(); }
+          else { tutStep++; openStageTutorial(); }
         });
       }
 
@@ -904,38 +1537,61 @@
         lang = next === 'es' ? 'es' : 'en';
         document.documentElement.lang = lang;
         try { localStorage.setItem('velm_lang', lang); } catch (_) {}
-        document.querySelectorAll('.lang button').forEach((btn) => {
-          btn.setAttribute('aria-pressed', String(btn.dataset.lang === lang));
+        document.querySelectorAll('.lang-toggle button').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
         });
         const dict = I18N[lang];
         document.querySelectorAll('[data-i18n]').forEach((el) => {
           const key = el.getAttribute('data-i18n');
           if (dict[key]) el.innerHTML = dict[key];
         });
+        renderMiniPalette(document.getElementById('mini-palette-input').value);
       }
 
-      document.querySelectorAll('.os-tab').forEach((btn) => {
-        btn.addEventListener('click', () => setOS(btn.dataset.os));
-      });
-      document.querySelectorAll('.lang button').forEach((btn) => {
-        btn.addEventListener('click', () => setLang(btn.dataset.lang));
-      });
-      document.querySelectorAll('.theme-pill').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const theme = btn.dataset.theme;
-          document.getElementById('preview-box').setAttribute('data-theme', theme);
-          document.querySelectorAll('.theme-pill').forEach((b) => {
-            b.setAttribute('aria-pressed', String(b === btn));
-          });
+      document.querySelectorAll('.os-btn').forEach((b) => b.addEventListener('click', () => setOS(b.dataset.os)));
+      document.querySelectorAll('.lang-toggle button').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
+      document.querySelectorAll('.theme-switcher button').forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.theme)));
+
+      document.querySelectorAll('[data-layout]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.getElementById('layout-demo').setAttribute('data-mode', b.dataset.layout);
+          document.querySelectorAll('[data-layout]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
         });
       });
+
+      document.querySelectorAll('[data-panel]').forEach((b) => {
+        b.addEventListener('click', () => {
+          currentPanel = b.dataset.panel;
+          document.querySelectorAll('[data-panel]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+          renderGhAiVisual();
+        });
+      });
+
+      document.querySelectorAll('[data-stage-btn]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const action = b.dataset.stageBtn;
+          if (action === 'palette') openStagePalette();
+          else if (action === 'tutorial') { tutStep = 0; openStageTutorial(); }
+          else if (action === 'repos') {
+            const hdr = document.getElementById('stage-repo-title');
+            hdr.textContent = hdr.textContent.includes('GitHub') ? '⊞ 1:Local (3)' : '⊞ 2:GitHub (14)';
+          } else if (action === 'tokens') {
+            document.getElementById('stage-shell').innerHTML = `<span class="c-ac">$</span> term-claude\n<span class="c-ok">✓ Detected agents: Claude · Antigravity · Ollama</span>\n<span class="c-sk">Context window:</span> 128k / 200k (64%)  ·  <span class="c-ac">$0.42</span>\n<span class="c-mu">Updates live every 2s — zero cloud calls.</span>`;
+          }
+        });
+      });
+
+      document.getElementById('tui-modal-close').addEventListener('click', closeModal);
+      modalBg.addEventListener('click', (e) => { if (e.target === modalBg) closeModal(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+      const miniIn = document.getElementById('mini-palette-input');
+      miniIn.addEventListener('input', () => renderMiniPalette(miniIn.value));
 
       const copyBtn = document.getElementById('copy-btn');
       copyBtn.addEventListener('click', async () => {
         const text = CMDS[currentOS].cmd;
-        try {
-          await navigator.clipboard.writeText(text);
-        } catch (_) {
+        try { await navigator.clipboard.writeText(text); } catch (_) {
           const ta = document.createElement('textarea');
           ta.value = text;
           document.body.appendChild(ta);
@@ -948,10 +1604,11 @@
         setTimeout(() => {
           copyBtn.textContent = I18N[lang].copy;
           copyBtn.classList.remove('ok');
-        }, 1600);
+        }, 1500);
       });
 
       setOS(detectOS());
+      renderGhAiVisual();
       let saved = null;
       try { saved = localStorage.getItem('velm_lang'); } catch (_) {}
       const browserLang = (navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en';
