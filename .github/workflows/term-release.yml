@@ -148,7 +148,7 @@ jobs:
 
           Compress-Archive -Path "$Stage" -DestinationPath "out/$Archive"
           $Hash = (Get-FileHash -Path "out/$Archive" -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$Hash  $Archive" | Set-Content -NoNewline -Encoding ascii "out/$Archive.sha256"
+          "$Hash  $Archive" | Set-Content -Encoding ascii "out/$Archive.sha256"
 
       - name: Upload release artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

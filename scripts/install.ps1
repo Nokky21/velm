@@ -84,16 +84,20 @@ try {
         if ($segments -notcontains $InstallDir) {
             $newPath = ($segments + $InstallDir) -join ';'
             [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
-            Write-Host "velm: added $InstallDir to your user PATH (restart your terminal to use it)."
+            Write-Host "velm: added $InstallDir to your user PATH."
+        }
+        $sessionSegments = if ($env:Path) { $env:Path -split ';' | Where-Object { $_ -ne '' } } else { @() }
+        if ($sessionSegments -notcontains $InstallDir) {
+            $env:Path = "$InstallDir;$env:Path"
         }
     }
 
     Write-Host ""
     Write-Host "velm $Version installed in $InstallDir"
     Write-Host "Next steps:"
-    Write-Host "  1. Open a new Windows Terminal / PowerShell window"
-    Write-Host "  2. Generate base config:  velm --default-config > `$env:APPDATA\velm\config.toml"
-    Write-Host "  3. Launch velm:           velm"
+    Write-Host "  1. See everything installed:  velm overview"
+    Write-Host "  2. Launch velm:               velm"
+    Write-Host "  3. Optional config file:      New-Item -ItemType Directory -Force `$env:APPDATA\velm | Out-Null; velm --default-config | Set-Content -Encoding utf8 `$env:APPDATA\velm\config.toml"
 } finally {
     if (Test-Path $TmpDir) {
         Remove-Item -Path $TmpDir -Recurse -Force -ErrorAction SilentlyContinue
