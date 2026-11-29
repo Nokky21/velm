@@ -81,23 +81,24 @@ cargo install --path crates/term-sql --locked
 
 ## Key Features
 
-- **Mouse-first TUI & Sidebar Dock:** Switch workspaces, drag pane dividers, and open **Git Repos**, **Claude Tokens/Context**, **Safe SQL**, **Local AI**, or **Local AI Settings** in one click from the sidebar `suite local` dock.
-- **In-TUI `local ai` Settings & Auto-Start:** Press `Ctrl+B ?` (or `menu → settings → local ai`) to toggle local LLMs (`LM Studio`, `Ollama`, `llama.cpp`), suite tools, and a startup agent (`agy`/Antigravity, `ollama`, `claude`, `codex`, `opencode`, or custom command) with zero manual TOML editing.
-- **OSC 133 Semantic Blocks:** [`shell/term.zsh`](shell/term.zsh) emits `A/B/C/D` prompt marks so `Ctrl+B y` copies the exact output of the last command and `Ctrl+B Alt+E` explains the last error using your local LLM.
+- **Default Split Dashboard & Clickable Top Bar:** Opens ready to work with your shell on the left, live AI tokens & context monitor (`term-claude`) top-right, and local Git + GitHub (`gh`) repos (`term-repos`) bottom-right — plus an always-visible top bar (`⊞ repos`, `◈ tokens`, `⚡ swarm`, `⚙ settings`, `⌘ cmds`, `? guide`).
+- **Orchestrator / Swarm Mode (`velm swarm`):** Spin up a coordinated multi-agent workspace (1 orchestrator + 1–3 workers across isolated Git worktrees + live token monitor) for `dev`, `audit`, or `research` workflows — with a **mandatory high-consumption warning and confirmation gate** (`2×–4×` tokens / API quota / local RAM) and 1-command stop (`velm swarm stop`).
+- **4-Step Interactive Tour & `Ctrl+K` Command Palette:** First launch guides you through live theme preview, startup layout (`dashboard`, `tabs`, or `minimal`), and auto-start local agent (`agy`/Antigravity, `ollama`, `claude`, `codex`, `opencode`). Search any action anytime with `Ctrl+K`.
+- **OSC 133 Semantic Blocks (zsh & PowerShell):** [`shell/term.zsh`](shell/term.zsh) and [`shell/term.ps1`](shell/term.ps1) emit `A/B/C/D` prompt marks and bind `Ctrl+G` for local LLM command suggestions, `Ctrl+B y` to copy the last command output, and `Ctrl+B Alt+E` to explain the last error offline.
 - **Isolated from `herdr`:** Uses its own configuration (`~/.config/velm/config.toml` / `%APPDATA%\velm\config.toml`) and local sockets (`velm.sock`, `velm-client.sock`).
 
 ---
 
 ## Local Suite
 
-All companion binaries share strict validation via [`crates/term-config`](crates/term-config) and start **disabled by default** (`enabled = false`) until you enable them via `velm setup` or Settings → `local ai`.
+All companion binaries share strict validation via [`crates/term-config`](crates/term-config) and can be launched from the top bar, `Ctrl+K`, or standalone from any shell.
 
 | Binary | Purpose | Network / Safety Policy | Output | Guide |
 |---|---|---|---|---|
-| **`velm`** | Core terminal multiplexer, workspaces, panes, sidebar dock, `velm overview`, `velm setup` | Zero telemetry, no auto-update pings, no remote plugin downloads | TUI / CLI / `--json` | [README.md](README.md) |
-| **`term-ai`** | Shell command suggestions (`Ctrl+G` in zsh), last-output explanation, `doctor`, `bench` | **Loopback HTTP only** (`127.0.0.1`, `::1`, `localhost`), `ureq` built **without TLS**, redirects disabled. Destructive commands are commented with `#` (exit 4) | CLI / stream | [docs/asistente.md](docs/asistente.md) |
-| **`term-repos`** | Parallel TUI radar of local Git repositories, branches, dirty counts, and worktrees | **Read-only.** Runs `git` with `GIT_OPTIONAL_LOCKS=0` and `GIT_TERMINAL_PROMPT=0`. Network only on explicit `r` | TUI / `--json` | [docs/repos.md](docs/repos.md) |
-| **`term-claude`** | Local session monitor for `~/.claude/projects` (context window, tokens, sidechain, cost) | **Local read-only**, zero network. Deduplicates by `message.id` and highlights high-context sessions | TUI / `--json` | [docs/claude.md](docs/claude.md) |
+| **`velm`** | Core terminal multiplexer, split dashboard, `velm swarm` orchestrator, `Ctrl+K` palette, `velm overview`, `velm setup`, `velm update` | Zero telemetry, no background update pings, no remote plugin downloads | TUI / CLI / `--json` | [README.md](README.md) |
+| **`term-ai`** | Shell command suggestions (`Ctrl+G` in zsh & PowerShell), last-output explanation, `doctor`, `bench` | **Loopback HTTP only** (`127.0.0.1`, `::1`, `localhost`), `ureq` built **without TLS**, redirects disabled. Destructive commands are commented with `#` (exit 4) | CLI / stream | [docs/asistente.md](docs/asistente.md) |
+| **`term-repos`** | Parallel TUI radar of local Git repositories + `2:GitHub` tab via local `gh` CLI (clone/open with `Enter`) | **Read-only local scan** (`GIT_OPTIONAL_LOCKS=0`, `GIT_TERMINAL_PROMPT=0`). Never reads GitHub tokens directly; delegates to your local `gh` | TUI / `--json` | [docs/repos.md](docs/repos.md) |
+| **`term-claude`** | Live local monitor for Claude sessions, context window bars, costs, detected agent CLIs, and local Ollama models | **Local read-only**, zero cloud calls. Deduplicates by `message.id` and highlights high-context sessions | TUI / `--json` | [docs/claude.md](docs/claude.md) |
 | **`term-sql`** | Read-only-by-default PostgreSQL TUI for `local` and `dev` environments | **`env = "prod"` hard-blocked.** AST validation (`sqlparser`), explicit write confirmations (`F2`), transaction timeout | TUI / CLI | [docs/sql.md](docs/sql.md) |
 
 ---
@@ -106,11 +107,11 @@ All companion binaries share strict validation via [`crates/term-config`](crates
 
 ```mermaid
 flowchart LR
-    Host["Alacritty · Ghostty · WezTerm · Kitty · Windows Terminal"] --> Velm["velm<br/>Daemon · Workspaces · OSC 133 · Sidebar Dock"]
-    Velm --> Shell["Shell + OSC 133<br/>shell/term.zsh · ^G widget"]
+    Host["Alacritty · Ghostty · WezTerm · Kitty · Windows Terminal"] --> Velm["velm<br/>Daemon · Workspaces · Swarm · OSC 133 · Top Bar"]
+    Velm --> Shell["Shell + OSC 133<br/>shell/term.zsh · shell/term.ps1 · ^G"]
     Velm --> AI["term-ai<br/>Loopback HTTP (no TLS)"]
-    Velm --> Repos["term-repos<br/>Read-only Git"]
-    Velm --> Claude["term-claude<br/>Local transcripts"]
+    Velm --> Repos["term-repos<br/>Read-only Git + local gh"]
+    Velm --> Claude["term-claude<br/>Local transcripts + Ollama"]
     Velm --> SQL["term-sql<br/>local/dev Postgres"]
     AI -. "127.0.0.1 / ::1" .-> LLM["LM Studio · Ollama · llama.cpp"]
 ```
@@ -122,13 +123,17 @@ flowchart LR
 | Command / Shortcut | Action |
 |---|---|
 | `velm` | Launch or attach to your persistent visual workspace |
+| `velm swarm "<goal>"` | Launch Orchestrator / Swarm multi-agent mode (with consumption warning & confirmation) |
+| `velm swarm status` / `velm swarm stop` | Inspect or stop all active swarm workspaces immediately |
 | `velm overview` (alias `velm all`, `velm guide`) | Visual map of installed tools, local state, commands, and shortcuts (`--plain`, `--json`) |
 | `velm setup` | 20-second interactive wizard for theme, local AI, suite, and auto-start agent |
+| `velm update` | Upgrade to the latest SHA-256 verified release (`--print` to inspect first) |
 | `velm completion zsh\|bash\|fish\|powershell` | Generate shell completions |
+| `Ctrl+K` | Quick searchable Command Palette (repos, tokens, swarm, themes, settings, tour) |
 | `Ctrl+B ?` | Open keybinds & Settings (`theme`, `integrations`, `local ai`) |
 | `Ctrl+B c` / `Ctrl+B %` / `Ctrl+B "` | New tab / split pane vertically or horizontally |
 | `Ctrl+B y` / `Ctrl+B Alt+E` | Copy last command output / explain last error with local LLM (`OSC 133`) |
-| `Ctrl+G` | Suggest shell command from natural language in `zsh` (`term-ai`) |
+| `Ctrl+G` | Suggest shell command from natural language in `zsh` or `PowerShell` (`term-ai`) |
 | `Ctrl+B d` | Detach while keeping all sessions and agents running |
 
 ---
@@ -155,7 +160,7 @@ bash scripts/net.sh --probe
 | **macOS Apple Silicon (`arm64`)** | `velm-*-macos-arm64.tar.gz` | Native | Native (macOS Keychain) | Build + nextest + zsh + clippy + deny |
 | **macOS Intel (`x86_64`)** | `velm-*-macos-x86_64.tar.gz` | Native | Native (macOS Keychain) | Release build |
 | **Linux (`x86_64` / `arm64` musl)** | `velm-*-linux-*.tar.gz` | Native (static musl) | Secret Service (roadmap) | Build + nextest + clippy |
-| **Windows 10 / 11 (`x86_64`)** | `velm-*-windows-x86_64.zip` | Native (ConPTY) | Credential Manager (roadmap) | Build + `term-*` tests |
+| **Windows 10 / 11 (`x86_64`)** | `velm-*-windows-x86_64.zip` | Native (ConPTY + PowerShell `Ctrl+G`) | Credential Manager (roadmap) | Build + `term-*` tests |
 
 ---
 
@@ -164,5 +169,5 @@ bash scripts/net.sh --probe
 - **Website & Interactive TUI:** https://nokky21.github.io/velm/ ([`site/index.html`](site/index.html))
 - **Spanish README:** [`README.es.md`](README.es.md)
 - **Tool Guides:** [`docs/asistente.md`](docs/asistente.md) · [`docs/repos.md`](docs/repos.md) · [`docs/sql.md`](docs/sql.md) · [`docs/claude.md`](docs/claude.md)
-- **Shell & Terminal Extras:** [`shell/term.zsh`](shell/term.zsh) · [`extras/alacritty.toml`](extras/alacritty.toml)
+- **Shell & Terminal Extras:** [`shell/term.zsh`](shell/term.zsh) · [`shell/term.ps1`](shell/term.ps1) · [`extras/alacritty.toml`](extras/alacritty.toml)
 - **License & Attribution:** [`LICENSE`](LICENSE) · [`NOTICE`](NOTICE)

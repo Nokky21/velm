@@ -266,6 +266,14 @@ fn default_commands() -> Vec<CommandEntry> {
             summary: "Asistente en 20s para IA local, paneles y agente al iniciar",
         },
         CommandEntry {
+            command: "velm swarm \"<meta>\"",
+            summary: "Modo orquestador / enjambre multi-agente (avisa del mayor consumo)",
+        },
+        CommandEntry {
+            command: "velm swarm stop",
+            summary: "Detiene todos los workspaces de enjambre activos al instante",
+        },
+        CommandEntry {
             command: "velm update",
             summary: "Actualiza velm a la última release con verificación SHA-256",
         },
@@ -300,7 +308,7 @@ fn default_shortcuts() -> Vec<ShortcutEntry> {
     vec![
         ShortcutEntry {
             keys: "Ctrl+K",
-            action: "Paleta de comandos rápida (temas, repos, GitHub, tokens, tutorial)",
+            action: "Paleta de comandos rápida (temas, swarm, repos, GitHub, tokens, guía)",
         },
         ShortcutEntry {
             keys: "Ctrl+B c",
@@ -324,7 +332,7 @@ fn default_shortcuts() -> Vec<ShortcutEntry> {
         },
         ShortcutEntry {
             keys: "Ctrl+G",
-            action: "Convertir texto a comando en zsh (term-ai)",
+            action: "Convertir texto a comando en zsh o PowerShell (term-ai)",
         },
         ShortcutEntry {
             keys: "Ctrl+B Alt+R/S/L",

@@ -237,10 +237,11 @@ fn render_top_bar_actions(
     hits: &mut ShellHitMap,
 ) {
     // Ordered right-to-left by priority so the most helpful controls always stay visible first.
-    let items: [(&str, TopBarAction, bool); 5] = [
+    let items: [(&str, TopBarAction, bool); 6] = [
         (" ? guía ", TopBarAction::Tutorial, true),
         (" ⌘ cmds ", TopBarAction::CommandPalette, false),
         (" ⚙ ajustes ", TopBarAction::Settings, false),
+        (" ⚡ swarm ", TopBarAction::Swarm, false),
         (" ◈ tokens ", TopBarAction::Tokens, false),
         (" ⊞ repos ", TopBarAction::Repos, false),
     ];

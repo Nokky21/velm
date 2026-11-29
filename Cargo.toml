@@ -1,6 +1,6 @@
 [package]
 name = "velm"
-version = "0.9.5"
+version = "0.3.0"
 edition = "2021"
 build = "build.rs"
 description = "Local-first Rust terminal multiplexer with verifiable privacy and modular term-* tools"

@@ -114,6 +114,7 @@ jobs:
 
           cp LICENSE NOTICE README.md "$STAGE/"
           cp shell/term.zsh "$STAGE/shell/term.zsh"
+          cp shell/term.ps1 "$STAGE/shell/term.ps1"
           cp extras/alacritty.toml "$STAGE/extras/alacritty.toml"
 
           tar -C dist -czf "out/${ARCHIVE}" "velm-${TAG}-${LABEL}"
@@ -144,6 +145,7 @@ jobs:
 
           Copy-Item LICENSE, NOTICE, README.md "$Stage/"
           Copy-Item shell/term.zsh "$Stage/shell/term.zsh"
+          Copy-Item shell/term.ps1 "$Stage/shell/term.ps1"
           Copy-Item extras/alacritty.toml "$Stage/extras/alacritty.toml"
 
           Compress-Archive -Path "$Stage" -DestinationPath "out/$Archive"

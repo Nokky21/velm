@@ -77,6 +77,10 @@ try {
             Copy-Item -Path $src -Destination (Join-Path $InstallDir $bin) -Force
         }
     }
+    $psShellScript = Join-Path $PayloadDir "shell\term.ps1"
+    if (Test-Path $psShellScript) {
+        Copy-Item -Path $psShellScript -Destination (Join-Path $InstallDir "term.ps1") -Force
+    }
 
     if (-not $NoPathUpdate) {
         $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
@@ -97,7 +101,8 @@ try {
     Write-Host "Next steps:"
     Write-Host "  1. See everything installed:  velm overview"
     Write-Host "  2. Launch velm:               velm"
-    Write-Host "  3. Optional config file:      New-Item -ItemType Directory -Force `$env:APPDATA\velm | Out-Null; velm --default-config | Set-Content -Encoding utf8 `$env:APPDATA\velm\config.toml"
+    Write-Host "  3. PowerShell Ctrl+G + OSC:   Add-Content `$PROFILE '. ""$InstallDir\term.ps1""'"
+    Write-Host "  4. Optional config file:      New-Item -ItemType Directory -Force `$env:APPDATA\velm | Out-Null; velm --default-config | Set-Content -Encoding utf8 `$env:APPDATA\velm\config.toml"
 } finally {
     if (Test-Path $TmpDir) {
         Remove-Item -Path $TmpDir -Recurse -Force -ErrorAction SilentlyContinue

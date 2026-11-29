@@ -1253,6 +1253,10 @@ impl ClientShellState {
         match action {
             TopBarAction::Repos => self.launch_tool_tab("repos", "term-repos", outcome),
             TopBarAction::Tokens => self.launch_tool_tab("tokens", "term-claude", outcome),
+            TopBarAction::Swarm => {
+                self.open_swarm_overlay();
+                outcome.repaint = true;
+            }
             TopBarAction::Settings => {
                 self.open_settings_overlay();
                 outcome.repaint = true;
@@ -1266,6 +1270,80 @@ impl ClientShellState {
                 outcome.repaint = true;
             }
         }
+    }
+
+    pub(super) fn open_swarm_overlay(&mut self) {
+        let detected_tools = render::velm_overlays::detect_local_cli_tools();
+        self.overlay = Some(ClientShellOverlay::Swarm(ClientSwarmOverlay {
+            selected: 0,
+            agents: 2,
+            preset_idx: 0,
+            cli_idx: 0,
+            worktrees: true,
+            open_tokens: true,
+            detected_tools,
+        }));
+    }
+
+    pub(super) fn toggle_swarm_option(&mut self, index: usize, outcome: &mut ClientShellInput) {
+        let Some(ClientShellOverlay::Swarm(swarm)) = self.overlay.as_mut() else {
+            return;
+        };
+        swarm.selected = index.min(4);
+        match index {
+            0 => {
+                swarm.agents = match swarm.agents {
+                    2 => 3,
+                    3 => 4,
+                    _ => 2,
+                };
+            }
+            1 => {
+                swarm.preset_idx =
+                    (swarm.preset_idx + 1) % render::velm_overlays::SWARM_PRESETS.len();
+            }
+            2 => {
+                swarm.cli_idx = (swarm.cli_idx + 1) % render::velm_overlays::SWARM_CLIS.len();
+            }
+            3 => {
+                swarm.worktrees = !swarm.worktrees;
+            }
+            4 => {
+                swarm.open_tokens = !swarm.open_tokens;
+            }
+            _ => {}
+        }
+        outcome.repaint = true;
+    }
+
+    pub(super) fn confirm_launch_swarm(&mut self, outcome: &mut ClientShellInput) {
+        let Some(ClientShellOverlay::Swarm(swarm)) = self.overlay.take() else {
+            return;
+        };
+        let preset = render::velm_overlays::SWARM_PRESETS
+            .get(swarm.preset_idx)
+            .map(|(k, _)| *k)
+            .unwrap_or("dev");
+        let cli = render::velm_overlays::SWARM_CLIS
+            .get(swarm.cli_idx)
+            .map(|(k, _)| *k)
+            .unwrap_or("auto");
+        let wt_flag = if swarm.worktrees {
+            "--worktrees"
+        } else {
+            "--no-worktrees"
+        };
+        let tokens_flag = if swarm.open_tokens {
+            ""
+        } else {
+            " --no-tokens"
+        };
+        let command = format!(
+            "velm swarm --yes --preset {preset} --agents {} --cli {cli} {wt_flag}{tokens_flag}",
+            swarm.agents
+        );
+        self.launch_tool_tab("swarm", &command, outcome);
+        outcome.repaint = true;
     }
 
     pub(super) fn open_tutorial_overlay(&mut self) {
@@ -1404,6 +1482,8 @@ impl ClientShellState {
         match item.id {
             Cmd::OpenRepos => self.launch_tool_tab("repos", "term-repos", outcome),
             Cmd::OpenTokens => self.launch_tool_tab("tokens", "term-claude", outcome),
+            Cmd::OpenSwarm => self.open_swarm_overlay(),
+            Cmd::StopSwarm => self.launch_tool_tab("swarm-stop", "velm swarm stop", outcome),
             Cmd::OpenSql => self.launch_tool_tab("sql", "term-sql", outcome),
             Cmd::OpenLocalAi => self.launch_tool_tab("ia-local", "term-ai doctor", outcome),
             Cmd::OpenDashboardNow => self.launch_dashboard_split(true, true, outcome),
@@ -1487,6 +1567,13 @@ impl ClientShellState {
 
     pub(crate) fn take_local_startup_actions(&mut self) -> Vec<ClientShellAction> {
         if self.startup_suite_dispatched {
+            return Vec::new();
+        }
+        if self.active_endpoint_id != ClientEndpointId::Local || self.endpoints.len() > 1 {
+            return Vec::new();
+        }
+        if std::env::var_os("VELM_NO_AUTO_DASHBOARD").is_some() {
+            self.startup_suite_dispatched = true;
             return Vec::new();
         }
         let Some(snapshot) = self.snapshot.as_deref() else {

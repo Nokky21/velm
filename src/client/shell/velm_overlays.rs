@@ -30,10 +30,36 @@ pub(crate) const TUTORIAL_AGENTS: [(&str, &str); 6] = [
     ("opencode", "OpenCode · abrir al iniciar"),
 ];
 
+pub(crate) const SWARM_PRESETS: [(&str, &str); 3] = [
+    (
+        "dev",
+        "Desarrollo · orquestador + implementador + tests/docs",
+    ),
+    (
+        "audit",
+        "Auditoría · orquestador + arquitectura + seguridad + ci",
+    ),
+    (
+        "research",
+        "Investigación · orquestador + exploradores + síntesis",
+    ),
+];
+
+pub(crate) const SWARM_CLIS: [(&str, &str); 6] = [
+    ("auto", "Auto-detectar CLI (agy / claude / codex / ollama)"),
+    ("agy", "Antigravity (agy)"),
+    ("claude", "Claude Code (claude)"),
+    ("codex", "Codex CLI (codex)"),
+    ("opencode", "OpenCode (opencode)"),
+    ("ollama", "Ollama local (100% offline · 0 cuota API)"),
+];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PaletteCommandId {
     OpenRepos,
     OpenTokens,
+    OpenSwarm,
+    StopSwarm,
     OpenSql,
     OpenLocalAi,
     OpenDashboardNow,
@@ -65,6 +91,19 @@ pub(crate) const PALETTE_ITEMS: &[PaletteItem] = &[
         label: "◈ Abrir monitor de tokens, contexto y agentes",
         hint: "term-claude",
         keywords: "tokens contexto context claude ollama costes consumo agentes",
+    },
+    PaletteItem {
+        id: PaletteCommandId::OpenSwarm,
+        label: "⚡ Modo enjambre / orquestador (multi-agente · mayor consumo)",
+        hint: "swarm",
+        keywords:
+            "swarm enjambre orquestador orchestrator multi agente paralelo antigravity consumo",
+    },
+    PaletteItem {
+        id: PaletteCommandId::StopSwarm,
+        label: "■ Detener enjambre activo (velm swarm stop)",
+        hint: "swarm stop",
+        keywords: "swarm stop detener cerrar enjambre orquestador",
     },
     PaletteItem {
         id: PaletteCommandId::OpenDashboardNow,
@@ -506,6 +545,209 @@ pub(super) fn render_command_palette_overlay(
 
     Some(OverlayRender {
         area: popup,
+        velm_overlay_rows: rows,
+        ..OverlayRender::default()
+    })
+}
+
+pub(super) fn render_swarm_overlay(
+    buffer: &mut Buffer,
+    swarm: &ClientSwarmOverlay,
+    palette: &Palette,
+) -> Option<OverlayRender> {
+    let popup = popup(buffer.area, 82, 23)?;
+    let inner = panel(buffer, popup, palette.yellow, palette.panel_bg)?;
+    if inner.width < 32 || inner.height < 14 {
+        return None;
+    }
+
+    put_text(
+        buffer,
+        inner.x,
+        inner.y,
+        inner.width,
+        " ⚡ velm · modo orquestador / enjambre (multi-agente en paralelo)",
+        Style::default()
+            .fg(palette.text)
+            .bg(palette.panel_bg)
+            .add_modifier(Modifier::BOLD),
+    );
+    put_text(
+        buffer,
+        inner.x,
+        inner.y + 1,
+        inner.width,
+        &"─".repeat(inner.width as usize),
+        Style::default().fg(palette.surface0).bg(palette.panel_bg),
+    );
+
+    let workers = swarm.agents.saturating_sub(1);
+    let warn_rect = Rect::new(inner.x, inner.y + 2, inner.width, 3);
+    let warn_bg = palette.surface0;
+    buffer.set_style(warn_rect, Style::default().fg(palette.yellow).bg(warn_bg));
+    put_text(
+        buffer,
+        inner.x,
+        inner.y + 2,
+        inner.width,
+        &format!(
+            " ⚠ AVISO DE CONSUMO ELEVADO: {} agentes activos (~{}× tokens / cuota API / RAM)",
+            swarm.agents, swarm.agents
+        ),
+        Style::default()
+            .fg(palette.yellow)
+            .bg(warn_bg)
+            .add_modifier(Modifier::BOLD),
+    );
+    put_text(
+        buffer,
+        inner.x,
+        inner.y + 3,
+        inner.width,
+        "   Cada panel ejecuta un agente independiente. Usa Ollama local para coste $0 API.",
+        Style::default().fg(palette.text).bg(warn_bg),
+    );
+    put_text(
+        buffer,
+        inner.x,
+        inner.y + 4,
+        inner.width,
+        "   Puedes detener todo el enjambre al instante con `velm swarm stop` o Ctrl+K.",
+        Style::default().fg(palette.overlay1).bg(warn_bg),
+    );
+
+    let (preset_key, preset_desc) = SWARM_PRESETS
+        .get(swarm.preset_idx)
+        .copied()
+        .unwrap_or(SWARM_PRESETS[0]);
+    let (cli_key, cli_desc) = SWARM_CLIS
+        .get(swarm.cli_idx)
+        .copied()
+        .unwrap_or(SWARM_CLIS[0]);
+
+    let detected_line = if swarm.detected_tools.is_empty() {
+        " CLIs detectados: ninguno en PATH (se abrirán shells listos)".to_string()
+    } else {
+        format!(" CLIs detectados: {}", swarm.detected_tools.join(" · "))
+    };
+    put_text(
+        buffer,
+        inner.x,
+        inner.y + 6,
+        inner.width,
+        &detected_line,
+        Style::default().fg(palette.accent).bg(palette.panel_bg),
+    );
+
+    let option_labels = [
+        format!(
+            "Agentes en paralelo   : {}  (1 orquestador + {} worker{})",
+            swarm.agents,
+            workers,
+            if workers == 1 { "" } else { "s" }
+        ),
+        format!("Preset de roles       : {preset_desc}"),
+        format!("CLI / modelo agente   : {cli_desc}"),
+        format!(
+            "Git worktrees aislados: {}  (evita conflictos entre ramas)",
+            if swarm.worktrees {
+                "activado"
+            } else {
+                "desactivado"
+            }
+        ),
+        format!(
+            "Monitor de tokens vivo: {}  (pestaña term-claude)",
+            if swarm.open_tokens {
+                "activado"
+            } else {
+                "desactivado"
+            }
+        ),
+    ];
+
+    let mut rows = Vec::new();
+    let list_y = inner.y + 8;
+    let max_y = inner.bottom().saturating_sub(4);
+    for (idx, label) in option_labels.iter().enumerate() {
+        let y = list_y + idx as u16;
+        if y >= max_y {
+            break;
+        }
+        let rect = Rect::new(inner.x, y, inner.width, 1);
+        let selected = idx == swarm.selected;
+        draw_selectable_row(buffer, rect, label, selected, false, palette);
+        rows.push((rect, idx));
+    }
+
+    let wt_flag = if swarm.worktrees {
+        "--worktrees"
+    } else {
+        "--no-worktrees"
+    };
+    let tokens_flag = if swarm.open_tokens {
+        ""
+    } else {
+        " --no-tokens"
+    };
+    let preview = format!(
+        " $ velm swarm --preset {preset_key} --agents {} --cli {cli_key} {wt_flag}{tokens_flag}",
+        swarm.agents
+    );
+    let preview_y = inner.bottom().saturating_sub(4);
+    if preview_y >= list_y + option_labels.len() as u16 {
+        put_text(
+            buffer,
+            inner.x,
+            preview_y,
+            inner.width,
+            &preview,
+            Style::default().fg(palette.overlay1).bg(palette.panel_bg),
+        );
+    }
+
+    let btn_y = inner.bottom().saturating_sub(2);
+    let primary_label = " ⚠ Entiendo el consumo · Lanzar ";
+    let primary_w = display_width(primary_label);
+    let primary_focused = swarm.selected >= 5;
+    let primary_style = if primary_focused {
+        Style::default()
+            .fg(contrast(palette))
+            .bg(palette.yellow)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default()
+            .fg(contrast(palette))
+            .bg(palette.accent)
+            .add_modifier(Modifier::BOLD)
+    };
+    let cancel_style = Style::default().fg(palette.text).bg(palette.surface0);
+    let primary = Rect::new(
+        inner.right().saturating_sub(primary_w + 1),
+        btn_y,
+        primary_w,
+        1,
+    );
+    button(buffer, primary, primary_label, primary_style);
+
+    let cancel_label = " Cancelar ";
+    let cancel_w = display_width(cancel_label);
+    let cancel = Rect::new(primary.x.saturating_sub(cancel_w + 2), btn_y, cancel_w, 1);
+    button(buffer, cancel, cancel_label, cancel_style);
+
+    put_text(
+        buffer,
+        inner.x,
+        inner.bottom().saturating_sub(1),
+        inner.width,
+        " ↑/↓ mover · Enter/Espacio cambiar · baja al botón o Ctrl+Enter para lanzar · Esc salir",
+        Style::default().fg(palette.overlay0).bg(palette.panel_bg),
+    );
+
+    Some(OverlayRender {
+        area: popup,
+        primary,
+        cancel,
         velm_overlay_rows: rows,
         ..OverlayRender::default()
     })

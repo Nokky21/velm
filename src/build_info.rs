@@ -2,6 +2,9 @@
 
 pub const BASE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Upstream herdr runtime/plugin compatibility floor implemented by this velm fork.
+pub const HERDR_COMPAT_VERSION: &str = "0.9.5";
+
 pub fn channel() -> &'static str {
     non_empty(option_env!("HERDR_BUILD_CHANNEL")).unwrap_or("stable")
 }

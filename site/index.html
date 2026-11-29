@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>velm — Local-first terminal &amp; AI agent workspace</title>
-  <meta name="description" content="Download velm v0.2.0 for Windows, macOS, and Linux. Persistent Rust terminal workspaces, live AI agent orchestration (Antigravity, Claude, Codex, Ollama), GitHub repos, read-only SQL, and verifiable zero telemetry." />
+  <meta name="description" content="Download velm v0.3.0 for Windows, macOS, and Linux. Persistent Rust terminal workspaces, multi-agent Orchestrator / Swarm mode (Antigravity, Claude, Codex, Ollama), GitHub repos, read-only SQL, and verifiable zero telemetry." />
   <meta name="theme-color" content="#0b0d11" />
   <link rel="canonical" href="https://nokky21.github.io/velm/" />
   <meta property="og:type" content="website" />
@@ -328,11 +328,13 @@
       flex: 1 1 auto;
       min-width: 0;
       overflow-x: auto;
+      scrollbar-width: none;
       white-space: nowrap;
-      font-size: 13px;
+      font-size: 12.2px;
       color: var(--ink);
     }
-    .install-pre .p { color: var(--amber); margin-right: 10px; user-select: none; }
+    .install-pre::-webkit-scrollbar { display: none; }
+    .install-pre .p { color: var(--amber); margin-right: 8px; user-select: none; }
     .copy-cta {
       flex-shrink: 0;
       font-family: var(--font-mono);
@@ -1030,6 +1032,42 @@
     .footer-links { display: flex; gap: 22px; flex-wrap: wrap; }
     .footer-links a:hover { color: var(--ink); }
 
+    /* Swarm Mode consumption warning & topology */
+    .swarm-warn {
+      margin: 18px 0 22px;
+      padding: 13px 16px;
+      border-radius: 7px;
+      border: 1px solid rgba(232, 162, 59, 0.45);
+      background: rgba(232, 162, 59, 0.08);
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--ink);
+    }
+    .swarm-warn strong {
+      color: var(--amber);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      letter-spacing: 0.02em;
+      display: block;
+      margin-bottom: 4px;
+    }
+    .swarm-cmd-bar {
+      margin-top: 14px;
+      padding: 10px 13px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--sky);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .tui-tool.swarm {
+      color: var(--t-accent);
+      border-color: rgba(232, 162, 59, 0.45);
+    }
+
     @media (max-width: 1080px) {
       .nav { display: none; }
       .hero-grid,
@@ -1066,11 +1104,12 @@
           <line x1="9.5" y1="9" x2="16.5" y2="9" stroke="#46c98b" stroke-width="1.4"/>
         </svg>
         <span>velm</span>
-        <span class="brand-ver">0.2.0</span>
+        <span class="brand-ver">0.3.0</span>
       </a>
       <nav class="nav" aria-label="Main navigation">
         <a href="#workspaces" data-i18n="nav_ws">Workspaces</a>
         <a href="#agents" data-i18n="nav_agents">AI Agents</a>
+        <a href="#swarm" data-i18n="nav_swarm">Swarm Mode</a>
         <a href="#suite" data-i18n="nav_suite">Local Suite</a>
         <a href="#download" data-i18n="nav_dl">Download</a>
         <a href="#faq" data-i18n="nav_faq">FAQ</a>
@@ -1092,14 +1131,14 @@
     <section class="hero-band">
       <div class="hero-grid">
         <div>
-          <span class="kicker" data-i18n="kicker">Local-first Rust terminal &amp; AI cockpit · v0.2.0</span>
+          <span class="kicker" data-i18n="kicker">Local-first Rust terminal &amp; AI cockpit · v0.3.0</span>
           <h1 data-i18n="hero_h1">Run your code, repos, and <em>AI agents</em> in one persistent workspace.</h1>
           <p class="hero-lead" data-i18n="hero_lead">
-            velm combines a persistent multi-workspace terminal with live monitoring for Antigravity, Claude, Codex, and local Ollama models — plus GitHub repos and safe read-only SQL built right in. 100% private on your computer.
+            velm combines a persistent multi-workspace terminal with live monitoring and Orchestrator / Swarm mode for Antigravity, Claude, Codex, and local Ollama models — plus GitHub repos and safe read-only SQL built right in. 100% private on your computer.
           </p>
           <div class="hero-cta-row">
-            <a class="btn-download" id="hero-dl-btn" href="https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-windows-x86_64.zip">
-              <span id="hero-dl-label">↓ Download velm v0.2.0 for Windows</span>
+            <a class="btn-download" id="hero-dl-btn" href="https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-windows-x86_64.zip">
+              <span id="hero-dl-label">↓ Download velm v0.3.0 for Windows</span>
               <small id="hero-dl-ext">.zip</small>
             </a>
             <a class="btn-outline" href="#download" data-i18n="all_platforms">All downloads &amp; guide</a>
@@ -1123,14 +1162,14 @@
           </div>
           <div class="install-foot">
             <span data-i18n="after_install">Installs <code>velm</code> + 4 local tools · Update anytime with <code>velm update</code></span>
-            <a href="https://github.com/Nokky21/velm/releases/download/v0.2.0/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS.txt ↗</a>
+            <a href="https://github.com/Nokky21/velm/releases/download/v0.3.0/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS.txt ↗</a>
           </div>
         </div>
       </div>
 
       <!-- INTERACTIVE LIVE STAGE -->
       <div class="stage-bar">
-        <span class="stage-hint" data-i18n="stage_hint"><strong>Interactive cockpit</strong> — click <code>⌘ Ctrl+K</code>, <code>? guide</code>, <code>⊞ repos</code>, or <code>◈ tokens</code> inside the window below.</span>
+        <span class="stage-hint" data-i18n="stage_hint"><strong>Interactive cockpit</strong> — click <code>⚡ swarm</code>, <code>⌘ Ctrl+K</code>, <code>? guide</code>, <code>⊞ repos</code>, or <code>◈ tokens</code> inside the window below.</span>
         <div class="theme-switcher" role="group" aria-label="Theme">
           <button type="button" data-theme="velm" aria-pressed="true">vesper</button>
           <button type="button" data-theme="tokyo" aria-pressed="false">tokyo-night</button>
@@ -1148,6 +1187,7 @@
           <div class="tui-tools">
             <button class="tui-tool" type="button" data-stage-btn="repos">⊞ repos</button>
             <button class="tui-tool" type="button" data-stage-btn="tokens">◈ tokens</button>
+            <button class="tui-tool swarm" type="button" data-stage-btn="swarm">⚡ swarm</button>
             <button class="tui-tool" type="button" data-stage-btn="palette">⌘ Ctrl+K</button>
             <button class="tui-tool guide" type="button" data-stage-btn="tutorial">? guide</button>
           </div>
@@ -1169,9 +1209,10 @@
             <div>
               <div class="side-sep"></div>
               <div class="side-lbl">local suite</div>
+              <button class="side-row" type="button" data-stage-btn="swarm"><span class="c-ac">⚡ swarm mode</span></button>
               <button class="side-row" type="button" data-stage-btn="repos"><span>⊞ repos &amp; GitHub</span></button>
               <button class="side-row" type="button" data-stage-btn="tokens"><span>◈ tokens &amp; context</span></button>
-              <button class="side-row" type="button" data-stage-btn="tutorial"><span class="c-ac">? 4-step guide</span></button>
+              <button class="side-row" type="button" data-stage-btn="tutorial"><span>? 4-step guide</span></button>
             </div>
           </aside>
 
@@ -1182,16 +1223,16 @@
                 <span class="c-ok">● persistent session · 0 telemetry</span>
               </div>
               <pre class="shell-pre" id="stage-shell"><span class="c-ac">$</span> cargo test --workspace
-<span class="c-ok">✓ 444 passed · 0 failed (3.5s)</span>   <span class="c-mu">[block #14 · Ctrl+B y to copy output]</span>
+<span class="c-ok">✓ 450 passed · 0 failed (3.4s)</span>   <span class="c-mu">[block #14 · Ctrl+B y to copy output]</span>
 
 <span class="c-ac">$</span> velm overview
-<span class="c-sk">velm v0.2.0</span> · persistent server active (close window safely anytime)
+<span class="c-sk">velm v0.3.0</span> · persistent server active (close window safely anytime)
   <span class="c-ok">✓</span> 5 native binaries installed: velm, term-repos, term-claude, term-sql, term-ai
-  <span class="c-ok">✓</span> Top-right: live AI context window, cost &amp; Ollama models
-  <span class="c-ok">✓</span> Bottom-right: local Git repos + GitHub repos via local <code>gh</code></pre>
+  <span class="c-ok">✓</span> New: <span class="c-ac">velm swarm</span> orchestrator mode (with explicit token warning &amp; worktrees)
+  <span class="c-ok">✓</span> Right side: live AI tokens/context + local Git &amp; GitHub (<code>gh</code>) repos</pre>
             </div>
             <div class="c-mu" style="font-size:11.5px; padding-top:12px; border-top:1px solid var(--t-line);">
-              <span class="c-ac">Ctrl+B d</span> detach without stopping processes · <span class="c-ac">Ctrl+K</span> search all actions · <span class="c-ac">Ctrl+B Alt+E</span> explain last error
+              <span class="c-ac">Ctrl+B d</span> detach without stopping processes · <span class="c-ac">Ctrl+K</span> search all actions · <span class="c-ac">velm swarm</span> multi-agent mode
             </div>
           </div>
 
@@ -1380,10 +1421,39 @@
       </div>
     </section>
 
-    <!-- SHOWCASE 3: BUILT-IN LOCAL SUITE (GITHUB REPOS, SAFE SQL, LOCAL AI) -->
-    <section class="showcase" id="suite">
+    <!-- SHOWCASE 3: ORCHESTRATOR / SWARM MODE -->
+    <section class="showcase" id="swarm">
       <div class="sc-copy">
-        <span class="sc-eyebrow" style="color:var(--sage);" data-i18n="sc3_eye">03 · Bundled Local Suite</span>
+        <span class="sc-eyebrow" style="color:var(--amber);" data-i18n="sc_sw_eye">03 · Orchestrator / Swarm Mode</span>
+        <h2 data-i18n="sc_sw_h2">Coordinate parallel coding agents in isolated Git worktrees — with transparent cost warnings.</h2>
+        <p data-i18n="sc_sw_p">
+          Inspired by Antigravity multi-agent workflows, <code>velm swarm</code> launches a dedicated workspace with 1 orchestrator and 1–3 specialist worker agents side-by-side, each in its own Git worktree so branches never collide.
+        </p>
+        <div class="swarm-warn">
+          <strong data-i18n="sw_warn_t">⚠ HIGH CONSUMPTION WARNING — ALWAYS CONFIRMED BEFORE LAUNCH</strong>
+          <span data-i18n="sw_warn_d">Running 2–4 agents in parallel multiplies token usage, API quota, and local RAM/CPU by ~2×–4×. velm always shows this impact before launching, opens a live token monitor tab, supports local Ollama ($0 API), and stops everything with <code>velm swarm stop</code>.</span>
+        </div>
+        <div class="sc-controls" role="group" aria-label="Swarm preset">
+          <button class="seg-btn" type="button" data-swarm-preset="dev" aria-pressed="true" data-i18n="sw_p_dev">Dev (Code + Tests)</button>
+          <button class="seg-btn" type="button" data-swarm-preset="audit" aria-pressed="false" data-i18n="sw_p_audit">Audit (Security + CI)</button>
+          <button class="seg-btn" type="button" data-swarm-preset="research" aria-pressed="false" data-i18n="sw_p_res">Research (Explore)</button>
+        </div>
+        <div class="sc-controls" role="group" aria-label="Swarm agent count" style="margin-top:10px;">
+          <button class="seg-btn" type="button" data-swarm-agents="2" aria-pressed="false">2 agents (~2×)</button>
+          <button class="seg-btn" type="button" data-swarm-agents="3" aria-pressed="true">3 agents (~3×)</button>
+          <button class="seg-btn" type="button" data-swarm-agents="4" aria-pressed="false">4 agents (~4×)</button>
+        </div>
+      </div>
+
+      <div class="sc-visual" id="swarm-visual"></div>
+    </section>
+
+    <!-- SHOWCASE 4: BUILT-IN LOCAL SUITE (GITHUB REPOS, SAFE SQL, LOCAL AI) -->
+    <section class="showcase alt" id="suite">
+      <div class="sc-visual" id="suite-visual"></div>
+
+      <div class="sc-copy">
+        <span class="sc-eyebrow" style="color:var(--sage);" data-i18n="sc3_eye">04 · Bundled Local Suite</span>
         <h2 data-i18n="sc3_h2">GitHub repos, safe SQL, and offline AI — built in, not bolted on.</h2>
         <p data-i18n="sc3_p">
           Every velm download includes four fast Rust companion tools that open as native panels inside your workspace — or run standalone from any shell. Switch tabs below to inspect each tool:
@@ -1394,29 +1464,27 @@
           <button class="seg-btn" type="button" data-suite="ai" aria-pressed="false">✦ term-ai (Offline LLM)</button>
         </div>
       </div>
-
-      <div class="sc-visual" id="suite-visual"></div>
     </section>
 
-    <!-- SHOWCASE 4: ZERO LEARNING CURVE (CTRL+K + 4-STEP TOUR) -->
-    <section class="showcase alt" id="controls">
-      <div class="sc-visual">
-        <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:10px;" data-i18n="live_search_hint">Live Ctrl+K Command Palette — try typing (e.g. theme, github, sql, tutorial):</div>
-        <input class="tui-modal-input" id="mini-palette-input" type="text" placeholder="> search any action in English or Spanish..." autocomplete="off" />
-        <div id="mini-palette-list"></div>
-      </div>
-
+    <!-- SHOWCASE 5: ZERO LEARNING CURVE (CTRL+K + 4-STEP TOUR) -->
+    <section class="showcase" id="controls">
       <div class="sc-copy">
-        <span class="sc-eyebrow" style="color:var(--amber);" data-i18n="sc4_eye">04 · Zero Friction</span>
+        <span class="sc-eyebrow" style="color:var(--amber);" data-i18n="sc4_eye">05 · Zero Friction</span>
         <h2 data-i18n="sc4_h2">Power-user speed without memorizing cryptic shortcuts.</h2>
         <p data-i18n="sc4_p">
           Classic terminal multiplexers force you to memorize dozens of key combinations before you can split a pane. velm keeps every action clickable in the top bar, guides you on first launch, and puts every command behind Ctrl+K.
         </p>
         <ul class="sc-bullets">
           <li data-i18n="sc4_b1"><strong>4-step interactive first-run tour:</strong> pick your theme live, choose your default layout, and connect your local agent in 30 seconds.</li>
-          <li data-i18n="sc4_b2"><strong>Always-visible top bar:</strong> <code>⊞ repos</code>, <code>◈ tokens</code>, <code>⚙ settings</code>, <code>⌘ cmds</code>, and <code>? guide</code> stay clickable even if the sidebar is hidden.</li>
+          <li data-i18n="sc4_b2"><strong>Always-visible top bar:</strong> <code>⊞ repos</code>, <code>◈ tokens</code>, <code>⚡ swarm</code>, <code>⚙ settings</code>, <code>⌘ cmds</code>, and <code>? guide</code> stay clickable even if the sidebar is hidden.</li>
           <li data-i18n="sc4_b3"><strong>Instant map anytime:</strong> run <code>velm overview</code> in any shell to see installed tools, active status, commands, and shortcuts.</li>
         </ul>
+      </div>
+
+      <div class="sc-visual">
+        <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:10px;" data-i18n="live_search_hint">Live Ctrl+K Command Palette — try typing (e.g. swarm, theme, github, sql):</div>
+        <input class="tui-modal-input" id="mini-palette-input" type="text" placeholder="> search any action in English or Spanish..." autocomplete="off" />
+        <div id="mini-palette-list"></div>
       </div>
     </section>
 
@@ -1424,11 +1492,11 @@
     <section class="dl-center" id="download">
       <div class="dl-head">
         <div>
-          <span class="sc-eyebrow" style="color:var(--amber);" data-i18n="dl_eye">Download velm v0.2.0</span>
+          <span class="sc-eyebrow" style="color:var(--amber);" data-i18n="dl_eye">Download velm v0.3.0</span>
           <h2 data-i18n="dl_h2">Direct downloads for Windows, macOS, and Linux.</h2>
           <p data-i18n="dl_sub">Use the 1-line automatic installer above (recommended — installs all 5 binaries and adds velm to your PATH) or download the prebuilt archive directly below.</p>
         </div>
-        <a class="btn-outline" href="https://github.com/Nokky21/velm/releases/tag/v0.2.0" target="_blank" rel="noopener" data-i18n="rel_notes">View v0.2.0 release on GitHub ↗</a>
+        <a class="btn-outline" href="https://github.com/Nokky21/velm/releases/tag/v0.3.0" target="_blank" rel="noopener" data-i18n="rel_notes">View v0.3.0 release on GitHub ↗</a>
       </div>
 
       <div class="dl-grid">
@@ -1437,7 +1505,7 @@
             <thead>
               <tr>
                 <th data-i18n="th_os">PLATFORM</th>
-                <th data-i18n="th_dl">DIRECT DOWNLOAD (v0.2.0)</th>
+                <th data-i18n="th_dl">DIRECT DOWNLOAD (v0.3.0)</th>
                 <th>CHECKSUM</th>
               </tr>
             </thead>
@@ -1445,13 +1513,13 @@
               <tr>
                 <td>
                   <span class="dl-os-name">Windows 10 / 11</span>
-                  <span class="dl-os-arch">x86_64 · Native ConPTY (no WSL needed)</span>
+                  <span class="dl-os-arch">x86_64 · Native ConPTY + PowerShell Ctrl+G (no WSL)</span>
                 </td>
                 <td>
-                  <a class="dl-file-btn" href="https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-windows-x86_64.zip">↓ velm-v0.2.0-windows-x86_64.zip</a>
+                  <a class="dl-file-btn" href="https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-windows-x86_64.zip">↓ velm-v0.3.0-windows-x86_64.zip</a>
                 </td>
                 <td>
-                  <a class="dl-sha-link" href="https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-windows-x86_64.zip.sha256">.sha256 ↗</a>
+                  <a class="dl-sha-link" href="https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-windows-x86_64.zip.sha256">.sha256 ↗</a>
                 </td>
               </tr>
               <tr>
@@ -1460,10 +1528,10 @@
                   <span class="dl-os-arch">arm64 · M1 / M2 / M3 / M4 + Keychain</span>
                 </td>
                 <td>
-                  <a class="dl-file-btn" href="https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-macos-arm64.tar.gz">↓ velm-v0.2.0-macos-arm64.tar.gz</a>
+                  <a class="dl-file-btn" href="https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-macos-arm64.tar.gz">↓ velm-v0.3.0-macos-arm64.tar.gz</a>
                 </td>
                 <td>
-                  <a class="dl-sha-link" href="https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-macos-arm64.tar.gz.sha256">.sha256 ↗</a>
+                  <a class="dl-sha-link" href="https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-macos-arm64.tar.gz.sha256">.sha256 ↗</a>
                 </td>
               </tr>
               <tr>
@@ -1472,10 +1540,10 @@
                   <span class="dl-os-arch">x86_64 · Native + Keychain</span>
                 </td>
                 <td>
-                  <a class="dl-file-btn" href="https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-macos-x86_64.tar.gz">↓ velm-v0.2.0-macos-x86_64.tar.gz</a>
+                  <a class="dl-file-btn" href="https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-macos-x86_64.tar.gz">↓ velm-v0.3.0-macos-x86_64.tar.gz</a>
                 </td>
                 <td>
-                  <a class="dl-sha-link" href="https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-macos-x86_64.tar.gz.sha256">.sha256 ↗</a>
+                  <a class="dl-sha-link" href="https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-macos-x86_64.tar.gz.sha256">.sha256 ↗</a>
                 </td>
               </tr>
               <tr>
@@ -1484,10 +1552,10 @@
                   <span class="dl-os-arch">Static musl binary · Any distro</span>
                 </td>
                 <td>
-                  <a class="dl-file-btn" href="https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-linux-x86_64.tar.gz">↓ velm-v0.2.0-linux-x86_64.tar.gz</a>
+                  <a class="dl-file-btn" href="https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-linux-x86_64.tar.gz">↓ velm-v0.3.0-linux-x86_64.tar.gz</a>
                 </td>
                 <td>
-                  <a class="dl-sha-link" href="https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-linux-x86_64.tar.gz.sha256">.sha256 ↗</a>
+                  <a class="dl-sha-link" href="https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-linux-x86_64.tar.gz.sha256">.sha256 ↗</a>
                 </td>
               </tr>
               <tr>
@@ -1496,10 +1564,10 @@
                   <span class="dl-os-arch">Static musl binary · Raspberry Pi / Cloud ARM</span>
                 </td>
                 <td>
-                  <a class="dl-file-btn" href="https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-linux-arm64.tar.gz">↓ velm-v0.2.0-linux-arm64.tar.gz</a>
+                  <a class="dl-file-btn" href="https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-linux-arm64.tar.gz">↓ velm-v0.3.0-linux-arm64.tar.gz</a>
                 </td>
                 <td>
-                  <a class="dl-sha-link" href="https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-linux-arm64.tar.gz.sha256">.sha256 ↗</a>
+                  <a class="dl-sha-link" href="https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-linux-arm64.tar.gz.sha256">.sha256 ↗</a>
                 </td>
               </tr>
             </tbody>
@@ -1509,16 +1577,16 @@
         <aside class="included-box">
           <h3 data-i18n="inc_title">What's inside every download</h3>
           <ul class="bin-list">
-            <li><code>velm</code><span data-i18n="b_velm">Core persistent workspace terminal, agent status &amp; command palette</span></li>
+            <li><code>velm</code><span data-i18n="b_velm">Core persistent workspace terminal, Orchestrator/Swarm mode &amp; Ctrl+K</span></li>
             <li><code>term-repos</code><span data-i18n="b_repos">Parallel Git repository radar + GitHub CLI (<code>gh</code>) repo browser</span></li>
             <li><code>term-claude</code><span data-i18n="b_claude">Live AI token, context window, cost &amp; local Ollama monitor</span></li>
             <li><code>term-sql</code><span data-i18n="b_sql">Safe read-only PostgreSQL/SQLite explorer (prod writes blocked)</span></li>
-            <li><code>term-ai</code><span data-i18n="b_ai">Offline local LLM helper (Ollama / LM Studio on 127.0.0.1)</span></li>
+            <li><code>term-ai</code><span data-i18n="b_ai">Offline local LLM helper (Ollama / LM Studio on 127.0.0.1 · zsh &amp; PowerShell)</span></li>
           </ul>
           <div class="walkthrough">
             <strong style="color:var(--ink);" data-i18n="wt_title">First 60 seconds after installing:</strong>
             <div data-i18n="wt_1">1. Run <code>velm</code> — follow the 4-step tour to pick your theme &amp; AI agent.</div>
-            <div data-i18n="wt_2">2. Press <code>Ctrl+K</code> (or click top buttons) to open repos, tokens, or settings.</div>
+            <div data-i18n="wt_2">2. Press <code>Ctrl+K</code> or click <code>⚡ swarm</code>, <code>⊞ repos</code>, or <code>◈ tokens</code> in the top bar.</div>
             <div data-i18n="wt_3">3. Run <code>velm overview</code> for a full visual cheat-sheet, or <code>velm update</code> anytime to upgrade.</div>
           </div>
         </aside>
@@ -1544,7 +1612,7 @@
             <span data-i18n="p3_d">Every commit runs a static check ensuring no unauthorized sockets or curl/wget calls exist, and every binary ships with SHA256SUMS.txt.</span>
           </li>
         </ul>
-        <a class="priv-link" href="https://github.com/Nokky21/velm#privacy" target="_blank" rel="noopener" data-i18n="priv_more">Inspect the privacy architecture on GitHub ↗</a>
+        <a class="priv-link" href="https://github.com/Nokky21/velm#verifiable-privacy" target="_blank" rel="noopener" data-i18n="priv_more">Inspect the privacy architecture on GitHub ↗</a>
       </div>
 
       <div class="faq-col">
@@ -1553,7 +1621,11 @@
         <div class="faq-list">
           <details class="faq" open>
             <summary data-i18n="q1">Does velm work natively on Windows without WSL?</summary>
-            <p data-i18n="a1">Yes. velm compiles natively for Windows 10/11 using ConPTY and PowerShell/cmd. Run the 1-line PowerShell installer or download <code>velm-v0.2.0-windows-x86_64.zip</code> directly — no WSL or Docker required.</p>
+            <p data-i18n="a1">Yes. velm compiles natively for Windows 10/11 using ConPTY and PowerShell/cmd (including PowerShell <code>Ctrl+G</code> via <code>term.ps1</code>). Run the 1-line PowerShell installer or download <code>velm-v0.3.0-windows-x86_64.zip</code> directly — no WSL or Docker required.</p>
+          </details>
+          <details class="faq">
+            <summary data-i18n="q5">How does Orchestrator / Swarm Mode manage token &amp; API usage?</summary>
+            <p data-i18n="a5">Swarm Mode runs 2–4 coding agents in parallel across isolated Git worktrees, which multiplies token/API consumption (~2×–4×). velm always displays an explicit consumption warning and requires your confirmation before launching, opens a live <code>term-claude</code> monitor tab, lets you choose local Ollama for $0 API cost, and shuts down all swarm workspaces at once via <code>velm swarm stop</code>.</p>
           </details>
           <details class="faq">
             <summary data-i18n="q2">How do my GitHub repositories show up inside velm?</summary>
@@ -1573,7 +1645,7 @@
   </main>
 
   <footer class="footer">
-    <span>velm v0.2.0 · Apache-2.0 · Fork of herdr</span>
+    <span>velm v0.3.0 · Apache-2.0 · Fork of herdr</span>
     <div class="footer-links">
       <a href="https://github.com/Nokky21/velm" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/Nokky21/velm/releases" target="_blank" rel="noopener" data-i18n="f_releases">Releases</a>
@@ -1588,26 +1660,26 @@
         windows: {
           prompt: 'PS>',
           cmd: 'irm https://nokky21.github.io/velm/install.ps1 | iex',
-          url: 'https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-windows-x86_64.zip',
+          url: 'https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-windows-x86_64.zip',
           ext: '.zip',
-          en: '↓ Download velm v0.2.0 for Windows',
-          es: '↓ Descargar velm v0.2.0 para Windows',
+          en: '↓ Download velm v0.3.0 for Windows',
+          es: '↓ Descargar velm v0.3.0 para Windows',
         },
         macos: {
           prompt: '$',
           cmd: 'curl -fsSL https://nokky21.github.io/velm/install.sh | sh',
-          url: 'https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-macos-arm64.tar.gz',
+          url: 'https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-macos-arm64.tar.gz',
           ext: '.tar.gz',
-          en: '↓ Download velm v0.2.0 for macOS',
-          es: '↓ Descargar velm v0.2.0 para macOS',
+          en: '↓ Download velm v0.3.0 for macOS',
+          es: '↓ Descargar velm v0.3.0 para macOS',
         },
         linux: {
           prompt: '$',
           cmd: 'curl -fsSL https://nokky21.github.io/velm/install.sh | sh',
-          url: 'https://github.com/Nokky21/velm/releases/download/v0.2.0/velm-v0.2.0-linux-x86_64.tar.gz',
+          url: 'https://github.com/Nokky21/velm/releases/download/v0.3.0/velm-v0.3.0-linux-x86_64.tar.gz',
           ext: '.tar.gz',
-          en: '↓ Download velm v0.2.0 for Linux',
-          es: '↓ Descargar velm v0.2.0 para Linux',
+          en: '↓ Download velm v0.3.0 for Linux',
+          es: '↓ Descargar velm v0.3.0 para Linux',
         },
       };
 
@@ -1615,19 +1687,20 @@
         en: {
           nav_ws: 'Workspaces',
           nav_agents: 'AI Agents',
+          nav_swarm: 'Swarm Mode',
           nav_suite: 'Local Suite',
           nav_dl: 'Download',
           nav_faq: 'FAQ',
           top_dl: 'Download',
-          kicker: 'Local-first Rust terminal & AI cockpit · v0.2.0',
+          kicker: 'Local-first Rust terminal & AI cockpit · v0.3.0',
           hero_h1: 'Run your code, repos, and <em>AI agents</em> in one persistent workspace.',
-          hero_lead: 'velm combines a persistent multi-workspace terminal with live monitoring for Antigravity, Claude, Codex, and local Ollama models — plus GitHub repos and safe read-only SQL built right in. 100% private on your computer.',
+          hero_lead: 'velm combines a persistent multi-workspace terminal with live monitoring and Orchestrator / Swarm mode for Antigravity, Claude, Codex, and local Ollama models — plus GitHub repos and safe read-only SQL built right in. 100% private on your computer.',
           all_platforms: 'All downloads & guide',
           install_meta: 'SHA-256 verified · 5 binaries',
           copy: 'Copy',
           copied: 'Copied',
           after_install: 'Installs <code>velm</code> + 4 local tools · Update anytime with <code>velm update</code>',
-          stage_hint: '<strong>Interactive cockpit</strong> — click <code>⌘ Ctrl+K</code>, <code>? guide</code>, <code>⊞ repos</code>, or <code>◈ tokens</code> inside the window below.',
+          stage_hint: '<strong>Interactive cockpit</strong> — click <code>⚡ swarm</code>, <code>⌘ Ctrl+K</code>, <code>? guide</code>, <code>⊞ repos</code>, or <code>◈ tokens</code> inside the window below.',
           pil1_t: 'Sessions never die',
           pil1_d: 'Close the window or detach anytime — dev servers and AI agents keep running in the background.',
           pil2_t: 'Complete local suite',
@@ -1651,31 +1724,39 @@
           sc2_b1: '<strong>Works with your tools:</strong> Antigravity (<code>agy</code>), Claude Code, Codex, OpenCode, Ollama, and LM Studio — no vendor lock-in.',
           sc2_b2: '<strong>Auto-launch your local agent:</strong> pick an agent once in <code>? guide</code> or <code>velm setup</code> so it starts automatically every time you open velm.',
           sc2_b3: '<strong>Live context alerts:</strong> visual progress bars warn you before a session hits its context limit, plus local Ollama models ready for 100% offline assistance.',
-          sc3_eye: '03 · Bundled Local Suite',
+          sc_sw_eye: '03 · Orchestrator / Swarm Mode',
+          sc_sw_h2: 'Coordinate parallel coding agents in isolated Git worktrees — with transparent cost warnings.',
+          sc_sw_p: 'Inspired by Antigravity multi-agent workflows, <code>velm swarm</code> launches a dedicated workspace with 1 orchestrator and 1–3 specialist worker agents side-by-side, each in its own Git worktree so branches never collide.',
+          sw_warn_t: '⚠ HIGH CONSUMPTION WARNING — ALWAYS CONFIRMED BEFORE LAUNCH',
+          sw_warn_d: 'Running 2–4 agents in parallel multiplies token usage, API quota, and local RAM/CPU by ~2×–4×. velm always shows this impact before launching, opens a live token monitor tab, supports local Ollama ($0 API), and stops everything with <code>velm swarm stop</code>.',
+          sw_p_dev: 'Dev (Code + Tests)',
+          sw_p_audit: 'Audit (Security + CI)',
+          sw_p_res: 'Research (Explore)',
+          sc3_eye: '04 · Bundled Local Suite',
           sc3_h2: 'GitHub repos, safe SQL, and offline AI — built in, not bolted on.',
           sc3_p: 'Every velm download includes four fast Rust companion tools that open as native panels inside your workspace — or run standalone from any shell. Switch tabs below to inspect each tool:',
-          sc4_eye: '04 · Zero Friction',
+          sc4_eye: '05 · Zero Friction',
           sc4_h2: 'Power-user speed without memorizing cryptic shortcuts.',
           sc4_p: 'Classic terminal multiplexers force you to memorize dozens of key combinations before you can split a pane. velm keeps every action clickable in the top bar, guides you on first launch, and puts every command behind Ctrl+K.',
           sc4_b1: '<strong>4-step interactive first-run tour:</strong> pick your theme live, choose your default layout, and connect your local agent in 30 seconds.',
-          sc4_b2: '<strong>Always-visible top bar:</strong> <code>⊞ repos</code>, <code>◈ tokens</code>, <code>⚙ settings</code>, <code>⌘ cmds</code>, and <code>? guide</code> stay clickable even if the sidebar is hidden.',
+          sc4_b2: '<strong>Always-visible top bar:</strong> <code>⊞ repos</code>, <code>◈ tokens</code>, <code>⚡ swarm</code>, <code>⚙ settings</code>, <code>⌘ cmds</code>, and <code>? guide</code> stay clickable even if the sidebar is hidden.',
           sc4_b3: '<strong>Instant map anytime:</strong> run <code>velm overview</code> in any shell to see installed tools, active status, commands, and shortcuts.',
-          live_search_hint: 'Live Ctrl+K Command Palette — try typing (e.g. theme, github, sql, tutorial):',
-          dl_eye: 'Download velm v0.2.0',
+          live_search_hint: 'Live Ctrl+K Command Palette — try typing (e.g. swarm, theme, github, sql):',
+          dl_eye: 'Download velm v0.3.0',
           dl_h2: 'Direct downloads for Windows, macOS, and Linux.',
           dl_sub: 'Use the 1-line automatic installer above (recommended — installs all 5 binaries and adds velm to your PATH) or download the prebuilt archive directly below.',
-          rel_notes: 'View v0.2.0 release on GitHub ↗',
+          rel_notes: 'View v0.3.0 release on GitHub ↗',
           th_os: 'PLATFORM',
-          th_dl: 'DIRECT DOWNLOAD (v0.2.0)',
+          th_dl: 'DIRECT DOWNLOAD (v0.3.0)',
           inc_title: "What's inside every download",
-          b_velm: 'Core persistent workspace terminal, agent status & command palette',
+          b_velm: 'Core persistent workspace terminal, Orchestrator/Swarm mode & Ctrl+K',
           b_repos: 'Parallel Git repository radar + GitHub CLI (<code>gh</code>) repo browser',
           b_claude: 'Live AI token, context window, cost & local Ollama monitor',
           b_sql: 'Safe read-only PostgreSQL/SQLite explorer (prod writes blocked)',
-          b_ai: 'Offline local LLM helper (Ollama / LM Studio on 127.0.0.1)',
+          b_ai: 'Offline local LLM helper (Ollama / LM Studio on 127.0.0.1 · zsh & PowerShell)',
           wt_title: 'First 60 seconds after installing:',
           wt_1: '1. Run <code>velm</code> — follow the 4-step tour to pick your theme & AI agent.',
-          wt_2: '2. Press <code>Ctrl+K</code> (or click top buttons) to open repos, tokens, or settings.',
+          wt_2: '2. Press <code>Ctrl+K</code> or click <code>⚡ swarm</code>, <code>⊞ repos</code>, or <code>◈ tokens</code> in the top bar.',
           wt_3: '3. Run <code>velm overview</code> for a full visual cheat-sheet, or <code>velm update</code> anytime to upgrade.',
           priv_h2: 'Private by architecture, verified in CI.',
           priv_sub: 'Built as an Apache-2.0 fork of herdr with a strict privacy lock.',
@@ -1689,7 +1770,9 @@
           faq_h2: 'Common questions',
           faq_sub: 'Clear answers before you install.',
           q1: 'Does velm work natively on Windows without WSL?',
-          a1: 'Yes. velm compiles natively for Windows 10/11 using ConPTY and PowerShell/cmd. Run the 1-line PowerShell installer or download <code>velm-v0.2.0-windows-x86_64.zip</code> directly — no WSL or Docker required.',
+          a1: 'Yes. velm compiles natively for Windows 10/11 using ConPTY and PowerShell/cmd (including PowerShell <code>Ctrl+G</code> via <code>term.ps1</code>). Run the 1-line PowerShell installer or download <code>velm-v0.3.0-windows-x86_64.zip</code> directly — no WSL or Docker required.',
+          q5: 'How does Orchestrator / Swarm Mode manage token & API usage?',
+          a5: 'Swarm Mode runs 2–4 coding agents in parallel across isolated Git worktrees, which multiplies token/API consumption (~2×–4×). velm always displays an explicit consumption warning and requires your confirmation before launching, opens a live <code>term-claude</code> monitor tab, lets you choose local Ollama for $0 API cost, and shuts down all swarm workspaces at once via <code>velm swarm stop</code>.',
           q2: 'How do my GitHub repositories show up inside velm?',
           a2: 'If you have GitHub CLI installed and logged in (<code>gh auth login</code>), the <code>repos</code> panel automatically shows a <code>2:GitHub</code> tab with your accessible public and private repos. Press <code>Enter</code> to clone or open any repo. velm never asks for your GitHub token directly.',
           q3: 'Can I use Antigravity, Claude, Codex, or local Ollama models?',
@@ -1701,19 +1784,20 @@
         es: {
           nav_ws: 'Workspaces',
           nav_agents: 'Agentes IA',
+          nav_swarm: 'Enjambre',
           nav_suite: 'Suite Local',
           nav_dl: 'Descargar',
           nav_faq: 'Preguntas',
           top_dl: 'Descargar',
-          kicker: 'Terminal Rust local y centro de agentes IA · v0.2.0',
+          kicker: 'Terminal Rust local y centro de agentes IA · v0.3.0',
           hero_h1: 'Tu código, tus repos y tus <em>agentes de IA</em> en un solo espacio persistente.',
-          hero_lead: 'velm une una terminal multi-workspace persistente con monitorización en vivo para Antigravity, Claude, Codex y modelos locales de Ollama — además de repos de GitHub y SQL seguro integrados. 100% privada en tu ordenador.',
+          hero_lead: 'velm une una terminal multi-workspace persistente con monitorización en vivo y modo Orquestador / Enjambre para Antigravity, Claude, Codex y modelos locales de Ollama — además de repos de GitHub y SQL seguro integrados. 100% privada en tu ordenador.',
           all_platforms: 'Todas las descargas y guía',
           install_meta: 'Verificado SHA-256 · 5 binarios',
           copy: 'Copiar',
           copied: 'Copiado',
           after_install: 'Instala <code>velm</code> + 4 herramientas locales · Actualiza con <code>velm update</code>',
-          stage_hint: '<strong>Cabina interactiva</strong> — haz clic en <code>⌘ Ctrl+K</code>, <code>? guide</code>, <code>⊞ repos</code> o <code>◈ tokens</code> dentro de la ventana.',
+          stage_hint: '<strong>Cabina interactiva</strong> — haz clic en <code>⚡ swarm</code>, <code>⌘ Ctrl+K</code>, <code>? guide</code>, <code>⊞ repos</code> o <code>◈ tokens</code> dentro de la ventana.',
           pil1_t: 'Sesiones que no mueren',
           pil1_d: 'Cierra la ventana o desconéctate cuando quieras: tus servidores y agentes de IA siguen corriendo en segundo plano.',
           pil2_t: 'Suite local completa',
@@ -1737,31 +1821,39 @@
           sc2_b1: '<strong>Funciona con tus herramientas:</strong> Antigravity (<code>agy</code>), Claude Code, Codex, OpenCode, Ollama y LM Studio — sin ataduras.',
           sc2_b2: '<strong>Auto-arranque de tu agente local:</strong> elige un agente una vez en <code>? guide</code> o <code>velm setup</code> para que se inicie solo al abrir velm.',
           sc2_b3: '<strong>Alertas de contexto en vivo:</strong> barras visuales avisan antes de saturar el contexto, más modelos Ollama locales listos 100% offline.',
-          sc3_eye: '03 · Suite Local Integrada',
+          sc_sw_eye: '03 · Modo Orquestador / Enjambre',
+          sc_sw_h2: 'Coordina agentes en paralelo con Git worktrees aislados — y aviso claro de consumo.',
+          sc_sw_p: 'Inspirado en los flujos multi-agente de Antigravity, <code>velm swarm</code> abre un workspace dedicado con 1 orquestador y 1–3 workers especialistas en paralelo, cada uno en su propio Git worktree para no pisarse archivos.',
+          sw_warn_t: '⚠ AVISO DE CONSUMO ELEVADO — SIEMPRE CONFIRMADO ANTES DE LANZAR',
+          sw_warn_d: 'Ejecutar 2–4 agentes en paralelo multiplica el consumo de tokens, cuota API y RAM/CPU local (~2×–4×). velm siempre muestra este impacto antes de arrancar, abre un monitor de tokens en vivo, permite usar Ollama local ($0 API) y detiene todo al instante con <code>velm swarm stop</code>.',
+          sw_p_dev: 'Desarrollo (Código + Tests)',
+          sw_p_audit: 'Auditoría (Seguridad + CI)',
+          sw_p_res: 'Investigación (Explorar)',
+          sc3_eye: '04 · Suite Local Integrada',
           sc3_h2: 'Repos de GitHub, SQL seguro e IA offline — integrados de serie.',
           sc3_p: 'Cada descarga de velm trae cuatro herramientas nativas en Rust que se abren como paneles dentro de tu workspace o desde cualquier consola. Cambia de pestaña abajo para ver cada una:',
-          sc4_eye: '04 · Cero Fricción',
+          sc4_eye: '05 · Cero Fricción',
           sc4_h2: 'Potencia profesional sin memorizar atajos crípticos.',
           sc4_p: 'Los multiplexores clásicos te obligan a aprender decenas de teclas antes de poder dividir un panel. velm mantiene los controles clicables en la barra superior, te guía la primera vez y reúne todo bajo Ctrl+K.',
           sc4_b1: '<strong>Tutorial interactivo de 4 pasos:</strong> elige tu tema en vivo, tu vista inicial y tu agente local en 30 segundos.',
-          sc4_b2: '<strong>Barra superior siempre visible:</strong> <code>⊞ repos</code>, <code>◈ tokens</code>, <code>⚙ ajustes</code>, <code>⌘ cmds</code> y <code>? guía</code> siguen clicables aunque ocultes la barra lateral.',
+          sc4_b2: '<strong>Barra superior siempre visible:</strong> <code>⊞ repos</code>, <code>◈ tokens</code>, <code>⚡ swarm</code>, <code>⚙ ajustes</code>, <code>⌘ cmds</code> y <code>? guía</code> siguen clicables aunque ocultes la barra lateral.',
           sc4_b3: '<strong>Mapa instantáneo:</strong> ejecuta <code>velm overview</code> en cualquier terminal para ver herramientas instaladas, estado, comandos y atajos.',
-          live_search_hint: 'Paleta de comandos Ctrl+K en vivo — prueba a escribir (ej. tema, github, sql, tutorial):',
-          dl_eye: 'Descargar velm v0.2.0',
+          live_search_hint: 'Paleta de comandos Ctrl+K en vivo — prueba a escribir (ej. swarm, tema, github, sql):',
+          dl_eye: 'Descargar velm v0.3.0',
           dl_h2: 'Descargas directas para Windows, macOS y Linux.',
           dl_sub: 'Usa el instalador automático de 1 línea arriba (recomendado: instala los 5 binarios y configura el PATH) o descarga directamente el paquete para tu sistema abajo.',
-          rel_notes: 'Ver release v0.2.0 en GitHub ↗',
+          rel_notes: 'Ver release v0.3.0 en GitHub ↗',
           th_os: 'PLATAFORMA',
-          th_dl: 'DESCARGA DIRECTA (v0.2.0)',
+          th_dl: 'DESCARGA DIRECTA (v0.3.0)',
           inc_title: 'Qué incluye cada descarga',
-          b_velm: 'Terminal persistente con workspaces, detección de agentes y paleta Ctrl+K',
+          b_velm: 'Terminal persistente con workspaces, modo Orquestador/Enjambre y Ctrl+K',
           b_repos: 'Radar paralelo de repos Git + pestaña GitHub CLI (<code>gh</code>) para clonar',
           b_claude: 'Monitor en vivo de tokens IA, ventana de contexto, coste y modelos Ollama',
           b_sql: 'Explorador SQL seguro solo lectura por defecto (producción bloqueada)',
-          b_ai: 'Asistente LLM offline (Ollama / LM Studio estrictamente en 127.0.0.1)',
+          b_ai: 'Asistente LLM offline (Ollama / LM Studio en 127.0.0.1 · zsh y PowerShell)',
           wt_title: 'Tus primeros 60 segundos tras instalar:',
           wt_1: '1. Ejecuta <code>velm</code> — sigue el tutorial de 4 pasos para elegir tema y agente IA.',
-          wt_2: '2. Pulsa <code>Ctrl+K</code> (o los botones superiores) para abrir repos, tokens o ajustes.',
+          wt_2: '2. Pulsa <code>Ctrl+K</code> o haz clic en <code>⚡ swarm</code>, <code>⊞ repos</code> o <code>◈ tokens</code> arriba.',
           wt_3: '3. Ejecuta <code>velm overview</code> para ver tu mapa rápido, o <code>velm update</code> para actualizar.',
           priv_h2: 'Privada por arquitectura, verificada en CI.',
           priv_sub: 'Construida como fork Apache-2.0 de herdr con candado estricto de privacidad.',
@@ -1775,7 +1867,9 @@
           faq_h2: 'Preguntas frecuentes',
           faq_sub: 'Respuestas directas antes de instalar.',
           q1: '¿Funciona velm de forma nativa en Windows sin WSL?',
-          a1: 'Sí. velm compila de forma nativa para Windows 10/11 usando ConPTY y PowerShell/cmd. Usa el instalador de PowerShell o descarga <code>velm-v0.2.0-windows-x86_64.zip</code> directamente — sin WSL ni Docker.',
+          a1: 'Sí. velm compila de forma nativa para Windows 10/11 usando ConPTY y PowerShell/cmd (incluyendo <code>Ctrl+G</code> en PowerShell con <code>term.ps1</code>). Usa el instalador de PowerShell o descarga <code>velm-v0.3.0-windows-x86_64.zip</code> directamente — sin WSL ni Docker.',
+          q5: '¿Cómo controla el Modo Orquestador / Enjambre el consumo de tokens y API?',
+          a5: 'El modo Enjambre ejecuta 2–4 agentes en paralelo en Git worktrees aislados, multiplicando el consumo (~2×–4×). velm siempre muestra un aviso de consumo y exige confirmación antes de arrancar, abre una pestaña viva de <code>term-claude</code>, permite usar Ollama local ($0 API) y detiene todo de golpe con <code>velm swarm stop</code>.',
           q2: '¿Cómo aparecen mis repositorios de GitHub dentro de velm?',
           a2: 'Si tienes GitHub CLI instalado y autenticado (<code>gh auth login</code>), el panel <code>repos</code> muestra automáticamente una pestaña <code>2:GitHub</code> con tus repos públicos y privados accesibles. Pulsa <code>Enter</code> para clonar o abrir cualquiera. velm nunca te pide tu token de GitHub.',
           q3: '¿Puedo usar Antigravity, Claude, Codex o modelos locales de Ollama?',
@@ -1787,6 +1881,8 @@
       };
 
       const PALETTE_CMDS = [
+        { label_en: '⚡ Orchestrator / Swarm Mode (multi-agent · higher usage)', label_es: '⚡ Modo enjambre / orquestador (multi-agente · mayor consumo)', hint: 'swarm', kw: 'swarm enjambre orquestador orchestrator multi agent paralelo antigravity' },
+        { label_en: '■ Stop active swarm workspaces (velm swarm stop)', label_es: '■ Detener enjambre activo (velm swarm stop)', hint: 'swarm stop', kw: 'swarm stop detener cerrar enjambre' },
         { label_en: '⊞ Open local & GitHub repositories', label_es: '⊞ Abrir repos locales y de GitHub', hint: 'term-repos', kw: 'repos git github clone' },
         { label_en: '◈ Open AI tokens & context monitor', label_es: '◈ Abrir monitor de tokens y contexto', hint: 'term-claude', kw: 'tokens context contexto claude ollama ai ia' },
         { label_en: '⛁ Open safe read-only SQL explorer', label_es: '⛁ Abrir explorador SQL seguro (solo lectura)', hint: 'term-sql', kw: 'sql postgres sqlite db database' },
@@ -1794,6 +1890,45 @@
         { label_en: '◐ Change visual theme live', label_es: '◐ Cambiar tema visual en vivo', hint: 'settings', kw: 'theme tema color colors colores vesper tokyo nord' },
         { label_en: '? Launch 4-step guided tutorial', label_es: '? Abrir tutorial guiado (4 pasos)', hint: 'guide', kw: 'tutorial guide guia help ayuda onboarding' },
       ];
+
+      const SWARM_ROLES = {
+        dev: {
+          en: [
+            { name: 'implementer', desc: 'Implements modular code changes in isolated worktree', branch: 'swarm/implementer' },
+            { name: 'reviewer-tests', desc: 'Writes & runs tests, catches edge cases & regressions', branch: 'swarm/reviewer-tests' },
+            { name: 'docs-ux', desc: 'Updates documentation, UI copy & final cleanup', branch: 'swarm/docs-ux' },
+          ],
+          es: [
+            { name: 'implementador', desc: 'Implementa cambios de código de forma modular en su worktree', branch: 'swarm/implementador' },
+            { name: 'revisor-tests', desc: 'Escribe y ejecuta tests, revisa edge cases y regresiones', branch: 'swarm/revisor-tests' },
+            { name: 'docs-ux', desc: 'Actualiza documentación, textos de interfaz y limpieza final', branch: 'swarm/docs-ux' },
+          ],
+        },
+        audit: {
+          en: [
+            { name: 'architecture', desc: 'Reviews coupling, hot-path performance & maintainability', branch: 'swarm/architecture' },
+            { name: 'security', desc: 'Audits untrusted input, permissions, secrets & privacy lock', branch: 'swarm/security' },
+            { name: 'tests-ci', desc: 'Finds coverage gaps & validates cross-platform CI', branch: 'swarm/tests-ci' },
+          ],
+          es: [
+            { name: 'arquitectura', desc: 'Revisa diseño, acoplamiento, rendimiento y mantenibilidad', branch: 'swarm/arquitectura' },
+            { name: 'seguridad', desc: 'Audita permisos, entradas no confiables, secretos y privacidad', branch: 'swarm/seguridad' },
+            { name: 'tests-ci', desc: 'Detecta huecos de cobertura y valida CI multiplataforma', branch: 'swarm/tests-ci' },
+          ],
+        },
+        research: {
+          en: [
+            { name: 'explorer-a', desc: 'Maps codebase modules, dependencies & entrypoints', branch: 'swarm/explorer-a' },
+            { name: 'explorer-b', desc: 'Compares technical alternatives, risks & trade-offs', branch: 'swarm/explorer-b' },
+            { name: 'synthesis', desc: 'Consolidates findings into an executable plan', branch: 'swarm/synthesis' },
+          ],
+          es: [
+            { name: 'explorador-a', desc: 'Analiza el código actual y mapea dependencias y puntos clave', branch: 'swarm/explorador-a' },
+            { name: 'explorador-b', desc: 'Compara alternativas técnicas, riesgos y trade-offs', branch: 'swarm/explorador-b' },
+            { name: 'sintesis', desc: 'Consolida hallazgos y propone plan ejecutable', branch: 'swarm/sintesis' },
+          ],
+        },
+      };
 
       const TUTORIAL_STEPS = [
         {
@@ -1820,8 +1955,8 @@
         {
           title_en: '4/4 · Everything stays one click away',
           title_es: '4/4 · Todo siempre a un clic',
-          body_en: 'Use the top bar buttons anytime, press Ctrl+K to search commands, or run velm update.',
-          body_es: 'Usa los botones superiores cuando quieras, pulsa Ctrl+K para buscar o ejecuta velm update.',
+          body_en: 'Use the top bar buttons anytime, launch ⚡ swarm when needed, press Ctrl+K, or run velm update.',
+          body_es: 'Usa los botones superiores cuando quieras, lanza ⚡ swarm si lo necesitas, pulsa Ctrl+K o velm update.',
           opts: [],
         },
       ];
@@ -1829,6 +1964,8 @@
       let lang = 'en';
       let currentOS = 'macos';
       let currentSuite = 'repos';
+      let currentSwarmPreset = 'dev';
+      let currentSwarmAgents = 3;
       let sqlWriteMode = false;
       let tutStep = 0;
 
@@ -1857,6 +1994,52 @@
         document.querySelectorAll('.theme-switcher button').forEach((b) => {
           b.setAttribute('aria-pressed', String(b.dataset.theme === theme));
         });
+      }
+
+      function renderSwarmVisual() {
+        const box = document.getElementById('swarm-visual');
+        if (!box) return;
+        const workers = SWARM_ROLES[currentSwarmPreset][lang].slice(0, currentSwarmAgents - 1);
+        const orchTitle = lang === 'es' ? 'orquestador (plan & integración)' : 'orchestrator (plan & integration)';
+        const orchDesc = lang === 'es'
+          ? 'Divide el objetivo, supervisa a los workers y consolida resultados sin conflictos'
+          : 'Splits the goal, coordinates specialist workers & integrates verified changes';
+        const warnBadge = lang === 'es'
+          ? `⚠ ~${currentSwarmAgents}× consumo activo`
+          : `⚠ ~${currentSwarmAgents}× parallel usage`;
+        const wtTag = lang === 'es' ? 'worktree aislado' : 'isolated worktree';
+        const tokTitle = lang === 'es' ? '+ pestaña tokens-swarm (term-claude vivo)' : '+ tokens-swarm tab (live term-claude)';
+        const stopHint = lang === 'es' ? 'Freno rápido: velm swarm stop' : 'Instant stop: velm swarm stop';
+        const goalSample = lang === 'es' ? '"refactor auth y añadir tests"' : '"refactor auth & add tests"';
+
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--line);">
+            <span class="c-ac">⚡ swarm:${currentSwarmPreset} · ${currentSwarmAgents} panes</span>
+            <span class="vis-tag warn">${warnBadge}</span>
+          </div>
+          <div class="vis-list">
+            <div class="vis-item" style="border-color:rgba(232,162,59,0.45);">
+              <div class="vis-item-top">
+                <span><strong>● ${orchTitle}</strong></span>
+                <span class="vis-tag ok">main pane</span>
+              </div>
+              <div class="c-mu" style="margin-top:6px;font-size:12px;">${orchDesc}</div>
+            </div>
+            ${workers.map((w) => `
+              <div class="vis-item">
+                <div class="vis-item-top">
+                  <span><strong>○ worker: ${w.name}</strong></span>
+                  <span class="vis-tag sky">${wtTag} · ${w.branch}</span>
+                </div>
+                <div class="c-mu" style="margin-top:6px;font-size:12px;">${w.desc}</div>
+              </div>
+            `).join('')}
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--ink-3);">
+            <span class="c-ok">${tokTitle}</span>
+            <span>${stopHint}</span>
+          </div>
+          <div class="swarm-cmd-bar">$ velm swarm ${goalSample} --preset ${currentSwarmPreset} --agents ${currentSwarmAgents} --worktrees</div>`;
       }
 
       function renderSuiteVisual() {
@@ -1928,7 +2111,7 @@
             <div class="vis-list">
               <div class="vis-item">
                 <div class="vis-item-top">
-                  <span><strong>Ctrl+G · Natural language → shell command</strong></span>
+                  <span><strong>Ctrl+G · Natural language → shell (zsh &amp; PowerShell)</strong></span>
                   <span class="vis-tag sky">qwen2.5-coder</span>
                 </div>
                 <div class="c-mu" style="margin-top:6px;font-size:12px;">"find files larger than 50MB" → <span class="c-ok">find . -type f -size +50M -exec ls -lh {} +</span></div>
@@ -1970,10 +2153,42 @@
       const modalFoot = document.getElementById('tui-modal-foot');
       function closeModal() { modalBg.classList.remove('open'); }
 
+      function openStageSwarm() {
+        modalTitle.textContent = lang === 'es'
+          ? '⚡ velm · modo orquestador / enjambre'
+          : '⚡ velm · orchestrator / swarm mode';
+        const warnTitle = lang === 'es'
+          ? `⚠ AVISO DE CONSUMO ELEVADO: ${currentSwarmAgents} agentes (~${currentSwarmAgents}× tokens / cuota API / RAM)`
+          : `⚠ HIGH CONSUMPTION WARNING: ${currentSwarmAgents} parallel agents (~${currentSwarmAgents}× tokens / API quota / RAM)`;
+        const warnBody = lang === 'es'
+          ? 'Usa Ollama local para coste $0 API. Detén todo en 1 comando con velm swarm stop.'
+          : 'Use local Ollama for $0 API cost. Stop all swarm workspaces anytime with velm swarm stop.';
+        modalBody.innerHTML = `
+          <div class="swarm-warn" style="margin:0 0 12px;">
+            <strong>${warnTitle}</strong>
+            <span>${warnBody}</span>
+          </div>
+          <div class="tui-modal-row sel"><span>${lang === 'es' ? 'Agentes en paralelo' : 'Parallel agents'}</span><span class="c-ac">${currentSwarmAgents} (1 orch + ${currentSwarmAgents - 1} workers)</span></div>
+          <div class="tui-modal-row"><span>${lang === 'es' ? 'Preset de roles' : 'Role preset'}</span><span class="c-sk">${currentSwarmPreset}</span></div>
+          <div class="tui-modal-row"><span>${lang === 'es' ? 'Git worktrees aislados' : 'Isolated Git worktrees'}</span><span class="c-ok">ON</span></div>
+          <div class="tui-modal-row"><span>${lang === 'es' ? 'Monitor de tokens vivo (term-claude)' : 'Live token monitor (term-claude)'}</span><span class="c-ok">ON</span></div>
+          <div class="swarm-cmd-bar">$ velm swarm --preset ${currentSwarmPreset} --agents ${currentSwarmAgents} --worktrees</div>`;
+        modalFoot.innerHTML = `
+          <button class="tui-btn" type="button" id="sw-cancel">${lang === 'es' ? 'Cancelar' : 'Cancel'}</button>
+          <button class="tui-btn primary" type="button" id="sw-confirm">${lang === 'es' ? '⚠ Entiendo el consumo · Simular' : '⚠ I understand usage · Simulate'}</button>`;
+        modalBg.classList.add('open');
+        document.getElementById('sw-cancel').addEventListener('click', closeModal);
+        document.getElementById('sw-confirm').addEventListener('click', () => {
+          closeModal();
+          document.getElementById('stage-cwd').textContent = `⚡ swarm:${currentSwarmPreset}`;
+          document.getElementById('stage-shell').innerHTML = `<span class="c-ac">$</span> velm swarm --preset ${currentSwarmPreset} --agents ${currentSwarmAgents} --worktrees\n<span class="c-ac">⚠ HIGH CONSUMPTION CONFIRMED</span> (~${currentSwarmAgents}× parallel agents)\n<span class="c-ok">✓</span> Orchestrator + ${currentSwarmAgents - 1} isolated Git worktree workers active\n<span class="c-sk">◈</span> Live token monitor opened in tab <code>tokens-swarm</code>\n<span class="c-mu">Run <code>velm swarm stop</code> anytime to close all swarm panes cleanly.</span>`;
+        });
+      }
+
       function openStagePalette() {
         modalTitle.textContent = lang === 'es' ? '⌘ Paleta de comandos (Ctrl+K)' : '⌘ Command Palette (Ctrl+K)';
         modalBody.innerHTML = `
-          <input class="tui-modal-input" id="stage-cp-in" type="text" placeholder="${lang === 'es' ? '> buscar acción (repos, sql, tema, tutorial…)' : '> search action (repos, sql, theme, tutorial…)'}" />
+          <input class="tui-modal-input" id="stage-cp-in" type="text" placeholder="${lang === 'es' ? '> buscar acción (swarm, repos, sql, tema, tutorial…)' : '> search action (swarm, repos, sql, theme, tutorial…)'}" />
           <div id="stage-cp-rows"></div>`;
         modalFoot.innerHTML = `<span>${lang === 'es' ? 'Haz clic en una acción o pulsa Esc' : 'Click any action or press Esc'}</span>`;
         modalBg.classList.add('open');
@@ -1995,6 +2210,7 @@
           el.querySelectorAll('button').forEach((btn) => {
             btn.addEventListener('click', () => {
               if (btn.dataset.cpHint === 'guide') { tutStep = 0; openStageTutorial(); }
+              else if (btn.dataset.cpHint === 'swarm') { openStageSwarm(); }
               else if (btn.dataset.cpHint === 'settings') {
                 const order = ['velm', 'tokyo', 'catppuccin', 'nord'];
                 const cur = document.getElementById('stage-win').getAttribute('data-theme');
@@ -2056,6 +2272,7 @@
           if (dict[key]) el.innerHTML = dict[key];
         });
         updateHeroDownload();
+        renderSwarmVisual();
         renderMiniPalette(document.getElementById('mini-palette-input').value);
       }
 
@@ -2078,7 +2295,7 @@
             sh.innerHTML = `<span class="c-ac">$</span> term-sql --conn staging\n<span class="c-ok">[READ-ONLY]</span> Connected via OS Keychain · 14 tables indexed\n<span class="c-er">prod writes hard-blocked</span> · press F2 in staging to allow edits.`;
           } else {
             cwd.textContent = '~/projects/my-app';
-            sh.innerHTML = `<span class="c-ac">$</span> cargo test --workspace\n<span class="c-ok">✓ 444 passed · 0 failed (3.5s)</span>   <span class="c-mu">[block #14 · Ctrl+B y to copy output]</span>\n\n<span class="c-ac">$</span> velm overview\n<span class="c-sk">velm v0.2.0</span> · persistent server active (close window safely anytime)\n  <span class="c-ok">✓</span> 5 native binaries installed: velm, term-repos, term-claude, term-sql, term-ai`;
+            sh.innerHTML = `<span class="c-ac">$</span> cargo test --workspace\n<span class="c-ok">✓ 450 passed · 0 failed (3.4s)</span>   <span class="c-mu">[block #14 · Ctrl+B y to copy output]</span>\n\n<span class="c-ac">$</span> velm overview\n<span class="c-sk">velm v0.3.0</span> · persistent server active (close window safely anytime)\n  <span class="c-ok">✓</span> 5 native binaries installed: velm, term-repos, term-claude, term-sql, term-ai`;
           }
         });
       });
@@ -2087,6 +2304,22 @@
         b.addEventListener('click', () => {
           document.getElementById('layout-demo').setAttribute('data-mode', b.dataset.layout);
           document.querySelectorAll('[data-layout]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        });
+      });
+
+      document.querySelectorAll('[data-swarm-preset]').forEach((b) => {
+        b.addEventListener('click', () => {
+          currentSwarmPreset = b.dataset.swarmPreset;
+          document.querySelectorAll('[data-swarm-preset]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+          renderSwarmVisual();
+        });
+      });
+
+      document.querySelectorAll('[data-swarm-agents]').forEach((b) => {
+        b.addEventListener('click', () => {
+          currentSwarmAgents = Number(b.dataset.swarmAgents) || 3;
+          document.querySelectorAll('[data-swarm-agents]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+          renderSwarmVisual();
         });
       });
 
@@ -2102,6 +2335,7 @@
         b.addEventListener('click', () => {
           const action = b.dataset.stageBtn;
           if (action === 'palette') openStagePalette();
+          else if (action === 'swarm') openStageSwarm();
           else if (action === 'tutorial') { tutStep = 0; openStageTutorial(); }
           else if (action === 'repos') {
             const hdr = document.getElementById('stage-repo-title');
@@ -2140,6 +2374,7 @@
 
       currentOS = detectOS();
       renderSuiteVisual();
+      renderSwarmVisual();
       let saved = null;
       try { saved = localStorage.getItem('velm_lang'); } catch (_) {}
       const browserLang = (navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en';

@@ -555,6 +555,80 @@ fn command_palette_and_top_bar_buttons_are_clickable_and_searchable() {
 }
 
 #[test]
+fn swarm_overlay_shows_consumption_warning_and_launches_on_confirm() {
+    let config = ClientShellConfig::from_config(&Config::default()).with_startup_onboarding(false);
+    let mut state = ClientShellState::new(config);
+    state.set_snapshot(Box::new(snapshot()));
+    state.set_pane_surface(surface());
+
+    state.compose(120, 28).expect("desktop frame");
+    assert!(
+        state
+            .hits
+            .top_bar_actions
+            .iter()
+            .any(|(_, action)| *action == TopBarAction::Swarm),
+        "top bar should expose clickable swarm button"
+    );
+
+    // Open Swarm overlay via Ctrl+K search
+    state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Char('k'),
+        KeyModifiers::CONTROL,
+    ))]);
+    for ch in "enjambre".chars() {
+        state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+            KeyCode::Char(ch),
+            KeyModifiers::NONE,
+        ))]);
+    }
+    state.handle_input_bytes(b"\r");
+    assert!(matches!(state.overlay, Some(ClientShellOverlay::Swarm(_))));
+
+    // Rendered modal must explicitly warn about elevated consumption
+    let frame = state.compose(120, 28).expect("swarm frame");
+    let text = frame
+        .cells
+        .chunks(frame.width as usize)
+        .map(|row| {
+            row.iter()
+                .map(|cell| cell.symbol.as_str())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        text.contains("AVISO DE CONSUMO ELEVADO"),
+        "swarm overlay must show consumption warning"
+    );
+    assert_eq!(state.hits.velm_overlay_rows.len(), 5);
+
+    // Space on row 0 cycles agents 2 -> 3
+    state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Char(' '),
+        KeyModifiers::NONE,
+    ))]);
+    assert!(matches!(
+        state.overlay,
+        Some(ClientShellOverlay::Swarm(ClientSwarmOverlay {
+            agents: 3,
+            ..
+        }))
+    ));
+
+    // Ctrl+Enter confirms launch, closes overlay, and dispatches tab creation for velm swarm
+    let confirm = state.handle_raw_events(vec![RawInputEvent::Key(
+        crate::input::TerminalKey::new(KeyCode::Enter, KeyModifiers::CONTROL),
+    )]);
+    assert!(state.overlay.is_none());
+    assert!(confirm.repaint);
+    assert!(
+        !confirm.actions.is_empty(),
+        "confirming swarm must dispatch endpoint action"
+    );
+}
+
+#[test]
 fn startup_config_diagnostics_are_client_rendered_and_persist_until_replaced() {
     let config = ClientShellConfig::from_config(&Config::default())
         .with_startup_config_diagnostic(Some("local config warning".into()));

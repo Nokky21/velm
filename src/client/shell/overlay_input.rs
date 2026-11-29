@@ -594,6 +594,50 @@ impl ClientShellState {
             return;
         }
 
+        if matches!(self.overlay, Some(ClientShellOverlay::Swarm(_))) {
+            let selected = match self.overlay.as_ref() {
+                Some(ClientShellOverlay::Swarm(s)) => s.selected,
+                _ => return,
+            };
+            match key.code {
+                KeyCode::Esc => {
+                    self.overlay = None;
+                    outcome.repaint = true;
+                }
+                KeyCode::Up | KeyCode::Char('k') => {
+                    if let Some(ClientShellOverlay::Swarm(s)) = self.overlay.as_mut() {
+                        s.selected = s.selected.saturating_sub(1);
+                    }
+                    outcome.repaint = true;
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    if let Some(ClientShellOverlay::Swarm(s)) = self.overlay.as_mut() {
+                        s.selected = (s.selected + 1).min(5);
+                    }
+                    outcome.repaint = true;
+                }
+                KeyCode::Char(' ') => {
+                    if selected < 5 {
+                        self.toggle_swarm_option(selected, outcome);
+                    } else {
+                        self.confirm_launch_swarm(outcome);
+                    }
+                }
+                KeyCode::Left | KeyCode::Right if selected < 5 => {
+                    self.toggle_swarm_option(selected, outcome);
+                }
+                KeyCode::Enter => {
+                    if selected >= 5 || key.modifiers.contains(KeyModifiers::CONTROL) {
+                        self.confirm_launch_swarm(outcome);
+                    } else {
+                        self.toggle_swarm_option(selected, outcome);
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
+
         if matches!(
             self.overlay,
             Some(ClientShellOverlay::ProductAnnouncement(_))

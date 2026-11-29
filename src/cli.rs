@@ -38,6 +38,7 @@ mod server_not_running;
 mod setup;
 mod spec;
 mod status;
+mod swarm;
 mod tab;
 mod target;
 mod update;
@@ -117,6 +118,7 @@ pub fn maybe_run(args: &[String]) -> std::io::Result<CommandOutcome> {
         "api" => api::run_api_command(&args[2..])?,
         "overview" | "all" | "guide" => overview::run_overview_command(&args[2..])?,
         "setup" => setup::run_setup_command(&args[2..])?,
+        "swarm" | "orchestrator" => swarm::run_swarm_command(&args[2..])?,
         "update" => update::run_update_command(&args[2..])?,
         "status" => status::run_status_command(&args[2..])?,
         "completion" | "completions" => completion::run_completion_command(&args[2..])?,

@@ -81,24 +81,42 @@ cargo install --path crates/term-sql --locked
 
 ## Qué ofrece
 
-- **TUI con ratón y dock lateral `suite local`:** Cambia de workspace, redimensiona paneles y abre **Repos Git**, **Tokens/Contexto de Claude**, **SQL seguro**, **IA local** o la pestaña **`local ai`** en un clic desde la barra lateral.
-- **Pestaña `local ai` y arranque automático:** Pulsa `Ctrl+B ?` (o `menu → settings → local ai`) para activar modelos locales (`LM Studio`, `Ollama`, `llama.cpp`), herramientas de la suite y el agente que quieres corriendo siempre al abrir `velm` (`agy`/Antigravity, `ollama`, `claude`, `codex`, `opencode` o comando propio) sin editar TOML a mano.
-- **Bloques semánticos `OSC 133`:** [`shell/term.zsh`](shell/term.zsh) emite marcas `A/B/C/D` para copiar la salida exacta del último comando (`Ctrl+B y`) o explicar el último error con tu LLM local (`Ctrl+B Alt+E`).
+- **Dashboard dividido por defecto y barra superior clicable:** Al abrir `velm` tienes tu shell a la izquierda, monitor de tokens y contexto IA (`term-claude`) arriba a la derecha, y tus repos Git locales + GitHub (`term-repos`) abajo a la derecha — además de una barra superior siempre visible (`⊞ repos`, `◈ tokens`, `⚡ swarm`, `⚙ ajustes`, `⌘ cmds`, `? guía`).
+- **Modo Orquestador / Enjambre (`velm swarm`):** Lanza un workspace coordinado con varios agentes en paralelo (1 orquestador + 1–3 workers en Git worktrees aislados + monitor de tokens en vivo) con presets `dev`, `audit` y `research` — siempre con **aviso explícito de consumo elevado y confirmación obligatoria** (`2×–4×` tokens / cuota API / RAM local) y parada instantánea (`velm swarm stop`).
+- **Tutorial interactivo de 4 pasos y paleta `Ctrl+K`:** En el primer arranque eliges tema en vivo, vista inicial (`dashboard`, `tabs` o `minimal`) y agente automático (`agy`/Antigravity, `ollama`, `claude`, `codex`, `opencode`). Con `Ctrl+K` buscas cualquier acción al instante.
+- **Bloques semánticos `OSC 133` (zsh y PowerShell):** [`shell/term.zsh`](shell/term.zsh) y [`shell/term.ps1`](shell/term.ps1) emiten marcas `A/B/C/D` y activan `Ctrl+G` para sugerir comandos con tu LLM local, `Ctrl+B y` para copiar la última salida y `Ctrl+B Alt+E` para explicar el último error offline.
 - **Aislado de `herdr`:** Usa su propia configuración (`~/.config/velm/config.toml` / `%APPDATA%\velm\config.toml`) y sockets propios (`velm.sock`, `velm-client.sock`).
 
 ---
 
 ## Suite local
 
-Todos los binarios comparten validación en [`crates/term-config`](crates/term-config) y arrancan **apagados por defecto** (`enabled = false`) hasta que los activas con `velm setup` o desde Settings → `local ai`.
+Todos los binarios comparten validación en [`crates/term-config`](crates/term-config) y se abren desde la barra superior, `Ctrl+K` o directamente en cualquier consola.
 
 | Binario | Qué hace | Política de red / seguridad | Salida | Guía |
 |---|---|---|---|---|
-| **`velm`** | Multiplexor principal, workspaces, paneles, dock lateral, `velm overview`, `velm setup` | Cero telemetría, sin pings de actualización ni descarga remota de plugins | TUI / CLI / `--json` | [README.es.md](README.es.md) |
-| **`term-ai`** | Sugiere comandos en `zsh` (`Ctrl+G`), explica la última salida, `doctor`, `bench` | **Solo HTTP en loopback** (`127.0.0.1`, `::1`, `localhost`), `ureq` compilado **sin TLS**, sin redirecciones. Comandos destructivos salen comentados con `#` (código 4) | CLI / stream | [docs/asistente.md](docs/asistente.md) |
-| **`term-repos`** | Radar TUI paralelo de repositorios Git locales, ramas, cambios y worktrees | **Solo lectura.** Ejecuta `git` con `GIT_OPTIONAL_LOCKS=0` y `GIT_TERMINAL_PROMPT=0`. Red solo si pulsas `r` | TUI / `--json` | [docs/repos.md](docs/repos.md) |
-| **`term-claude`** | Monitor local de sesiones en `~/.claude/projects` (contexto, tokens, sidechain y coste) | **Solo lectura local**, cero red. Deduplica por `message.id` y alerta de contexto alto | TUI / `--json` | [docs/claude.md](docs/claude.md) |
+| **`velm`** | Multiplexor principal, dashboard dividido, orquestador `velm swarm`, paleta `Ctrl+K`, `velm overview`, `velm setup`, `velm update` | Cero telemetría, sin pings de actualización ni descarga remota de plugins | TUI / CLI / `--json` | [README.es.md](README.es.md) |
+| **`term-ai`** | Sugiere comandos en `zsh` y `PowerShell` (`Ctrl+G`), explica la última salida, `doctor`, `bench` | **Solo HTTP en loopback** (`127.0.0.1`, `::1`, `localhost`), `ureq` compilado **sin TLS**, sin redirecciones. Comandos destructivos salen comentados con `#` (código 4) | CLI / stream | [docs/asistente.md](docs/asistente.md) |
+| **`term-repos`** | Radar TUI paralelo de repos Git locales + pestaña `2:GitHub` vía tu `gh` CLI local (clonar/abrir con `Enter`) | **Solo lectura local** (`GIT_OPTIONAL_LOCKS=0`, `GIT_TERMINAL_PROMPT=0`). Nunca lee tokens de GitHub; delega en tu `gh` | TUI / `--json` | [docs/repos.md](docs/repos.md) |
+| **`term-claude`** | Monitor local de sesiones Claude, barras de contexto, costes, CLIs de agentes detectados y modelos Ollama locales | **Solo lectura local**, cero nube. Deduplica por `message.id` y alerta de contexto alto | TUI / `--json` | [docs/claude.md](docs/claude.md) |
 | **`term-sql`** | Cliente TUI de PostgreSQL solo lectura por defecto para `local` y `dev` | **`env = "prod"` prohibido.** Análisis AST (`sqlparser`), confirmación explícita en escritura (`F2`) y timeout de transacción | TUI / CLI | [docs/sql.md](docs/sql.md) |
+
+---
+
+## Comandos y atajos esenciales
+
+| Comando / Atajo | Acción |
+|---|---|
+| `velm` | Abre o reconecta a tu workspace visual persistente |
+| `velm swarm "<objetivo>"` | Lanza el modo Orquestador / Enjambre multi-agente (con aviso de consumo y confirmación) |
+| `velm swarm status` / `velm swarm stop` | Consulta o detiene al instante todos los workspaces de enjambre activos |
+| `velm overview` (alias `velm all`, `velm guide`) | Mapa visual de herramientas instaladas, estado local, comandos y atajos (`--plain`, `--json`) |
+| `velm setup` | Asistente interactivo de 20s para tema, IA local, suite y agente al inicio |
+| `velm update` | Actualiza a la última release verificada con SHA-256 (`--print` para inspeccionar antes) |
+| `Ctrl+K` | Paleta rápida de comandos (repos, tokens, enjambre, temas, ajustes, tutorial) |
+| `Ctrl+G` | Convierte texto a comando en `zsh` o `PowerShell` (`term-ai`) |
+| `Ctrl+B y` / `Ctrl+B Alt+E` | Copia la salida del último comando / explica el último error con tu LLM local (`OSC 133`) |
+| `Ctrl+B d` | Desconecta dejando sesiones y agentes corriendo en segundo plano |
 
 ---
 
@@ -119,7 +137,7 @@ La privacidad se aplica en tres capas independientes — comprobadas en cada pus
 | **macOS Apple Silicon (`arm64`)** | `velm-*-macos-arm64.tar.gz` | Nativo | Nativo (Llavero macOS) | Build + nextest + zsh + clippy + deny |
 | **macOS Intel (`x86_64`)** | `velm-*-macos-x86_64.tar.gz` | Nativo | Nativo (Llavero macOS) | Release build |
 | **Linux (`x86_64` / `arm64` musl)** | `velm-*-linux-*.tar.gz` | Nativo (musl estático) | Secret Service (roadmap) | Build + nextest + clippy |
-| **Windows 10 / 11 (`x86_64`)** | `velm-*-windows-x86_64.zip` | Nativo (ConPTY) | Credential Manager (roadmap) | Build + tests `term-*` |
+| **Windows 10 / 11 (`x86_64`)** | `velm-*-windows-x86_64.zip` | Nativo (ConPTY + PowerShell `Ctrl+G`) | Credential Manager (roadmap) | Build + tests `term-*` |
 
 ---
 
@@ -128,5 +146,5 @@ La privacidad se aplica en tres capas independientes — comprobadas en cada pus
 - **Web y TUI interactiva:** https://nokky21.github.io/velm/ ([`site/index.html`](site/index.html))
 - **README en inglés:** [`README.md`](README.md)
 - **Guías por herramienta:** [`docs/asistente.md`](docs/asistente.md) · [`docs/repos.md`](docs/repos.md) · [`docs/sql.md`](docs/sql.md) · [`docs/claude.md`](docs/claude.md)
-- **Extras de shell y terminal:** [`shell/term.zsh`](shell/term.zsh) · [`extras/alacritty.toml`](extras/alacritty.toml)
+- **Extras de shell y terminal:** [`shell/term.zsh`](shell/term.zsh) · [`shell/term.ps1`](shell/term.ps1) · [`extras/alacritty.toml`](extras/alacritty.toml)
 - **Licencia y atribución:** [`LICENSE`](LICENSE) · [`NOTICE`](NOTICE)
