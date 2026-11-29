@@ -123,13 +123,14 @@ flowchart LR
 | Command / Shortcut | Action |
 |---|---|
 | `velm` | Launch or attach to your persistent visual workspace |
+| `velm connect [claude\|antigravity\|ollama]` | 1-step connector for Claude Code, Antigravity, Ollama, Codex, or OpenCode |
 | `velm swarm "<goal>"` | Launch Orchestrator / Swarm multi-agent mode (with consumption warning & confirmation) |
 | `velm swarm status` / `velm swarm stop` | Inspect or stop all active swarm workspaces immediately |
 | `velm overview` (alias `velm all`, `velm guide`) | Visual map of installed tools, local state, commands, and shortcuts (`--plain`, `--json`) |
 | `velm setup` | 20-second interactive wizard for theme, local AI, suite, and auto-start agent |
 | `velm update` | Upgrade to the latest SHA-256 verified release (`--print` to inspect first) |
 | `velm completion zsh\|bash\|fish\|powershell` | Generate shell completions |
-| `Ctrl+K` | Quick searchable Command Palette (repos, tokens, swarm, themes, settings, tour) |
+| `Ctrl+K` | Quick searchable Command Palette (agents, repos, tokens, swarm, themes, settings, tour) |
 | `Ctrl+B ?` | Open keybinds & Settings (`theme`, `integrations`, `local ai`) |
 | `Ctrl+B c` / `Ctrl+B %` / `Ctrl+B "` | New tab / split pane vertically or horizontally |
 | `Ctrl+B y` / `Ctrl+B Alt+E` | Copy last command output / explain last error with local LLM (`OSC 133`) |

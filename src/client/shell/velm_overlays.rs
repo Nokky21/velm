@@ -54,8 +54,81 @@ pub(crate) const SWARM_CLIS: [(&str, &str); 6] = [
     ("ollama", "Ollama local (100% offline · 0 cuota API)"),
 ];
 
+pub(crate) struct HubAgentSpec {
+    pub(crate) key: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) launch_cmd: &'static str,
+    pub(crate) detect_cmds: &'static [&'static str],
+    pub(crate) integration: Option<crate::api::schema::IntegrationTarget>,
+    pub(crate) install_win: &'static str,
+    pub(crate) install_unix: &'static str,
+}
+
+pub(crate) const HUB_AGENTS: &[HubAgentSpec] = &[
+    HubAgentSpec {
+        key: "claude",
+        label: "Claude Code",
+        launch_cmd: "claude",
+        detect_cmds: &["claude"],
+        integration: Some(crate::api::schema::IntegrationTarget::Claude),
+        install_win: "npm install -g @anthropic-ai/claude-code",
+        install_unix: "npm install -g @anthropic-ai/claude-code",
+    },
+    HubAgentSpec {
+        key: "antigravity",
+        label: "Antigravity (agy)",
+        launch_cmd: "agy",
+        detect_cmds: &["agy", "antigravity", "antigravity-cli"],
+        integration: Some(crate::api::schema::IntegrationTarget::AntigravityCli),
+        install_win: "velm connect antigravity",
+        install_unix: "velm connect antigravity",
+    },
+    HubAgentSpec {
+        key: "ollama",
+        label: "Ollama local ($0 API)",
+        launch_cmd: "ollama run llama3.2",
+        detect_cmds: &["ollama"],
+        integration: None,
+        install_win: "winget install Ollama.Ollama",
+        install_unix: "curl -fsSL https://ollama.com/install.sh | sh",
+    },
+    HubAgentSpec {
+        key: "codex",
+        label: "Codex CLI",
+        launch_cmd: "codex",
+        detect_cmds: &["codex"],
+        integration: Some(crate::api::schema::IntegrationTarget::Codex),
+        install_win: "npm install -g @openai/codex",
+        install_unix: "npm install -g @openai/codex",
+    },
+    HubAgentSpec {
+        key: "opencode",
+        label: "OpenCode",
+        launch_cmd: "opencode",
+        detect_cmds: &["opencode"],
+        integration: Some(crate::api::schema::IntegrationTarget::Opencode),
+        install_win: "npm install -g opencode-ai",
+        install_unix: "curl -fsSL https://opencode.ai/install | bash",
+    },
+];
+
+pub(crate) fn detect_hub_agent_states() -> Vec<bool> {
+    HUB_AGENTS
+        .iter()
+        .map(|spec| {
+            spec.detect_cmds
+                .iter()
+                .any(|cmd| crate::integration::command_available(cmd))
+                || spec
+                    .integration
+                    .is_some_and(crate::integration::integration_target_available)
+        })
+        .collect()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PaletteCommandId {
+    OpenAgentsHub,
     OpenRepos,
     OpenTokens,
     OpenSwarm,
@@ -80,6 +153,12 @@ pub(crate) struct PaletteItem {
 }
 
 pub(crate) const PALETTE_ITEMS: &[PaletteItem] = &[
+    PaletteItem {
+        id: PaletteCommandId::OpenAgentsHub,
+        label: "🤖 Conectar / abrir agente IA (Claude Code, Antigravity, Ollama)",
+        hint: "agentes",
+        keywords: "agentes agents conectar connect claude antigravity agy ollama codex opencode",
+    },
     PaletteItem {
         id: PaletteCommandId::OpenRepos,
         label: "⊞ Abrir repos locales y GitHub",
@@ -747,6 +826,155 @@ pub(super) fn render_swarm_overlay(
     Some(OverlayRender {
         area: popup,
         primary,
+        cancel,
+        velm_overlay_rows: rows,
+        ..OverlayRender::default()
+    })
+}
+
+pub(super) fn render_agents_hub_overlay(
+    buffer: &mut Buffer,
+    hub: &ClientAgentsHubOverlay,
+    palette: &Palette,
+) -> Option<OverlayRender> {
+    let popup = popup(buffer.area, 78, 20)?;
+    let inner = panel(buffer, popup, palette.accent, palette.panel_bg)?;
+    if inner.width < 32 || inner.height < 12 {
+        return None;
+    }
+
+    put_text(
+        buffer,
+        inner.x,
+        inner.y,
+        inner.width,
+        " 🤖 velm · conectar o abrir tu agente de IA en 1 clic",
+        Style::default()
+            .fg(palette.text)
+            .bg(palette.panel_bg)
+            .add_modifier(Modifier::BOLD),
+    );
+    put_text(
+        buffer,
+        inner.x,
+        inner.y + 1,
+        inner.width,
+        &"─".repeat(inner.width as usize),
+        Style::default().fg(palette.surface0).bg(palette.panel_bg),
+    );
+    put_text(
+        buffer,
+        inner.x,
+        inner.y + 2,
+        inner.width,
+        " Elige Claude Code, Antigravity, Ollama, Codex u OpenCode:",
+        Style::default().fg(palette.overlay1).bg(palette.panel_bg),
+    );
+
+    let mut rows = Vec::new();
+    let list_y = inner.y + 4;
+    let max_y = inner.bottom().saturating_sub(5);
+    for (idx, spec) in HUB_AGENTS.iter().enumerate() {
+        let y = list_y + idx as u16;
+        if y >= max_y {
+            break;
+        }
+        let rect = Rect::new(inner.x, y, inner.width, 1);
+        let detected = hub.detected.get(idx).copied().unwrap_or(false);
+        let is_startup = hub.local_suite.local_agent.trim() == spec.launch_cmd;
+        let state_txt = if detected {
+            "✓ listo · Enter abrir y conectar"
+        } else {
+            "○ no en PATH · Enter conectar/instalar"
+        };
+        let startup_txt = if is_startup { " [al inicio ✓]" } else { "" };
+        let label = format!("{:<22} {state_txt}{startup_txt}", spec.label);
+        draw_selectable_row(buffer, rect, &label, idx == hub.selected, false, palette);
+        rows.push((rect, idx));
+    }
+
+    if let Some(spec) = HUB_AGENTS.get(hub.selected) {
+        let detected = hub.detected.get(hub.selected).copied().unwrap_or(false);
+        let hint_y = inner.bottom().saturating_sub(5);
+        let hint_text = if let Some(msg) = hub.status_message.as_deref() {
+            format!(" {msg}")
+        } else if detected {
+            format!(
+                " Al pulsar Enter: conecta hooks de velm y abre `{}` en una pestaña.",
+                spec.launch_cmd
+            )
+        } else {
+            let cmd = if cfg!(windows) {
+                spec.install_win
+            } else {
+                spec.install_unix
+            };
+            format!(" Al pulsar Enter: conecta hooks y prepara `{cmd}`.")
+        };
+        if hint_y >= list_y + HUB_AGENTS.len() as u16 {
+            put_text(
+                buffer,
+                inner.x,
+                hint_y,
+                inner.width,
+                &hint_text,
+                Style::default().fg(palette.accent).bg(palette.panel_bg),
+            );
+        }
+    }
+
+    let btn_y = inner.bottom().saturating_sub(2);
+    let primary_label = " ↵ Abrir y conectar ";
+    let primary_w = display_width(primary_label);
+    let primary = Rect::new(
+        inner.right().saturating_sub(primary_w + 1),
+        btn_y,
+        primary_w,
+        1,
+    );
+    button(
+        buffer,
+        primary,
+        primary_label,
+        Style::default()
+            .fg(contrast(palette))
+            .bg(palette.accent)
+            .add_modifier(Modifier::BOLD),
+    );
+
+    let startup_label = " a Poner al inicio ";
+    let startup_w = display_width(startup_label);
+    let clear = Rect::new(primary.x.saturating_sub(startup_w + 2), btn_y, startup_w, 1);
+    button(
+        buffer,
+        clear,
+        startup_label,
+        Style::default().fg(palette.text).bg(palette.surface0),
+    );
+
+    let cancel_label = " Cerrar ";
+    let cancel_w = display_width(cancel_label);
+    let cancel = Rect::new(clear.x.saturating_sub(cancel_w + 2), btn_y, cancel_w, 1);
+    button(
+        buffer,
+        cancel,
+        cancel_label,
+        Style::default().fg(palette.text).bg(palette.surface0),
+    );
+
+    put_text(
+        buffer,
+        inner.x,
+        inner.bottom().saturating_sub(1),
+        inner.width,
+        " ↑/↓ elegir · Enter abrir y conectar · a auto-inicio · Esc cerrar",
+        Style::default().fg(palette.overlay0).bg(palette.panel_bg),
+    );
+
+    Some(OverlayRender {
+        area: popup,
+        primary,
+        clear,
         cancel,
         velm_overlay_rows: rows,
         ..OverlayRender::default()

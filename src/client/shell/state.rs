@@ -85,6 +85,7 @@ pub(super) enum ClientMobileTarget {
 pub(super) enum TopBarAction {
     Repos,
     Tokens,
+    AgentsHub,
     Swarm,
     Settings,
     CommandPalette,
@@ -295,6 +296,7 @@ pub(super) enum ClientShellOverlayKind {
     Tutorial,
     CommandPalette,
     Swarm,
+    AgentsHub,
     ProductAnnouncement,
     ReleaseNotes,
     Rename,
@@ -634,11 +636,20 @@ pub(super) struct ClientSwarmOverlay {
 }
 
 #[derive(Debug)]
+pub(super) struct ClientAgentsHubOverlay {
+    pub(super) selected: usize,
+    pub(super) detected: Vec<bool>,
+    pub(super) local_suite: crate::config::LocalSuiteSettings,
+    pub(super) status_message: Option<String>,
+}
+
+#[derive(Debug)]
 pub(super) enum ClientShellOverlay {
     Onboarding,
     Tutorial(ClientTutorialOverlay),
     CommandPalette(ClientCommandPaletteOverlay),
     Swarm(ClientSwarmOverlay),
+    AgentsHub(ClientAgentsHubOverlay),
     ProductAnnouncement(crate::app::state::ProductAnnouncementState),
     ReleaseNotes(crate::app::state::ReleaseNotesState),
     Rename(ClientRenameOverlay),
@@ -660,6 +671,7 @@ impl ClientShellOverlay {
             Self::Tutorial(_) => ClientShellOverlayKind::Tutorial,
             Self::CommandPalette(_) => ClientShellOverlayKind::CommandPalette,
             Self::Swarm(_) => ClientShellOverlayKind::Swarm,
+            Self::AgentsHub(_) => ClientShellOverlayKind::AgentsHub,
             Self::ProductAnnouncement(_) => ClientShellOverlayKind::ProductAnnouncement,
             Self::ReleaseNotes(_) => ClientShellOverlayKind::ReleaseNotes,
             Self::Rename(_) => ClientShellOverlayKind::Rename,

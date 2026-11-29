@@ -237,13 +237,14 @@ fn render_top_bar_actions(
     hits: &mut ShellHitMap,
 ) {
     // Ordered right-to-left by priority so the most helpful controls always stay visible first.
-    let items: [(&str, TopBarAction, bool); 6] = [
+    let items: [(&str, TopBarAction, bool); 7] = [
         (" ? guía ", TopBarAction::Tutorial, true),
-        (" ⌘ cmds ", TopBarAction::CommandPalette, false),
-        (" ⚙ ajustes ", TopBarAction::Settings, false),
+        (" 🤖 agentes ", TopBarAction::AgentsHub, true),
         (" ⚡ swarm ", TopBarAction::Swarm, false),
         (" ◈ tokens ", TopBarAction::Tokens, false),
         (" ⊞ repos ", TopBarAction::Repos, false),
+        (" ⚙ ajustes ", TopBarAction::Settings, false),
+        (" ⌘ cmds ", TopBarAction::CommandPalette, false),
     ];
     let mut cursor_right = right_edge;
     for (label, action, accent) in items {

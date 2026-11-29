@@ -147,8 +147,14 @@ pub(crate) fn antigravity_install_layout_available() -> bool {
     #[cfg(windows)]
     {
         if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-            let dir = PathBuf::from(local).join("Programs").join("Antigravity");
-            if dir.is_dir() {
+            let local = PathBuf::from(local);
+            if local.join("Programs").join("Antigravity").is_dir()
+                || local
+                    .join("Programs")
+                    .join("Google")
+                    .join("Antigravity")
+                    .is_dir()
+            {
                 return true;
             }
         }
@@ -157,11 +163,37 @@ pub(crate) fn antigravity_install_layout_available() -> bool {
 }
 
 pub(crate) fn command_available(command: &str) -> bool {
-    let Some(paths) = std::env::var_os("PATH") else {
-        return false;
+    let dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|paths| std::env::split_paths(&paths).collect())
+        .unwrap_or_default();
+
+    #[cfg(windows)]
+    let dirs = {
+        let mut dirs = dirs;
+        if let Ok(home) = home_dir() {
+            dirs.push(home.join(".local").join("bin"));
+        }
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            dirs.push(PathBuf::from(appdata).join("npm"));
+        }
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            let local = PathBuf::from(local);
+            dirs.push(local.join("Programs").join("Antigravity").join("bin"));
+            dirs.push(
+                local
+                    .join("Programs")
+                    .join("Google")
+                    .join("Antigravity")
+                    .join("bin"),
+            );
+            dirs.push(local.join("Programs").join("claude"));
+            dirs.push(local.join("Programs").join("Ollama"));
+        }
+        dirs
     };
-    std::env::split_paths(&paths).any(|dir| {
-        command_path_candidates(&dir, command)
+
+    dirs.iter().any(|dir| {
+        command_path_candidates(dir, command)
             .into_iter()
             .any(|path| executable_file_exists(&path))
     })

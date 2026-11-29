@@ -108,12 +108,13 @@ Todos los binarios comparten validación en [`crates/term-config`](crates/term-c
 | Comando / Atajo | Acción |
 |---|---|
 | `velm` | Abre o reconecta a tu workspace visual persistente |
+| `velm connect [claude\|antigravity\|ollama]` | Conecta Claude Code, Antigravity, Ollama, Codex u OpenCode en 1 paso |
 | `velm swarm "<objetivo>"` | Lanza el modo Orquestador / Enjambre multi-agente (con aviso de consumo y confirmación) |
 | `velm swarm status` / `velm swarm stop` | Consulta o detiene al instante todos los workspaces de enjambre activos |
 | `velm overview` (alias `velm all`, `velm guide`) | Mapa visual de herramientas instaladas, estado local, comandos y atajos (`--plain`, `--json`) |
 | `velm setup` | Asistente interactivo de 20s para tema, IA local, suite y agente al inicio |
 | `velm update` | Actualiza a la última release verificada con SHA-256 (`--print` para inspeccionar antes) |
-| `Ctrl+K` | Paleta rápida de comandos (repos, tokens, enjambre, temas, ajustes, tutorial) |
+| `Ctrl+K` | Paleta rápida de comandos (agentes, repos, tokens, enjambre, temas, ajustes, tutorial) |
 | `Ctrl+G` | Convierte texto a comando en `zsh` o `PowerShell` (`term-ai`) |
 | `Ctrl+B y` / `Ctrl+B Alt+E` | Copia la salida del último comando / explica el último error con tu LLM local (`OSC 133`) |
 | `Ctrl+B d` | Desconecta dejando sesiones y agentes corriendo en segundo plano |

@@ -629,6 +629,72 @@ fn swarm_overlay_shows_consumption_warning_and_launches_on_confirm() {
 }
 
 #[test]
+fn agents_hub_connects_claude_and_antigravity_in_one_step() {
+    let config = ClientShellConfig::from_config(&Config::default()).with_startup_onboarding(false);
+    let mut state = ClientShellState::new(config);
+    state.set_snapshot(Box::new(snapshot()));
+    state.set_pane_surface(surface());
+
+    state.compose(120, 28).expect("desktop frame");
+    assert!(
+        state
+            .hits
+            .top_bar_actions
+            .iter()
+            .any(|(_, action)| *action == TopBarAction::AgentsHub),
+        "top bar should expose clickable 🤖 agentes button"
+    );
+
+    // Open AgentsHub via Ctrl+K (first item matches "claude")
+    state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Char('k'),
+        KeyModifiers::CONTROL,
+    ))]);
+    for ch in "agentes".chars() {
+        state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+            KeyCode::Char(ch),
+            KeyModifiers::NONE,
+        ))]);
+    }
+    state.handle_input_bytes(b"\r");
+    assert!(matches!(
+        state.overlay,
+        Some(ClientShellOverlay::AgentsHub(_))
+    ));
+
+    let frame = state.compose(120, 28).expect("agents hub frame");
+    let text = frame
+        .cells
+        .chunks(frame.width as usize)
+        .map(|row| {
+            row.iter()
+                .map(|cell| cell.symbol.as_str())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.contains("Claude Code"));
+    assert!(text.contains("Antigravity (agy)"));
+    assert_eq!(state.hits.velm_overlay_rows.len(), 5);
+
+    // Move down to Antigravity (index 1) and press Enter -> connects hook + opens tab
+    state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Down,
+        KeyModifiers::NONE,
+    ))]);
+    let launch = state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Enter,
+        KeyModifiers::NONE,
+    ))]);
+    assert!(state.overlay.is_none());
+    assert!(launch.repaint);
+    assert!(
+        launch.actions.len() >= 2,
+        "should dispatch IntegrationInstall + TabCreate for Antigravity"
+    );
+}
+
+#[test]
 fn startup_config_diagnostics_are_client_rendered_and_persist_until_replaced() {
     let config = ClientShellConfig::from_config(&Config::default())
         .with_startup_config_diagnostic(Some("local config warning".into()));

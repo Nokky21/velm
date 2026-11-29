@@ -32,6 +32,12 @@ pub(super) fn run_update_command(args: &[String]) -> io::Result<i32> {
     println!("Updating velm (SHA-256 verified release installer)...");
     println!("  {cmd_text}");
 
+    // Best-effort stop of any running local server so the new version starts cleanly.
+    let _ = super::send_request(&crate::api::schema::Request {
+        id: "cli:update:stop-server".into(),
+        method: crate::api::schema::Method::ServerStop(crate::api::schema::EmptyParams::default()),
+    });
+
     let status = run_platform_updater()?;
     if status.success() {
         Ok(0)

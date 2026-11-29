@@ -68,6 +68,7 @@ pub(crate) fn render_client_overlay(
             velm_overlays::render_command_palette_overlay(b, v, p)
         }
         ClientShellOverlay::Swarm(v) => velm_overlays::render_swarm_overlay(b, v, p),
+        ClientShellOverlay::AgentsHub(v) => velm_overlays::render_agents_hub_overlay(b, v, p),
         ClientShellOverlay::ProductAnnouncement(v) => render_product_announcement_overlay(b, v, p),
         ClientShellOverlay::ReleaseNotes(v) => {
             render_release_notes_overlay(b, v, &s.update_install_command, p)

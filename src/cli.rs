@@ -25,6 +25,7 @@ macro_rules! println {
 mod agent;
 mod api;
 mod completion;
+mod connect;
 mod integration;
 mod machine;
 mod notification;
@@ -52,6 +53,7 @@ const TERMINAL_SESSION_CONTROL_USAGE: &str =
 pub(crate) const AGENT_HELP_FOOTER: &str = concat!(
     "Quick start with velm:\n",
     "  Visual map of all tools, commands & shortcuts:  velm overview\n",
+    "  Connect Claude Code / Antigravity / Ollama:     velm connect\n",
     "  Interactive local AI & startup wizard:          velm setup\n",
     "  Docs & live visual guide:                       https://nokky21.github.io/velm/",
 );
@@ -117,6 +119,7 @@ pub fn maybe_run(args: &[String]) -> std::io::Result<CommandOutcome> {
         }
         "api" => api::run_api_command(&args[2..])?,
         "overview" | "all" | "guide" => overview::run_overview_command(&args[2..])?,
+        "connect" | "agents" => connect::run_connect_command(&args[2..])?,
         "setup" => setup::run_setup_command(&args[2..])?,
         "swarm" | "orchestrator" => swarm::run_swarm_command(&args[2..])?,
         "update" => update::run_update_command(&args[2..])?,

@@ -1253,6 +1253,10 @@ impl ClientShellState {
         match action {
             TopBarAction::Repos => self.launch_tool_tab("repos", "term-repos", outcome),
             TopBarAction::Tokens => self.launch_tool_tab("tokens", "term-claude", outcome),
+            TopBarAction::AgentsHub => {
+                self.open_agents_hub_overlay();
+                outcome.repaint = true;
+            }
             TopBarAction::Swarm => {
                 self.open_swarm_overlay();
                 outcome.repaint = true;
@@ -1270,6 +1274,105 @@ impl ClientShellState {
                 outcome.repaint = true;
             }
         }
+    }
+
+    pub(super) fn open_agents_hub_overlay(&mut self) {
+        let local_suite =
+            crate::config::read_local_suite_settings_at(&self.config.local_config_path);
+        let detected = render::velm_overlays::detect_hub_agent_states();
+        self.overlay = Some(ClientShellOverlay::AgentsHub(ClientAgentsHubOverlay {
+            selected: 0,
+            detected,
+            local_suite,
+            status_message: None,
+        }));
+    }
+
+    pub(super) fn toggle_hub_agent_autostart(
+        &mut self,
+        index: usize,
+        outcome: &mut ClientShellInput,
+    ) {
+        let Some(spec) = render::velm_overlays::HUB_AGENTS.get(index) else {
+            return;
+        };
+        let Some(ClientShellOverlay::AgentsHub(hub)) = self.overlay.as_ref() else {
+            return;
+        };
+        let mut suite = hub.local_suite.clone();
+        let next_agent = if suite.local_agent.trim() == spec.launch_cmd {
+            ""
+        } else {
+            spec.launch_cmd
+        };
+        suite.local_agent = next_agent.to_string();
+        let layout = suite.startup_layout.clone();
+        if self.save_settings_edit(
+            crate::config::ConfigEdit::TermStartup {
+                auto_open_suite: suite.auto_open_suite,
+                startup_layout: &layout,
+                local_agent: next_agent,
+            },
+            outcome,
+        ) {
+            if let Some(ClientShellOverlay::AgentsHub(hub)) = self.overlay.as_mut() {
+                hub.local_suite = suite;
+                hub.status_message = Some(if next_agent.is_empty() {
+                    format!("✓ {} quitado del inicio automático", spec.label)
+                } else {
+                    format!("✓ {} se abrirá al iniciar velm", spec.label)
+                });
+            }
+        }
+        outcome.repaint = true;
+    }
+
+    pub(super) fn connect_and_launch_hub_agent(
+        &mut self,
+        index: usize,
+        outcome: &mut ClientShellInput,
+    ) {
+        let Some(spec) = render::velm_overlays::HUB_AGENTS.get(index) else {
+            return;
+        };
+        let detected = match self.overlay.as_ref() {
+            Some(ClientShellOverlay::AgentsHub(hub)) => {
+                hub.detected.get(index).copied().unwrap_or(false)
+            }
+            _ => false,
+        };
+
+        // Always connect hooks on the local endpoint when supported (even if CLI wasn't on PATH yet).
+        if let Some(target) = spec.integration {
+            self.push_endpoint_method_with_kind(
+                crate::api::schema::Method::IntegrationInstall(
+                    crate::api::schema::IntegrationInstallParams { target },
+                ),
+                PendingEndpointKind::IntegrationInstall,
+                outcome,
+            );
+        } else if spec.key == "ollama" {
+            self.save_settings_edit(
+                crate::config::ConfigEdit::TermAi {
+                    enabled: true,
+                    server: "ollama",
+                },
+                outcome,
+            );
+        }
+
+        self.overlay = None;
+        if detected {
+            self.launch_tool_tab(spec.key, spec.launch_cmd, outcome);
+        } else {
+            let cmd = if cfg!(windows) {
+                spec.install_win
+            } else {
+                spec.install_unix
+            };
+            self.launch_tool_tab(spec.key, cmd, outcome);
+        }
+        outcome.repaint = true;
     }
 
     pub(super) fn open_swarm_overlay(&mut self) {
@@ -1480,6 +1583,7 @@ impl ClientShellState {
         self.overlay = None;
         use render::velm_overlays::PaletteCommandId as Cmd;
         match item.id {
+            Cmd::OpenAgentsHub => self.open_agents_hub_overlay(),
             Cmd::OpenRepos => self.launch_tool_tab("repos", "term-repos", outcome),
             Cmd::OpenTokens => self.launch_tool_tab("tokens", "term-claude", outcome),
             Cmd::OpenSwarm => self.open_swarm_overlay(),

@@ -71,10 +71,38 @@ try {
     }
 
     New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
+
+    # Stop any running local velm server so the updated binary starts fresh.
+    $existingVelm = Join-Path $InstallDir "velm.exe"
+    if (Test-Path $existingVelm) {
+        try {
+            & $existingVelm server stop 2>$null | Out-Null
+            Start-Sleep -Milliseconds 350
+        } catch {
+            # Ignore if server is not running.
+        }
+    }
+
     foreach ($bin in @("velm.exe", "term-ai.exe", "term-repos.exe", "term-sql.exe", "term-claude.exe")) {
         $src = Join-Path $PayloadDir $bin
         if (Test-Path $src) {
-            Copy-Item -Path $src -Destination (Join-Path $InstallDir $bin) -Force
+            $dst = Join-Path $InstallDir $bin
+            $old = "$dst.old"
+            if (Test-Path $old) {
+                Remove-Item -Path $old -Force -ErrorAction SilentlyContinue
+            }
+            # Windows allows renaming a running .exe even when overwriting it directly is locked.
+            if (Test-Path $dst) {
+                try {
+                    Move-Item -Path $dst -Destination $old -Force -ErrorAction Stop
+                } catch {
+                    # Fall through to direct copy if not locked.
+                }
+            }
+            Copy-Item -Path $src -Destination $dst -Force
+            if (Test-Path $old) {
+                Remove-Item -Path $old -Force -ErrorAction SilentlyContinue
+            }
         }
     }
     $psShellScript = Join-Path $PayloadDir "shell\term.ps1"
@@ -96,13 +124,20 @@ try {
         }
     }
 
+    $installedVer = ""
+    try {
+        $installedVer = (& (Join-Path $InstallDir "velm.exe") --version 2>$null | Select-Object -First 1)
+    } catch {
+        $installedVer = "velm $Version"
+    }
+
     Write-Host ""
-    Write-Host "velm $Version installed in $InstallDir"
+    Write-Host "Installed: $installedVer in $InstallDir"
     Write-Host "Next steps:"
-    Write-Host "  1. See everything installed:  velm overview"
-    Write-Host "  2. Launch velm:               velm"
+    Write-Host "  1. Open velm:                 velm"
+    Write-Host "  2. Connect Claude/Antigravity: velm connect"
     Write-Host "  3. PowerShell Ctrl+G + OSC:   Add-Content `$PROFILE '. ""$InstallDir\term.ps1""'"
-    Write-Host "  4. Optional config file:      New-Item -ItemType Directory -Force `$env:APPDATA\velm | Out-Null; velm --default-config | Set-Content -Encoding utf8 `$env:APPDATA\velm\config.toml"
+    Write-Host "  4. Full command map:          velm overview"
 } finally {
     if (Test-Path $TmpDir) {
         Remove-Item -Path $TmpDir -Recurse -Force -ErrorAction SilentlyContinue

@@ -755,6 +755,34 @@ impl ClientShellState {
             }
             return;
         }
+        if matches!(self.overlay, Some(ClientShellOverlay::AgentsHub(_))) {
+            if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+                let selected = match self.overlay.as_ref() {
+                    Some(ClientShellOverlay::AgentsHub(h)) => h.selected,
+                    _ => 0,
+                };
+                if super::contains(self.hits.overlay_primary, point) {
+                    self.connect_and_launch_hub_agent(selected, outcome);
+                } else if super::contains(self.hits.overlay_clear, point) {
+                    self.toggle_hub_agent_autostart(selected, outcome);
+                } else if super::contains(self.hits.overlay_cancel, point) {
+                    self.overlay = None;
+                    outcome.repaint = true;
+                } else if let Some((_, idx)) = self
+                    .hits
+                    .velm_overlay_rows
+                    .iter()
+                    .find(|(rect, _)| super::contains(*rect, point))
+                    .copied()
+                {
+                    if let Some(ClientShellOverlay::AgentsHub(h)) = self.overlay.as_mut() {
+                        h.selected = idx;
+                    }
+                    outcome.repaint = true;
+                }
+            }
+            return;
+        }
         if matches!(
             self.overlay,
             Some(ClientShellOverlay::ProductAnnouncement(_))

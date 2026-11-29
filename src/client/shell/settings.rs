@@ -368,7 +368,7 @@ impl ClientShellState {
         if self.pending_integration_installs > 0 {
             return;
         }
-        let targets = match self.overlay.as_ref() {
+        let mut targets = match self.overlay.as_ref() {
             Some(ClientShellOverlay::Settings(settings)) => settings
                 .integrations
                 .iter()
@@ -377,6 +377,13 @@ impl ClientShellState {
                 .collect::<Vec<_>>(),
             _ => return,
         };
+        if targets.is_empty() {
+            if let Some(ClientShellOverlay::Settings(settings)) = self.overlay.as_ref() {
+                if let Some(selected_info) = settings.integrations.get(settings.selected) {
+                    targets.push(selected_info.target);
+                }
+            }
+        }
         if targets.is_empty() {
             return;
         }

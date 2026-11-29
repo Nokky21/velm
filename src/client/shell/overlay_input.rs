@@ -638,6 +638,40 @@ impl ClientShellState {
             return;
         }
 
+        if matches!(self.overlay, Some(ClientShellOverlay::AgentsHub(_))) {
+            let selected = match self.overlay.as_ref() {
+                Some(ClientShellOverlay::AgentsHub(h)) => h.selected,
+                _ => return,
+            };
+            let count = render::velm_overlays::HUB_AGENTS.len();
+            match key.code {
+                KeyCode::Esc => {
+                    self.overlay = None;
+                    outcome.repaint = true;
+                }
+                KeyCode::Up | KeyCode::Char('k') => {
+                    if let Some(ClientShellOverlay::AgentsHub(h)) = self.overlay.as_mut() {
+                        h.selected = h.selected.saturating_sub(1);
+                    }
+                    outcome.repaint = true;
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    if let Some(ClientShellOverlay::AgentsHub(h)) = self.overlay.as_mut() {
+                        h.selected = (h.selected + 1).min(count.saturating_sub(1));
+                    }
+                    outcome.repaint = true;
+                }
+                KeyCode::Char('a') | KeyCode::Char('A') => {
+                    self.toggle_hub_agent_autostart(selected, outcome);
+                }
+                KeyCode::Enter => {
+                    self.connect_and_launch_hub_agent(selected, outcome);
+                }
+                _ => {}
+            }
+            return;
+        }
+
         if matches!(
             self.overlay,
             Some(ClientShellOverlay::ProductAnnouncement(_))

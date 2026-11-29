@@ -198,7 +198,7 @@ pub(super) fn render_settings_overlay(
             render_local_suite(buffer, content, settings, palette, &mut choice_hits);
         }
         ClientSettingsSection::Integrations => {
-            render_integrations(buffer, content, settings, palette);
+            render_integrations(buffer, content, settings, palette, &mut choice_hits);
         }
     }
 
@@ -206,7 +206,9 @@ pub(super) fn render_settings_overlay(
         .integrations
         .iter()
         .any(super::super::settings::integration_needs_install);
-    let show_primary = settings.section != ClientSettingsSection::Integrations || installable;
+    let show_primary = settings.section != ClientSettingsSection::Integrations
+        || installable
+        || !settings.integrations.is_empty();
     let labels = if show_primary { vec![12, 12] } else { vec![12] };
     let buttons = row(inner, &labels, 2, inner.height.saturating_sub(1));
     let (primary, close) = if show_primary {
@@ -386,6 +388,7 @@ fn render_integrations(
     area: Rect,
     settings: &ClientSettingsOverlay,
     palette: &Palette,
+    hits: &mut Vec<(Rect, usize)>,
 ) {
     put_text(
         buffer,
@@ -403,7 +406,7 @@ fn render_integrations(
         area.x,
         area.y + 1,
         area.width,
-        "enable hooks for detected agents (for local LLMs use the 'local ai' tab)",
+        "clic o ↑↓ + Enter para conectar (incluso si dice not found) · o usa [🤖 agentes]",
         Style::default().fg(palette.overlay1).bg(palette.panel_bg),
     );
     if settings.loading_integrations {
@@ -433,6 +436,16 @@ fn render_integrations(
         if y >= area.bottom() {
             break;
         }
+        let rect = Rect::new(area.x, y, area.width, 1);
+        let is_selected = index == settings.selected;
+        let row_bg = if is_selected {
+            palette.surface0
+        } else {
+            palette.panel_bg
+        };
+        if is_selected {
+            buffer.set_style(rect, Style::default().fg(palette.text).bg(row_bg));
+        }
         let (marker, color, status) = match integration.state {
             crate::api::schema::IntegrationState::Current => ("✓", palette.green, "installed"),
             crate::api::schema::IntegrationState::Outdated => {
@@ -445,13 +458,14 @@ fn render_integrations(
                 ("–", palette.overlay0, "not found")
             }
         };
+        let prefix = if is_selected { "▸" } else { " " };
         put_text(
             buffer,
             area.x,
             y,
             3,
-            &format!(" {marker}"),
-            Style::default().fg(color).bg(palette.panel_bg),
+            &format!("{prefix}{marker}"),
+            Style::default().fg(color).bg(row_bg),
         );
         put_text(
             buffer,
@@ -459,7 +473,13 @@ fn render_integrations(
             y,
             17.min(area.width.saturating_sub(3)),
             &format!("{:<16}", integration.label),
-            Style::default().fg(palette.subtext0).bg(palette.panel_bg),
+            Style::default()
+                .fg(if is_selected {
+                    palette.text
+                } else {
+                    palette.subtext0
+                })
+                .bg(row_bg),
         );
         put_text(
             buffer,
@@ -467,8 +487,9 @@ fn render_integrations(
             y,
             area.width.saturating_sub(20),
             status,
-            Style::default().fg(palette.overlay1).bg(palette.panel_bg),
+            Style::default().fg(palette.overlay1).bg(row_bg),
         );
+        hits.push((rect, index));
     }
     let message_y = area
         .y
