@@ -29,6 +29,7 @@ mod frame_output_tests;
 mod handshake;
 mod image_files;
 mod input;
+pub(crate) mod live_telemetry;
 mod loop_config;
 mod notifications;
 mod shell;
@@ -539,6 +540,10 @@ async fn run_client_loop(
     let stdin_tx = event_tx.clone();
 
     let mut endpoint_commands = endpoint_commands::EndpointCommands::default();
+    let live_telemetry_poller = state
+        .shell
+        .is_some()
+        .then(live_telemetry::LiveTelemetryPoller::spawn);
 
     // Spawn the stdin reader thread.
     let will_query_host_terminal_theme = state.attach_escape.is_none();
@@ -2339,7 +2344,12 @@ async fn run_client_loop(
                             outcome.actions.extend(actions);
                         }
                         let (effects, notification_repaint) = shell.tick_notifications(now);
+                        let telemetry_repaint = live_telemetry_poller
+                            .as_ref()
+                            .and_then(live_telemetry::LiveTelemetryPoller::try_snapshot)
+                            .is_some_and(|snap| shell.set_live_telemetry(snap));
                         outcome.repaint |= notification_repaint
+                            | telemetry_repaint
                             | shell.tick_copy_feedback(now)
                             | shell.tick_workspace_highlight(now)
                             | shell.tick_endpoint_error(now);

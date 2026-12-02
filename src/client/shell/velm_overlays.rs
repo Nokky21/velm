@@ -11,11 +11,14 @@ pub(crate) const TUTORIAL_THEMES: [&str; 6] = [
 
 pub(crate) const TUTORIAL_LAYOUTS: [(&str, &str); 3] = [
     (
-        "dashboard",
-        "Pantalla dividida · shell izq + tokens y repos/GitHub der (recomendado)",
+        "minimal",
+        "Terminal limpia + barra de widgets en vivo (recomendado)",
     ),
-    ("tabs", "Pestañas separadas · shell | repos | tokens"),
-    ("minimal", "Solo shell limpio · sin paneles automáticos"),
+    (
+        "dashboard",
+        "Pantalla dividida · terminal izq + tokens y repos/GitHub der",
+    ),
+    ("tabs", "Pestañas separadas · terminal | repos | tokens"),
 ];
 
 pub(crate) const TUTORIAL_AGENTS: [(&str, &str); 6] = [
@@ -128,6 +131,8 @@ pub(crate) fn detect_hub_agent_states() -> Vec<bool> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PaletteCommandId {
+    OpenOrchestrator,
+    OpenLocalAiPrompt,
     OpenAgentsHub,
     OpenRepos,
     OpenTokens,
@@ -154,26 +159,27 @@ pub(crate) struct PaletteItem {
 
 pub(crate) const PALETTE_ITEMS: &[PaletteItem] = &[
     PaletteItem {
+        id: PaletteCommandId::OpenOrchestrator,
+        label: "⬡ Orquestador visual · organigrama, actividad y tokens en vivo",
+        hint: "Ctrl+O",
+        keywords:
+            "orquestador orchestrator organigrama agentes tokens consumo conversaciones vista",
+    },
+    PaletteItem {
+        id: PaletteCommandId::OpenLocalAiPrompt,
+        label: "● IA local · sugerir comandos y ver estado (Ollama / LM Studio)",
+        hint: "IA local",
+        keywords: "ia ai local ollama lmstudio autocompletar sugerencias comando suggest prompt",
+    },
+    PaletteItem {
         id: PaletteCommandId::OpenAgentsHub,
         label: "🤖 Conectar / abrir agente IA (Claude Code, Antigravity, Ollama)",
         hint: "agentes",
         keywords: "agentes agents conectar connect claude antigravity agy ollama codex opencode",
     },
     PaletteItem {
-        id: PaletteCommandId::OpenRepos,
-        label: "⊞ Abrir repos locales y GitHub",
-        hint: "term-repos",
-        keywords: "repos git github gh clone proyectos worktree",
-    },
-    PaletteItem {
-        id: PaletteCommandId::OpenTokens,
-        label: "◈ Abrir monitor de tokens, contexto y agentes",
-        hint: "term-claude",
-        keywords: "tokens contexto context claude ollama costes consumo agentes",
-    },
-    PaletteItem {
         id: PaletteCommandId::OpenSwarm,
-        label: "⚡ Modo enjambre / orquestador (multi-agente · mayor consumo)",
+        label: "⚡ Lanzar modo enjambre multi-agente (aviso de consumo)",
         hint: "swarm",
         keywords:
             "swarm enjambre orquestador orchestrator multi agente paralelo antigravity consumo",
@@ -183,6 +189,18 @@ pub(crate) const PALETTE_ITEMS: &[PaletteItem] = &[
         label: "■ Detener enjambre activo (velm swarm stop)",
         hint: "swarm stop",
         keywords: "swarm stop detener cerrar enjambre orquestador",
+    },
+    PaletteItem {
+        id: PaletteCommandId::OpenRepos,
+        label: "⊞ Abrir repos locales y GitHub",
+        hint: "term-repos",
+        keywords: "repos git github gh clone proyectos worktree",
+    },
+    PaletteItem {
+        id: PaletteCommandId::OpenTokens,
+        label: "◈ Abrir monitor completo de tokens (term-claude)",
+        hint: "term-claude",
+        keywords: "tokens contexto context claude ollama costes consumo agentes",
     },
     PaletteItem {
         id: PaletteCommandId::OpenDashboardNow,
@@ -204,9 +222,9 @@ pub(crate) const PALETTE_ITEMS: &[PaletteItem] = &[
     },
     PaletteItem {
         id: PaletteCommandId::OpenTutorial,
-        label: "? Abrir tutorial guiado de velm (4 pasos)",
+        label: "? Abrir tutorial guiado de velm (cómo navegar y volver)",
         hint: "guía",
-        keywords: "tutorial guia ayuda onboarding empezar primeros pasos help",
+        keywords: "tutorial guia ayuda onboarding empezar primeros pasos help volver",
     },
     PaletteItem {
         id: PaletteCommandId::OpenSql,
@@ -216,7 +234,7 @@ pub(crate) const PALETTE_ITEMS: &[PaletteItem] = &[
     },
     PaletteItem {
         id: PaletteCommandId::OpenLocalAi,
-        label: "✦ Diagnóstico de IA local (Ollama / LM Studio)",
+        label: "✦ Diagnóstico de IA local (term-ai doctor)",
         hint: "term-ai",
         keywords: "ai doctor llm local ollama lmstudio diagnostico",
     },
@@ -434,22 +452,26 @@ pub(super) fn render_tutorial_overlay(
         }
         _ => {
             let tips = [
-                " barra superior (siempre visible con ratón):",
-                "   [⊞ repos] repos locales y GitHub   [◈ tokens] contexto y costes",
-                "   [⚙ ajustes] temas e ia local       [⌘ cmds] paleta rápida (Ctrl+K)",
-                "   [? guía] vuelve a abrir este tutorial cuando quieras",
+                " cómo volver atrás siempre (nunca te pierdes):",
+                "   Esc           cierra cualquier vista y vuelve a tu terminal",
+                "   [← volver]    aparece arriba si abres una segunda pestaña",
                 "",
-                " atajos clave:",
-                "   Ctrl+K       paleta de comandos    Ctrl+B % / \"  dividir panel",
-                "   Ctrl+B c     nueva pestaña         Ctrl+B d      salir sin cerrar",
-                "   velm overview                      mapa completo en terminal",
+                " widgets en vivo en la barra superior:",
+                "   [⬡ orquestador] organigrama, conversaciones y tokens en vivo",
+                "   [● IA: Ollama]  indica si tu IA local responde + sugerir comandos",
+                "   [🤖 agentes]    conectar Claude Code, Antigravity u Ollama en 1 clic",
+                "",
+                " atajos clave:  Ctrl+K paleta · Ctrl+O orquestador · Ctrl+G IA local",
             ];
             for (idx, line) in tips.iter().enumerate() {
                 let y = content_y + idx as u16;
                 if y >= max_y {
                     break;
                 }
-                let style = if line.starts_with(" barra") || line.starts_with(" atajos") {
+                let style = if line.starts_with(" cómo")
+                    || line.starts_with(" widgets")
+                    || line.starts_with(" atajos")
+                {
                     Style::default()
                         .fg(palette.accent)
                         .bg(palette.panel_bg)
@@ -1008,4 +1030,729 @@ fn draw_selectable_row(
         &format!(" {marker} {label}{check}"),
         style,
     );
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct OrchestratorNode {
+    pub(crate) pane_id: Option<String>,
+    pub(crate) workspace_id: String,
+    pub(crate) title: String,
+    pub(crate) agent_kind: String,
+    pub(crate) workspace_label: String,
+    pub(crate) branch: Option<String>,
+    pub(crate) status: crate::api::schema::AgentStatus,
+    pub(crate) summary: String,
+    pub(crate) badges: Vec<String>,
+    pub(crate) is_agent: bool,
+}
+
+pub(crate) fn build_orchestrator_nodes(snapshot: &ClientShellSnapshot) -> Vec<OrchestratorNode> {
+    let mut nodes = Vec::new();
+    for agent in &snapshot.agents {
+        let ws = snapshot
+            .workspaces
+            .iter()
+            .find(|w| w.workspace_id == agent.workspace_id);
+        let workspace_label = ws
+            .map(|w| w.label.clone())
+            .unwrap_or_else(|| "sesión".to_string());
+        let branch = ws.and_then(|w| w.branch.clone());
+        let agent_kind = agent
+            .display_agent
+            .clone()
+            .or_else(|| agent.agent.clone())
+            .unwrap_or_else(|| "agente".to_string());
+        let title = agent
+            .name
+            .clone()
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| agent.title.clone().filter(|s| !s.trim().is_empty()))
+            .or_else(|| {
+                agent
+                    .terminal_title_stripped
+                    .clone()
+                    .filter(|s| !s.trim().is_empty())
+            })
+            .unwrap_or_else(|| format!("{agent_kind} · {workspace_label}"));
+        let summary = agent
+            .terminal_title_stripped
+            .clone()
+            .or_else(|| agent.title.clone())
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| match agent.agent_status {
+                crate::api::schema::AgentStatus::Working => {
+                    "Ejecutando pasos activos en su panel...".to_string()
+                }
+                crate::api::schema::AgentStatus::Blocked => {
+                    "Esperando tu confirmación o entrada en este panel.".to_string()
+                }
+                crate::api::schema::AgentStatus::Done => {
+                    "Última tarea terminada; listo para la siguiente orden.".to_string()
+                }
+                _ => "Conectado y en espera de instrucciones.".to_string(),
+            });
+        let mut badges = Vec::new();
+        for (k, v) in &agent.state_labels {
+            if !v.trim().is_empty() {
+                badges.push(format!("{k}: {v}"));
+            }
+        }
+        for (k, v) in &agent.tokens {
+            if !v.trim().is_empty() {
+                badges.push(format!("{k} {v}"));
+            }
+        }
+        nodes.push(OrchestratorNode {
+            pane_id: Some(agent.pane_id.clone()),
+            workspace_id: agent.workspace_id.clone(),
+            title,
+            agent_kind,
+            workspace_label,
+            branch,
+            status: agent.agent_status,
+            summary,
+            badges,
+            is_agent: true,
+        });
+    }
+
+    if nodes.is_empty() {
+        for ws in &snapshot.workspaces {
+            let pane_id = snapshot
+                .panes
+                .iter()
+                .find(|p| p.workspace_id == ws.workspace_id && p.focused)
+                .or_else(|| {
+                    snapshot
+                        .panes
+                        .iter()
+                        .find(|p| p.workspace_id == ws.workspace_id)
+                })
+                .map(|p| p.pane_id.clone());
+            nodes.push(OrchestratorNode {
+                pane_id,
+                workspace_id: ws.workspace_id.clone(),
+                title: ws.label.clone(),
+                agent_kind: "terminal".to_string(),
+                workspace_label: ws.label.clone(),
+                branch: ws.branch.clone(),
+                status: ws.agent_status,
+                summary:
+                    "Sin agentes IA activos en este workspace. Pulsa `🤖 Conectar` o `⚡ Enjambre`."
+                        .to_string(),
+                badges: ws.tokens.iter().map(|(k, v)| format!("{k} {v}")).collect(),
+                is_agent: false,
+            });
+        }
+    }
+    nodes
+}
+
+fn status_badge(
+    status: crate::api::schema::AgentStatus,
+    palette: &Palette,
+) -> (&'static str, ratatui::style::Color) {
+    match status {
+        crate::api::schema::AgentStatus::Working => ("● trabajando", palette.green),
+        crate::api::schema::AgentStatus::Blocked => ("◐ pide permiso", palette.yellow),
+        crate::api::schema::AgentStatus::Done => ("✓ terminado", palette.accent),
+        _ => ("○ en espera", palette.overlay1),
+    }
+}
+
+fn status_dot(
+    status: crate::api::schema::AgentStatus,
+    palette: &Palette,
+) -> (&'static str, ratatui::style::Color) {
+    match status {
+        crate::api::schema::AgentStatus::Working => ("●", palette.green),
+        crate::api::schema::AgentStatus::Blocked => ("◐", palette.yellow),
+        crate::api::schema::AgentStatus::Done => ("✓", palette.accent),
+        _ => ("○", palette.overlay0),
+    }
+}
+
+pub(super) fn render_orchestrator_overlay(
+    buffer: &mut Buffer,
+    orch: &ClientOrchestratorOverlay,
+    snapshot: &ClientShellSnapshot,
+    live_telemetry: &crate::client::live_telemetry::LiveTelemetrySnapshot,
+    palette: &Palette,
+) -> Option<OverlayRender> {
+    let desired_w = buffer.area.width.saturating_sub(4).clamp(52, 110);
+    let desired_h = buffer.area.height.saturating_sub(2).clamp(16, 26);
+    let popup = popup(buffer.area, desired_w, desired_h)?;
+    let inner = panel(buffer, popup, palette.accent, palette.panel_bg)?;
+    if inner.width < 44 || inner.height < 12 {
+        return None;
+    }
+
+    // Header bar with explicit Esc / Back cue so users never feel lost
+    put_text(
+        buffer,
+        inner.x,
+        inner.y,
+        inner.width,
+        " ⬡ velm · orquestador visual (organigrama + actividad + tokens)",
+        Style::default()
+            .fg(palette.text)
+            .bg(palette.panel_bg)
+            .add_modifier(Modifier::BOLD),
+    );
+    let esc_pill = " ← Esc · Volver ";
+    let esc_w = display_width(esc_pill);
+    if inner.width > esc_w + 26 {
+        let esc_rect = Rect::new(inner.right().saturating_sub(esc_w), inner.y, esc_w, 1);
+        button(
+            buffer,
+            esc_rect,
+            esc_pill,
+            Style::default()
+                .fg(palette.text)
+                .bg(palette.surface0)
+                .add_modifier(Modifier::BOLD),
+        );
+    }
+    put_text(
+        buffer,
+        inner.x,
+        inner.y + 1,
+        inner.width,
+        &"─".repeat(inner.width as usize),
+        Style::default().fg(palette.surface0).bg(palette.panel_bg),
+    );
+
+    let nodes = build_orchestrator_nodes(snapshot);
+    let selected_idx = if nodes.is_empty() {
+        0
+    } else {
+        orch.selected.min(nodes.len().saturating_sub(1))
+    };
+
+    let body_top = inner.y + 2;
+    let body_bottom = inner.bottom().saturating_sub(3);
+    let body_h = body_bottom.saturating_sub(body_top);
+    let left_w = ((u32::from(inner.width) * 42) / 100).max(20) as u16;
+    let divider_x = inner.x + left_w;
+    let right_x = divider_x + 1;
+    let right_w = inner.right().saturating_sub(right_x);
+
+    // Draw vertical divider
+    for y in body_top..body_bottom {
+        put_text(
+            buffer,
+            divider_x,
+            y,
+            1,
+            "│",
+            Style::default().fg(palette.surface0).bg(palette.panel_bg),
+        );
+    }
+
+    // LEFT PANE: Org chart (organigrama)
+    let agent_count = snapshot.agents.len();
+    let ws_count = snapshot.workspaces.len();
+    put_text(
+        buffer,
+        inner.x,
+        body_top,
+        left_w,
+        " ORGANIGRAMA EN VIVO",
+        Style::default()
+            .fg(palette.accent)
+            .bg(palette.panel_bg)
+            .add_modifier(Modifier::BOLD),
+    );
+    put_text(
+        buffer,
+        inner.x,
+        body_top + 1,
+        left_w,
+        &format!(" ◉ Sesión ({agent_count} agentes · {ws_count} ws)"),
+        Style::default()
+            .fg(palette.text)
+            .bg(palette.panel_bg)
+            .add_modifier(Modifier::BOLD),
+    );
+
+    let mut rows = Vec::new();
+    let tree_start_y = body_top + 2;
+    let visible_nodes = body_bottom.saturating_sub(tree_start_y) as usize;
+    let scroll = selected_idx.saturating_sub(visible_nodes.saturating_sub(1));
+
+    for (vis_idx, (node_idx, node)) in nodes
+        .iter()
+        .enumerate()
+        .skip(scroll)
+        .take(visible_nodes)
+        .enumerate()
+    {
+        let y = tree_start_y + vis_idx as u16;
+        let rect = Rect::new(inner.x, y, left_w, 1);
+        let is_sel = node_idx == selected_idx;
+        let branch_glyph = if node_idx + 1 == nodes.len() {
+            "└─"
+        } else {
+            "├─"
+        };
+        let (dot, dot_color) = status_dot(node.status, palette);
+        let row_style = if is_sel {
+            Style::default()
+                .fg(contrast(palette))
+                .bg(palette.accent)
+                .add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().fg(palette.text).bg(palette.panel_bg)
+        };
+        buffer.set_style(rect, row_style);
+        let line = format!(" {branch_glyph} {dot} {}", node.title);
+        put_text(buffer, rect.x, rect.y, rect.width, &line, row_style);
+        if !is_sel && rect.width > 5 {
+            put_text(
+                buffer,
+                rect.x + 4,
+                rect.y,
+                2,
+                dot,
+                Style::default().fg(dot_color).bg(palette.panel_bg),
+            );
+        }
+        rows.push((rect, node_idx));
+    }
+
+    // RIGHT PANE TOP: Conversation / activity of selected node
+    if right_w >= 18 && body_h >= 6 {
+        put_text(
+            buffer,
+            right_x,
+            body_top,
+            right_w,
+            " CONVERSACIÓN Y ACTIVIDAD",
+            Style::default()
+                .fg(palette.accent)
+                .bg(palette.panel_bg)
+                .add_modifier(Modifier::BOLD),
+        );
+
+        let meter_top = body_bottom.saturating_sub(6).max(body_top + 5);
+        if let Some(node) = nodes.get(selected_idx) {
+            let (badge_txt, badge_color) = status_badge(node.status, palette);
+            put_text(
+                buffer,
+                right_x,
+                body_top + 1,
+                right_w,
+                &format!(" {}  [{}]", node.title, node.agent_kind),
+                Style::default()
+                    .fg(palette.text)
+                    .bg(palette.panel_bg)
+                    .add_modifier(Modifier::BOLD),
+            );
+            put_text(
+                buffer,
+                right_x,
+                body_top + 2,
+                right_w,
+                &format!(
+                    " estado: {badge_txt}   ws: {}{}",
+                    node.workspace_label,
+                    node.branch
+                        .as_deref()
+                        .map(|b| format!(" ({b})"))
+                        .unwrap_or_default()
+                ),
+                Style::default().fg(badge_color).bg(palette.panel_bg),
+            );
+            if body_top + 4 < meter_top {
+                put_text(
+                    buffer,
+                    right_x,
+                    body_top + 4,
+                    right_w,
+                    &format!(" > {}", node.summary),
+                    Style::default().fg(palette.text).bg(palette.panel_bg),
+                );
+            }
+            if !node.badges.is_empty() && body_top + 5 < meter_top {
+                put_text(
+                    buffer,
+                    right_x,
+                    body_top + 5,
+                    right_w,
+                    &format!("   {}", node.badges.join(" · ")),
+                    Style::default().fg(palette.overlay1).bg(palette.panel_bg),
+                );
+            }
+        } else {
+            put_text(
+                buffer,
+                right_x,
+                body_top + 2,
+                right_w,
+                " No hay agentes conectados todavía.",
+                Style::default().fg(palette.overlay1).bg(palette.panel_bg),
+            );
+        }
+
+        // RIGHT PANE BOTTOM: Live token consumption + local AI status + warning
+        if meter_top < body_bottom {
+            put_text(
+                buffer,
+                right_x,
+                meter_top,
+                right_w,
+                &"─".repeat(right_w as usize),
+                Style::default().fg(palette.surface0).bg(palette.panel_bg),
+            );
+        }
+        if meter_top + 1 < body_bottom {
+            put_text(
+                buffer,
+                right_x,
+                meter_top + 1,
+                right_w,
+                " CONSUMO EN VIVO Y MOTORES",
+                Style::default()
+                    .fg(palette.accent)
+                    .bg(palette.panel_bg)
+                    .add_modifier(Modifier::BOLD),
+            );
+        }
+        if meter_top + 2 < body_bottom {
+            let meter_line = match (live_telemetry.context_pct, live_telemetry.total_cost_usd) {
+                (Some(pct), Some(cost)) => {
+                    let filled = (usize::from(pct) / 10).min(10);
+                    let bar = format!("{}{}", "█".repeat(filled), "░".repeat(10 - filled));
+                    format!(
+                        " ◈ ctx [{bar}] {pct}%  ·  ~${cost:.2} ({} ses.)",
+                        live_telemetry.active_sessions
+                    )
+                }
+                (Some(pct), None) => {
+                    let filled = (usize::from(pct) / 10).min(10);
+                    let bar = format!("{}{}", "█".repeat(filled), "░".repeat(10 - filled));
+                    format!(" ◈ ctx [{bar}] {pct}%")
+                }
+                _ => " ◈ tokens: sin sesiones Claude recientes en ~/.claude".to_string(),
+            };
+            put_text(
+                buffer,
+                right_x,
+                meter_top + 2,
+                right_w,
+                &meter_line,
+                Style::default().fg(palette.text).bg(palette.panel_bg),
+            );
+        }
+        if meter_top + 3 < body_bottom {
+            let (ai_line, ai_color) = if live_telemetry.ai_online {
+                (
+                    format!(
+                        " ● IA local: {} conectada (127.0.0.1 · $0 API)",
+                        live_telemetry.ai_label
+                    ),
+                    palette.green,
+                )
+            } else {
+                (
+                    " ○ IA local: desconectada (ejecuta `ollama serve`)".to_string(),
+                    palette.overlay1,
+                )
+            };
+            put_text(
+                buffer,
+                right_x,
+                meter_top + 3,
+                right_w,
+                &ai_line,
+                Style::default().fg(ai_color).bg(palette.panel_bg),
+            );
+        }
+        if meter_top + 4 < body_bottom {
+            let (warn_line, warn_color) = if agent_count >= 2 {
+                (
+                    format!(
+                        " ⚠ {agent_count} agentes en paralelo (~{agent_count}× consumo tokens/API)"
+                    ),
+                    palette.yellow,
+                )
+            } else {
+                (
+                    "   Consejo: pulsa `s` para lanzar un enjambre o `a` para conectar un agente."
+                        .to_string(),
+                    palette.overlay0,
+                )
+            };
+            put_text(
+                buffer,
+                right_x,
+                meter_top + 4,
+                right_w,
+                &warn_line,
+                Style::default().fg(warn_color).bg(palette.panel_bg),
+            );
+        }
+    }
+
+    // Bottom buttons
+    let btn_y = inner.bottom().saturating_sub(2);
+    let primary_label = if nodes.iter().any(|n| n.is_agent) {
+        " → Ir al panel "
+    } else {
+        " 🤖 Conectar agente "
+    };
+    let primary_w = display_width(primary_label);
+    let primary = Rect::new(
+        inner.right().saturating_sub(primary_w + 1),
+        btn_y,
+        primary_w,
+        1,
+    );
+    button(
+        buffer,
+        primary,
+        primary_label,
+        Style::default()
+            .fg(contrast(palette))
+            .bg(palette.accent)
+            .add_modifier(Modifier::BOLD),
+    );
+
+    let swarm_label = " ⚡ Enjambre ";
+    let swarm_w = display_width(swarm_label);
+    let clear = Rect::new(primary.x.saturating_sub(swarm_w + 2), btn_y, swarm_w, 1);
+    button(
+        buffer,
+        clear,
+        swarm_label,
+        Style::default().fg(palette.yellow).bg(palette.surface0),
+    );
+
+    let cancel_label = " ← Esc Volver ";
+    let cancel_w = display_width(cancel_label);
+    let cancel = Rect::new(clear.x.saturating_sub(cancel_w + 2), btn_y, cancel_w, 1);
+    button(
+        buffer,
+        cancel,
+        cancel_label,
+        Style::default().fg(palette.text).bg(palette.surface0),
+    );
+
+    put_text(
+        buffer,
+        inner.x,
+        inner.bottom().saturating_sub(1),
+        inner.width,
+        " ↑/↓ elegir nodo · Enter ir al panel · s enjambre · a conectar agente · Esc volver a tu terminal",
+        Style::default().fg(palette.overlay0).bg(palette.panel_bg),
+    );
+
+    Some(OverlayRender {
+        area: popup,
+        primary,
+        clear,
+        cancel,
+        velm_overlay_rows: rows,
+        ..OverlayRender::default()
+    })
+}
+
+pub(super) fn render_local_ai_prompt_overlay(
+    buffer: &mut Buffer,
+    ai: &ClientLocalAiPromptOverlay,
+    live_telemetry: &crate::client::live_telemetry::LiveTelemetrySnapshot,
+    palette: &Palette,
+) -> Option<OverlayRender> {
+    let popup = popup(buffer.area, 78, 17)?;
+    let border_color = if live_telemetry.ai_online {
+        palette.green
+    } else {
+        palette.yellow
+    };
+    let inner = panel(buffer, popup, border_color, palette.panel_bg)?;
+    if inner.width < 34 || inner.height < 11 {
+        return None;
+    }
+
+    put_text(
+        buffer,
+        inner.x,
+        inner.y,
+        inner.width,
+        " ● velm · IA local y sugerencias de comandos (100% offline)",
+        Style::default()
+            .fg(palette.text)
+            .bg(palette.panel_bg)
+            .add_modifier(Modifier::BOLD),
+    );
+    put_text(
+        buffer,
+        inner.x,
+        inner.y + 1,
+        inner.width,
+        &"─".repeat(inner.width as usize),
+        Style::default().fg(palette.surface0).bg(palette.panel_bg),
+    );
+
+    // Live connection banner
+    let banner_rect = Rect::new(inner.x, inner.y + 2, inner.width, 2);
+    buffer.set_style(banner_rect, Style::default().bg(palette.surface0));
+    if live_telemetry.ai_online {
+        put_text(
+            buffer,
+            inner.x,
+            inner.y + 2,
+            inner.width,
+            &format!(
+                " ● CONECTADO: {} respondiendo en 127.0.0.1 · $0 API · sin nube",
+                live_telemetry.ai_label
+            ),
+            Style::default()
+                .fg(palette.green)
+                .bg(palette.surface0)
+                .add_modifier(Modifier::BOLD),
+        );
+        put_text(
+            buffer,
+            inner.x,
+            inner.y + 3,
+            inner.width,
+            "   Autocompletar activo: escribe abajo o usa Ctrl+G en tu shell (PowerShell / zsh).",
+            Style::default().fg(palette.text).bg(palette.surface0),
+        );
+    } else {
+        put_text(
+            buffer,
+            inner.x,
+            inner.y + 2,
+            inner.width,
+            " ○ SIN CONECTAR: Ollama (11434) y LM Studio (1234) no responden ahora",
+            Style::default()
+                .fg(palette.yellow)
+                .bg(palette.surface0)
+                .add_modifier(Modifier::BOLD),
+        );
+        put_text(
+            buffer,
+            inner.x,
+            inner.y + 3,
+            inner.width,
+            "   Para activarlo: ejecuta `ollama serve` (o inicia el servidor local de LM Studio).",
+            Style::default().fg(palette.text).bg(palette.surface0),
+        );
+    }
+
+    put_text(
+        buffer,
+        inner.x,
+        inner.y + 5,
+        inner.width,
+        " ¿Qué comando necesitas? (se sugiere directo en tu terminal, sin abrir pestañas):",
+        Style::default().fg(palette.overlay1).bg(palette.panel_bg),
+    );
+
+    let input_rect = Rect::new(inner.x, inner.y + 6, inner.width, 1);
+    buffer.set_style(
+        input_rect,
+        Style::default().fg(palette.text).bg(palette.surface0),
+    );
+    let prompt_text = if ai.query.is_empty() {
+        " > ej: listar puertos abiertos en windows / buscar archivos > 50MB...".to_string()
+    } else {
+        format!(" > {}_", ai.query)
+    };
+    put_text(
+        buffer,
+        input_rect.x,
+        input_rect.y,
+        input_rect.width,
+        &prompt_text,
+        Style::default()
+            .fg(if ai.query.is_empty() {
+                palette.overlay0
+            } else {
+                palette.text
+            })
+            .bg(palette.surface0),
+    );
+
+    if let Some(hint) = ai.last_hint.as_deref() {
+        put_text(
+            buffer,
+            inner.x,
+            inner.y + 8,
+            inner.width,
+            &format!(" {hint}"),
+            Style::default().fg(palette.accent).bg(palette.panel_bg),
+        );
+    } else {
+        put_text(
+            buffer,
+            inner.x,
+            inner.y + 8,
+            inner.width,
+            " Atajo directo en cualquier shell: Ctrl+G convierte tu texto en comando.",
+            Style::default().fg(palette.overlay0).bg(palette.panel_bg),
+        );
+    }
+
+    let btn_y = inner.bottom().saturating_sub(2);
+    let primary_label = if ai.query.trim().is_empty() {
+        " 🩺 Comprobar IA local "
+    } else {
+        " ↵ Sugerir comando "
+    };
+    let primary_w = display_width(primary_label);
+    let primary = Rect::new(
+        inner.right().saturating_sub(primary_w + 1),
+        btn_y,
+        primary_w,
+        1,
+    );
+    button(
+        buffer,
+        primary,
+        primary_label,
+        Style::default()
+            .fg(contrast(palette))
+            .bg(palette.accent)
+            .add_modifier(Modifier::BOLD),
+    );
+
+    let diag_label = " 🩺 Diagnóstico ";
+    let diag_w = display_width(diag_label);
+    let clear = Rect::new(primary.x.saturating_sub(diag_w + 2), btn_y, diag_w, 1);
+    button(
+        buffer,
+        clear,
+        diag_label,
+        Style::default().fg(palette.text).bg(palette.surface0),
+    );
+
+    let cancel_label = " ← Esc Volver ";
+    let cancel_w = display_width(cancel_label);
+    let cancel = Rect::new(clear.x.saturating_sub(cancel_w + 2), btn_y, cancel_w, 1);
+    button(
+        buffer,
+        cancel,
+        cancel_label,
+        Style::default().fg(palette.text).bg(palette.surface0),
+    );
+
+    put_text(
+        buffer,
+        inner.x,
+        inner.bottom().saturating_sub(1),
+        inner.width,
+        " Escribe tu petición · Enter enviar a tu terminal · Esc volver",
+        Style::default().fg(palette.overlay0).bg(palette.panel_bg),
+    );
+
+    Some(OverlayRender {
+        area: popup,
+        primary,
+        clear,
+        cancel,
+        ..OverlayRender::default()
+    })
 }

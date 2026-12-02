@@ -783,6 +783,44 @@ impl ClientShellState {
             }
             return;
         }
+        if matches!(self.overlay, Some(ClientShellOverlay::Orchestrator(_))) {
+            if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+                if super::contains(self.hits.overlay_primary, point) {
+                    self.activate_orchestrator_node(outcome);
+                } else if super::contains(self.hits.overlay_clear, point) {
+                    self.open_swarm_overlay();
+                    outcome.repaint = true;
+                } else if super::contains(self.hits.overlay_cancel, point) {
+                    self.overlay = None;
+                    outcome.repaint = true;
+                } else if let Some((_, idx)) = self
+                    .hits
+                    .velm_overlay_rows
+                    .iter()
+                    .find(|(rect, _)| super::contains(*rect, point))
+                    .copied()
+                {
+                    if let Some(ClientShellOverlay::Orchestrator(o)) = self.overlay.as_mut() {
+                        o.selected = idx;
+                    }
+                    outcome.repaint = true;
+                }
+            }
+            return;
+        }
+        if matches!(self.overlay, Some(ClientShellOverlay::LocalAiPrompt(_))) {
+            if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+                if super::contains(self.hits.overlay_primary, point) {
+                    self.submit_local_ai_prompt(false, outcome);
+                } else if super::contains(self.hits.overlay_clear, point) {
+                    self.submit_local_ai_prompt(true, outcome);
+                } else if super::contains(self.hits.overlay_cancel, point) {
+                    self.overlay = None;
+                    outcome.repaint = true;
+                }
+            }
+            return;
+        }
         if matches!(
             self.overlay,
             Some(ClientShellOverlay::ProductAnnouncement(_))

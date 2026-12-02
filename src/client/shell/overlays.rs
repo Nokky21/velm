@@ -44,6 +44,7 @@ pub(crate) fn render_client_overlay(
     active_endpoint_id: &ClientEndpointId,
     k: &LiveKeybindConfig,
     theme_name: &str,
+    live_telemetry: &crate::client::live_telemetry::LiveTelemetrySnapshot,
     p: &Palette,
 ) -> Option<OverlayRender> {
     if !matches!(
@@ -69,6 +70,12 @@ pub(crate) fn render_client_overlay(
         }
         ClientShellOverlay::Swarm(v) => velm_overlays::render_swarm_overlay(b, v, p),
         ClientShellOverlay::AgentsHub(v) => velm_overlays::render_agents_hub_overlay(b, v, p),
+        ClientShellOverlay::Orchestrator(v) => {
+            velm_overlays::render_orchestrator_overlay(b, v, s, live_telemetry, p)
+        }
+        ClientShellOverlay::LocalAiPrompt(v) => {
+            velm_overlays::render_local_ai_prompt_overlay(b, v, live_telemetry, p)
+        }
         ClientShellOverlay::ProductAnnouncement(v) => render_product_announcement_overlay(b, v, p),
         ClientShellOverlay::ReleaseNotes(v) => {
             render_release_notes_overlay(b, v, &s.update_install_command, p)

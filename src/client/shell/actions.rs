@@ -1230,17 +1230,21 @@ impl ClientShellState {
         outcome: &mut ClientShellInput,
     ) {
         match action {
-            SuiteDockAction::Repos => self.launch_tool_tab("repos", "term-repos", outcome),
-            SuiteDockAction::ClaudeTokens => {
-                self.launch_tool_tab("tokens", "term-claude", outcome);
+            SuiteDockAction::Orchestrator => {
+                self.open_orchestrator_overlay();
+                outcome.repaint = true;
             }
-            SuiteDockAction::Sql => self.launch_tool_tab("sql", "term-sql", outcome),
-            SuiteDockAction::LocalAi => {
-                self.launch_tool_tab("ia-local", "term-ai doctor", outcome);
+            SuiteDockAction::LocalAiPrompt => {
+                self.open_local_ai_prompt_overlay();
+                outcome.repaint = true;
             }
-            SuiteDockAction::LocalAiSettings => {
-                self.open_settings_overlay();
-                self.select_settings_section(ClientSettingsSection::LocalSuite, outcome);
+            SuiteDockAction::AgentsHub => {
+                self.open_agents_hub_overlay();
+                outcome.repaint = true;
+            }
+            SuiteDockAction::Tutorial => {
+                self.open_tutorial_overlay();
+                outcome.repaint = true;
             }
         }
     }
@@ -1251,22 +1255,19 @@ impl ClientShellState {
         outcome: &mut ClientShellInput,
     ) {
         match action {
-            TopBarAction::Repos => self.launch_tool_tab("repos", "term-repos", outcome),
-            TopBarAction::Tokens => self.launch_tool_tab("tokens", "term-claude", outcome),
+            TopBarAction::BackToTerminal => {
+                self.focus_primary_terminal_tab(outcome);
+            }
+            TopBarAction::Tokens | TopBarAction::Orchestrator => {
+                self.open_orchestrator_overlay();
+                outcome.repaint = true;
+            }
+            TopBarAction::LocalAiPrompt => {
+                self.open_local_ai_prompt_overlay();
+                outcome.repaint = true;
+            }
             TopBarAction::AgentsHub => {
                 self.open_agents_hub_overlay();
-                outcome.repaint = true;
-            }
-            TopBarAction::Swarm => {
-                self.open_swarm_overlay();
-                outcome.repaint = true;
-            }
-            TopBarAction::Settings => {
-                self.open_settings_overlay();
-                outcome.repaint = true;
-            }
-            TopBarAction::CommandPalette => {
-                self.open_command_palette_overlay();
                 outcome.repaint = true;
             }
             TopBarAction::Tutorial => {
@@ -1274,6 +1275,126 @@ impl ClientShellState {
                 outcome.repaint = true;
             }
         }
+    }
+
+    pub(super) fn focus_primary_terminal_tab(&mut self, outcome: &mut ClientShellInput) {
+        let Some(first_tab_id) = self.snapshot.as_deref().and_then(|snapshot| {
+            let ws_id = snapshot.focused_workspace_id.as_deref()?;
+            snapshot
+                .tabs
+                .iter()
+                .find(|tab| tab.workspace_id == ws_id)
+                .map(|tab| tab.tab_id.clone())
+        }) else {
+            return;
+        };
+        self.push_endpoint_method(
+            crate::api::schema::Method::TabFocus(crate::api::schema::TabTarget {
+                tab_id: first_tab_id,
+            }),
+            outcome,
+        );
+        outcome.repaint = true;
+    }
+
+    pub(super) fn open_orchestrator_overlay(&mut self) {
+        self.overlay = Some(ClientShellOverlay::Orchestrator(
+            ClientOrchestratorOverlay { selected: 0 },
+        ));
+    }
+
+    pub(super) fn activate_orchestrator_node(&mut self, outcome: &mut ClientShellInput) {
+        let selected = match self.overlay.as_ref() {
+            Some(ClientShellOverlay::Orchestrator(orch)) => orch.selected,
+            _ => return,
+        };
+        let node = self.snapshot.as_deref().and_then(|snapshot| {
+            let nodes = render::velm_overlays::build_orchestrator_nodes(snapshot);
+            if nodes.is_empty() {
+                None
+            } else {
+                nodes.get(selected.min(nodes.len() - 1)).cloned()
+            }
+        });
+        let Some(node) = node else {
+            self.open_agents_hub_overlay();
+            outcome.repaint = true;
+            return;
+        };
+        if !node.is_agent {
+            self.open_agents_hub_overlay();
+            outcome.repaint = true;
+            return;
+        }
+        self.overlay = None;
+        if let Some(pane_id) = node.pane_id {
+            self.push_endpoint_method(
+                crate::api::schema::Method::PaneFocus(crate::api::schema::PaneTarget { pane_id }),
+                outcome,
+            );
+        } else {
+            self.push_endpoint_method(
+                crate::api::schema::Method::WorkspaceFocus(crate::api::schema::WorkspaceTarget {
+                    workspace_id: node.workspace_id,
+                }),
+                outcome,
+            );
+        }
+        outcome.repaint = true;
+    }
+
+    pub(super) fn open_local_ai_prompt_overlay(&mut self) {
+        self.overlay = Some(ClientShellOverlay::LocalAiPrompt(
+            ClientLocalAiPromptOverlay {
+                query: String::new(),
+                last_hint: None,
+            },
+        ));
+    }
+
+    pub(super) fn submit_local_ai_prompt(
+        &mut self,
+        force_doctor: bool,
+        outcome: &mut ClientShellInput,
+    ) {
+        let query = match self.overlay.take() {
+            Some(ClientShellOverlay::LocalAiPrompt(ai)) => ai.query,
+            _ => return,
+        };
+        let trimmed = query.trim();
+        let command = if force_doctor || trimmed.is_empty() {
+            "term-ai doctor".to_string()
+        } else {
+            let escaped = trimmed.replace('"', "\\\"");
+            format!("term-ai suggest \"{escaped}\"")
+        };
+
+        // Send directly to the active terminal pane so we don't spawn unnecessary extra tabs.
+        let focused_pane = self.snapshot.as_deref().and_then(|snapshot| {
+            snapshot.focused_pane_id.clone().or_else(|| {
+                snapshot
+                    .panes
+                    .iter()
+                    .find(|p| p.focused)
+                    .or_else(|| snapshot.panes.first())
+                    .map(|p| p.pane_id.clone())
+            })
+        });
+        if let Some(pane_id) = focused_pane {
+            self.push_endpoint_method(
+                crate::api::schema::Method::PaneSendInput(
+                    crate::api::schema::PaneSendInputParams {
+                        pane_id,
+                        text: command,
+                        keys: vec!["Enter".to_string()],
+                    },
+                ),
+                outcome,
+            );
+        } else {
+            self.launch_tool_tab("ia-local", &command, outcome);
+        }
+        outcome.repaint = true;
     }
 
     pub(super) fn open_agents_hub_overlay(&mut self) {
@@ -1583,6 +1704,8 @@ impl ClientShellState {
         self.overlay = None;
         use render::velm_overlays::PaletteCommandId as Cmd;
         match item.id {
+            Cmd::OpenOrchestrator => self.open_orchestrator_overlay(),
+            Cmd::OpenLocalAiPrompt => self.open_local_ai_prompt_overlay(),
             Cmd::OpenAgentsHub => self.open_agents_hub_overlay(),
             Cmd::OpenRepos => self.launch_tool_tab("repos", "term-repos", outcome),
             Cmd::OpenTokens => self.launch_tool_tab("tokens", "term-claude", outcome),

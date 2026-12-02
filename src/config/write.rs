@@ -18,8 +18,8 @@ impl Default for LocalSuiteSettings {
             repos_enabled: true,
             claude_enabled: true,
             sql_enabled: false,
-            auto_open_suite: true,
-            startup_layout: "dashboard".to_string(),
+            auto_open_suite: false,
+            startup_layout: "minimal".to_string(),
             local_agent: String::new(),
         }
     }

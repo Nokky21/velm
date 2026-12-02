@@ -81,11 +81,11 @@ cargo install --path crates/term-sql --locked
 
 ## Qué ofrece
 
-- **Dashboard dividido por defecto y barra superior clicable:** Al abrir `velm` tienes tu shell a la izquierda, monitor de tokens y contexto IA (`term-claude`) arriba a la derecha, y tus repos Git locales + GitHub (`term-repos`) abajo a la derecha — además de una barra superior siempre visible (`⊞ repos`, `◈ tokens`, `⚡ swarm`, `⚙ ajustes`, `⌘ cmds`, `? guía`).
-- **Modo Orquestador / Enjambre (`velm swarm`):** Lanza un workspace coordinado con varios agentes en paralelo (1 orquestador + 1–3 workers en Git worktrees aislados + monitor de tokens en vivo) con presets `dev`, `audit` y `research` — siempre con **aviso explícito de consumo elevado y confirmación obligatoria** (`2×–4×` tokens / cuota API / RAM local) y parada instantánea (`velm swarm stop`).
-- **Tutorial interactivo de 4 pasos y paleta `Ctrl+K`:** En el primer arranque eliges tema en vivo, vista inicial (`dashboard`, `tabs` o `minimal`) y agente automático (`agy`/Antigravity, `ollama`, `claude`, `codex`, `opencode`). Con `Ctrl+K` buscas cualquier acción al instante.
-- **Bloques semánticos `OSC 133` (zsh y PowerShell):** [`shell/term.zsh`](shell/term.zsh) y [`shell/term.ps1`](shell/term.ps1) emiten marcas `A/B/C/D` y activan `Ctrl+G` para sugerir comandos con tu LLM local, `Ctrl+B y` para copiar la última salida y `Ctrl+B Alt+E` para explicar el último error offline.
-- **Aislado de `herdr`:** Usa su propia configuración (`~/.config/velm/config.toml` / `%APPDATA%\velm\config.toml`) y sockets propios (`velm.sock`, `velm-client.sock`).
+- **Terminal limpia por defecto y widgets en vivo en la barra:** Al abrir `velm` tienes tu terminal despejada sin pantallas partidas a la fuerza. La barra superior y el panel lateral muestran en vivo el estado de tu **IA local** (`● IA: Ollama` / `○ IA: off`), **tokens y coste** (`◈ 58% · $0.39`), acceso en 1 clic al **Orquestador visual** (`⬡ orquestador`), **Agentes** (`🤖 agentes`) y un botón destacado **`← volver`** si abres otra pestaña para que nunca te pierdas.
+- **Orquestador visual (`Ctrl+O`) y modo Enjambre (`velm swarm`):** Pulsa `Ctrl+O` (o haz clic en `⬡ orquestador`) para abrir la vista unificada con **organigrama en vivo de agentes**, **conversación/actividad** del nodo seleccionado, medidor de tokens/costes y botón `← Esc · Volver` — además de lanzar enjambres multi-agente (`dev`, `audit`, `research`) en Git worktrees aislados con **aviso obligatorio de consumo elevado** (`2×–4×` tokens / cuota API) y parada en 1 comando (`velm swarm stop`).
+- **Estado de IA local en vivo y sugerencias de comandos sin abrir pestañas:** Haz clic en `● IA: Ollama` (o pulsa `Ctrl+G` en PowerShell/zsh) para saber al instante si Ollama (`11434`) o LM Studio (`1234`) responden en loopback y convertir peticiones en español en comandos directo en tu terminal.
+- **Hub de agentes en 1 clic (`velm connect`) y tutorial claro:** Conecta Claude Code, Antigravity (`agy`), Ollama, Codex u OpenCode desde `🤖 agentes` o `velm connect`. Busca cualquier acción con `Ctrl+K` o abre la guía en `? guía`.
+- **Bloques semánticos `OSC 133` (zsh y PowerShell) y aislamiento:** [`shell/term.zsh`](shell/term.zsh) y [`shell/term.ps1`](shell/term.ps1) activan `Ctrl+G`, `Ctrl+B y` y `Ctrl+B Alt+E`, mientras `velm` usa su propia configuración (`~/.config/velm/config.toml` / `%APPDATA%\velm\config.toml`) y sockets propios (`velm.sock`, `velm-client.sock`).
 
 ---
 
@@ -95,7 +95,7 @@ Todos los binarios comparten validación en [`crates/term-config`](crates/term-c
 
 | Binario | Qué hace | Política de red / seguridad | Salida | Guía |
 |---|---|---|---|---|
-| **`velm`** | Multiplexor principal, dashboard dividido, orquestador `velm swarm`, paleta `Ctrl+K`, `velm overview`, `velm setup`, `velm update` | Cero telemetría, sin pings de actualización ni descarga remota de plugins | TUI / CLI / `--json` | [README.es.md](README.es.md) |
+| **`velm`** | Multiplexor principal, widgets en vivo, orquestador visual `Ctrl+O`, `velm swarm`, `velm connect`, paleta `Ctrl+K`, `velm overview`, `velm setup`, `velm update` | Cero telemetría, sin pings de actualización ni descarga remota de plugins | TUI / CLI / `--json` | [README.es.md](README.es.md) |
 | **`term-ai`** | Sugiere comandos en `zsh` y `PowerShell` (`Ctrl+G`), explica la última salida, `doctor`, `bench` | **Solo HTTP en loopback** (`127.0.0.1`, `::1`, `localhost`), `ureq` compilado **sin TLS**, sin redirecciones. Comandos destructivos salen comentados con `#` (código 4) | CLI / stream | [docs/asistente.md](docs/asistente.md) |
 | **`term-repos`** | Radar TUI paralelo de repos Git locales + pestaña `2:GitHub` vía tu `gh` CLI local (clonar/abrir con `Enter`) | **Solo lectura local** (`GIT_OPTIONAL_LOCKS=0`, `GIT_TERMINAL_PROMPT=0`). Nunca lee tokens de GitHub; delega en tu `gh` | TUI / `--json` | [docs/repos.md](docs/repos.md) |
 | **`term-claude`** | Monitor local de sesiones Claude, barras de contexto, costes, CLIs de agentes detectados y modelos Ollama locales | **Solo lectura local**, cero nube. Deduplica por `message.id` y alerta de contexto alto | TUI / `--json` | [docs/claude.md](docs/claude.md) |
@@ -107,15 +107,16 @@ Todos los binarios comparten validación en [`crates/term-config`](crates/term-c
 
 | Comando / Atajo | Acción |
 |---|---|
-| `velm` | Abre o reconecta a tu workspace visual persistente |
+| `velm` | Abre tu terminal limpia con barra de widgets en vivo (IA local + tokens + orquestador) |
+| `Ctrl+O` (o `[⬡ orquestador]`) | Abre el Orquestador visual (organigrama + actividad + tokens); pulsa `Esc` para volver siempre |
 | `velm connect [claude\|antigravity\|ollama]` | Conecta Claude Code, Antigravity, Ollama, Codex u OpenCode en 1 paso |
-| `velm swarm "<objetivo>"` | Lanza el modo Orquestador / Enjambre multi-agente (con aviso de consumo y confirmación) |
+| `velm swarm "<objetivo>"` | Lanza el modo Enjambre multi-agente (con aviso de consumo y confirmación) |
 | `velm swarm status` / `velm swarm stop` | Consulta o detiene al instante todos los workspaces de enjambre activos |
 | `velm overview` (alias `velm all`, `velm guide`) | Mapa visual de herramientas instaladas, estado local, comandos y atajos (`--plain`, `--json`) |
 | `velm setup` | Asistente interactivo de 20s para tema, IA local, suite y agente al inicio |
 | `velm update` | Actualiza a la última release verificada con SHA-256 (`--print` para inspeccionar antes) |
-| `Ctrl+K` | Paleta rápida de comandos (agentes, repos, tokens, enjambre, temas, ajustes, tutorial) |
-| `Ctrl+G` | Convierte texto a comando en `zsh` o `PowerShell` (`term-ai`) |
+| `Ctrl+K` | Paleta rápida de comandos (orquestador, IA local, agentes, repos, tokens, enjambre, temas, tutorial) |
+| `Ctrl+G` | Convierte texto a comando en `zsh` o `PowerShell` (`term-ai`, 100% offline) |
 | `Ctrl+B y` / `Ctrl+B Alt+E` | Copia la salida del último comando / explica el último error con tu LLM local (`OSC 133`) |
 | `Ctrl+B d` | Desconecta dejando sesiones y agentes corriendo en segundo plano |
 

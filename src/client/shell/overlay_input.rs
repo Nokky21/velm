@@ -672,6 +672,74 @@ impl ClientShellState {
             return;
         }
 
+        if matches!(self.overlay, Some(ClientShellOverlay::Orchestrator(_))) {
+            let count = self
+                .snapshot
+                .as_deref()
+                .map(|s| render::velm_overlays::build_orchestrator_nodes(s).len())
+                .unwrap_or(0);
+            match key.code {
+                KeyCode::Esc => {
+                    self.overlay = None;
+                    outcome.repaint = true;
+                }
+                KeyCode::Up | KeyCode::Char('k') => {
+                    if let Some(ClientShellOverlay::Orchestrator(o)) = self.overlay.as_mut() {
+                        o.selected = o.selected.saturating_sub(1);
+                    }
+                    outcome.repaint = true;
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    if let Some(ClientShellOverlay::Orchestrator(o)) = self.overlay.as_mut() {
+                        o.selected = (o.selected + 1).min(count.saturating_sub(1));
+                    }
+                    outcome.repaint = true;
+                }
+                KeyCode::Char('s') | KeyCode::Char('S') => {
+                    self.open_swarm_overlay();
+                    outcome.repaint = true;
+                }
+                KeyCode::Char('a') | KeyCode::Char('A') => {
+                    self.open_agents_hub_overlay();
+                    outcome.repaint = true;
+                }
+                KeyCode::Enter => {
+                    self.activate_orchestrator_node(outcome);
+                }
+                _ => {}
+            }
+            return;
+        }
+
+        if matches!(self.overlay, Some(ClientShellOverlay::LocalAiPrompt(_))) {
+            match key.code {
+                KeyCode::Esc => {
+                    self.overlay = None;
+                    outcome.repaint = true;
+                }
+                KeyCode::Enter => {
+                    self.submit_local_ai_prompt(false, outcome);
+                }
+                KeyCode::Backspace => {
+                    if let Some(ClientShellOverlay::LocalAiPrompt(ai)) = self.overlay.as_mut() {
+                        ai.query.pop();
+                    }
+                    outcome.repaint = true;
+                }
+                KeyCode::Char(ch)
+                    if !key.modifiers.contains(KeyModifiers::CONTROL)
+                        && !key.modifiers.contains(KeyModifiers::ALT) =>
+                {
+                    if let Some(ClientShellOverlay::LocalAiPrompt(ai)) = self.overlay.as_mut() {
+                        ai.query.push(ch);
+                    }
+                    outcome.repaint = true;
+                }
+                _ => {}
+            }
+            return;
+        }
+
         if matches!(
             self.overlay,
             Some(ClientShellOverlay::ProductAnnouncement(_))

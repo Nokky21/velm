@@ -348,6 +348,7 @@ fn every_dialog_and_menu_occludes_its_panel_not_the_whole_screen() {
                 &state.active_endpoint_id,
                 &state.config.keybinds,
                 &state.config.theme_name,
+                &state.live_telemetry,
                 &state.config.palette,
             ),
         }

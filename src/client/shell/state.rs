@@ -83,12 +83,11 @@ pub(super) enum ClientMobileTarget {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum TopBarAction {
-    Repos,
+    BackToTerminal,
     Tokens,
+    LocalAiPrompt,
+    Orchestrator,
     AgentsHub,
-    Swarm,
-    Settings,
-    CommandPalette,
     Tutorial,
 }
 
@@ -297,6 +296,8 @@ pub(super) enum ClientShellOverlayKind {
     CommandPalette,
     Swarm,
     AgentsHub,
+    Orchestrator,
+    LocalAiPrompt,
     ProductAnnouncement,
     ReleaseNotes,
     Rename,
@@ -401,11 +402,10 @@ pub(super) struct ClientGlobalMenuOverlay {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SuiteDockAction {
-    Repos,
-    ClaudeTokens,
-    Sql,
-    LocalAi,
-    LocalAiSettings,
+    Orchestrator,
+    LocalAiPrompt,
+    AgentsHub,
+    Tutorial,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -644,12 +644,25 @@ pub(super) struct ClientAgentsHubOverlay {
 }
 
 #[derive(Debug)]
+pub(super) struct ClientOrchestratorOverlay {
+    pub(super) selected: usize,
+}
+
+#[derive(Debug)]
+pub(super) struct ClientLocalAiPromptOverlay {
+    pub(super) query: String,
+    pub(super) last_hint: Option<String>,
+}
+
+#[derive(Debug)]
 pub(super) enum ClientShellOverlay {
     Onboarding,
     Tutorial(ClientTutorialOverlay),
     CommandPalette(ClientCommandPaletteOverlay),
     Swarm(ClientSwarmOverlay),
     AgentsHub(ClientAgentsHubOverlay),
+    Orchestrator(ClientOrchestratorOverlay),
+    LocalAiPrompt(ClientLocalAiPromptOverlay),
     ProductAnnouncement(crate::app::state::ProductAnnouncementState),
     ReleaseNotes(crate::app::state::ReleaseNotesState),
     Rename(ClientRenameOverlay),
@@ -672,6 +685,8 @@ impl ClientShellOverlay {
             Self::CommandPalette(_) => ClientShellOverlayKind::CommandPalette,
             Self::Swarm(_) => ClientShellOverlayKind::Swarm,
             Self::AgentsHub(_) => ClientShellOverlayKind::AgentsHub,
+            Self::Orchestrator(_) => ClientShellOverlayKind::Orchestrator,
+            Self::LocalAiPrompt(_) => ClientShellOverlayKind::LocalAiPrompt,
             Self::ProductAnnouncement(_) => ClientShellOverlayKind::ProductAnnouncement,
             Self::ReleaseNotes(_) => ClientShellOverlayKind::ReleaseNotes,
             Self::Rename(_) => ClientShellOverlayKind::Rename,
@@ -1042,6 +1057,7 @@ pub(crate) struct ClientShellState {
     pub(super) endpoint_error: Option<String>,
     pub(super) endpoint_error_deadline: Option<std::time::Instant>,
     pub(super) dismissed_product_announcement: Option<(String, String)>,
+    pub(super) live_telemetry: crate::client::live_telemetry::LiveTelemetrySnapshot,
 }
 
 pub(super) fn product_announcement_state(
@@ -1211,7 +1227,19 @@ impl ClientShellState {
             endpoint_error: None,
             endpoint_error_deadline: None,
             dismissed_product_announcement: None,
+            live_telemetry: crate::client::live_telemetry::LiveTelemetrySnapshot::default(),
         }
+    }
+
+    pub(crate) fn set_live_telemetry(
+        &mut self,
+        next: crate::client::live_telemetry::LiveTelemetrySnapshot,
+    ) -> bool {
+        if self.live_telemetry == next {
+            return false;
+        }
+        self.live_telemetry = next;
+        true
     }
 
     pub(super) fn resume_mobile_switcher_if_ready(&mut self) -> bool {

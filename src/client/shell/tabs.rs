@@ -9,6 +9,7 @@ pub(crate) fn render_tab_bar(
     area: Rect,
     snapshot: &ClientShellSnapshot,
     config: &ClientShellConfig,
+    live_telemetry: &crate::client::live_telemetry::LiveTelemetrySnapshot,
     tab_scroll: &mut usize,
     reveal_focused_tab: &mut bool,
     tab_drag_insert_index: Option<usize>,
@@ -222,8 +223,35 @@ pub(crate) fn render_tab_bar(
     }
     hits.top_bar_actions.clear();
     if snapshot.tab_bar_right.is_empty() && !overflow && mouse_chrome {
-        let min_x = hits.new_tab.right().saturating_add(2);
-        render_top_bar_actions(buffer, area.y, min_x, content.right(), palette, hits);
+        let mut min_x = hits.new_tab.right().saturating_add(1);
+        let on_secondary_tab = tabs.len() > 1 && tabs.first().is_some_and(|first| !first.focused);
+        if on_secondary_tab {
+            let back_label = " ← volver ";
+            let back_w = display_width(back_label);
+            if min_x.saturating_add(back_w) <= content.right() {
+                let rect = Rect::new(min_x, area.y, back_w, 1);
+                let style = Style::default()
+                    .fg(panel_contrast_fg(palette))
+                    .bg(palette.accent)
+                    .add_modifier(Modifier::BOLD);
+                buffer.set_style(rect, style);
+                put_text(buffer, rect.x, rect.y, rect.width, back_label, style);
+                hits.top_bar_actions
+                    .push((rect, TopBarAction::BackToTerminal));
+                min_x = rect.right().saturating_add(2);
+            }
+        } else {
+            min_x = min_x.saturating_add(1);
+        }
+        render_top_bar_actions(
+            buffer,
+            area.y,
+            min_x,
+            content.right(),
+            live_telemetry,
+            palette,
+            hits,
+        );
     }
     render_tab_bar_status(buffer, area, snapshot, palette);
 }
@@ -233,22 +261,33 @@ fn render_top_bar_actions(
     y: u16,
     min_x: u16,
     right_edge: u16,
+    live_telemetry: &crate::client::live_telemetry::LiveTelemetrySnapshot,
     palette: &Palette,
     hits: &mut ShellHitMap,
 ) {
-    // Ordered right-to-left by priority so the most helpful controls always stay visible first.
-    let items: [(&str, TopBarAction, bool); 7] = [
-        (" ? guía ", TopBarAction::Tutorial, true),
-        (" 🤖 agentes ", TopBarAction::AgentsHub, true),
-        (" ⚡ swarm ", TopBarAction::Swarm, false),
-        (" ◈ tokens ", TopBarAction::Tokens, false),
-        (" ⊞ repos ", TopBarAction::Repos, false),
-        (" ⚙ ajustes ", TopBarAction::Settings, false),
-        (" ⌘ cmds ", TopBarAction::CommandPalette, false),
+    let (ai_pill, ai_online) = live_telemetry.top_bar_ai_pill();
+    let tokens_pill = live_telemetry.top_bar_tokens_pill();
+    // Ordered right-to-left by priority: guide, visual orchestrator, live local AI status, live tokens/cost, 1-click agents.
+    let items: [(String, TopBarAction, bool, bool); 5] = [
+        (" ? guía ".to_string(), TopBarAction::Tutorial, false, true),
+        (
+            " ⬡ orquestador ".to_string(),
+            TopBarAction::Orchestrator,
+            false,
+            true,
+        ),
+        (ai_pill, TopBarAction::LocalAiPrompt, ai_online, false),
+        (tokens_pill, TopBarAction::Tokens, false, false),
+        (
+            " 🤖 agentes ".to_string(),
+            TopBarAction::AgentsHub,
+            false,
+            false,
+        ),
     ];
     let mut cursor_right = right_edge;
-    for (label, action, accent) in items {
-        let w = display_width(label);
+    for (label, action, is_online, accent) in items {
+        let w = display_width(&label);
         let Some(start_x) = cursor_right.checked_sub(w) else {
             break;
         };
@@ -256,7 +295,12 @@ fn render_top_bar_actions(
             break;
         }
         let rect = Rect::new(start_x, y, w, 1);
-        let style = if accent {
+        let style = if is_online {
+            Style::default()
+                .fg(palette.green)
+                .bg(palette.surface0)
+                .add_modifier(Modifier::BOLD)
+        } else if accent {
             Style::default()
                 .fg(palette.accent)
                 .bg(palette.surface0)
@@ -265,7 +309,7 @@ fn render_top_bar_actions(
             Style::default().fg(palette.overlay1).bg(palette.surface0)
         };
         buffer.set_style(rect, style);
-        put_text(buffer, rect.x, rect.y, rect.width, label, style);
+        put_text(buffer, rect.x, rect.y, rect.width, &label, style);
         hits.top_bar_actions.push((rect, action));
         cursor_right = start_x.saturating_sub(1);
     }

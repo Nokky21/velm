@@ -683,6 +683,13 @@ impl ClientShellState {
                     outcome.repaint = true;
                     return None;
                 }
+                if key.modifiers == crossterm::event::KeyModifiers::CONTROL
+                    && matches!(key.code, KeyCode::Char('o') | KeyCode::Char('O'))
+                {
+                    self.open_orchestrator_overlay();
+                    outcome.repaint = true;
+                    return None;
+                }
                 if self.config.keybinds.matches_prefix(key) {
                     self.mode = ClientShellMode::Prefix;
                     outcome.repaint = true;

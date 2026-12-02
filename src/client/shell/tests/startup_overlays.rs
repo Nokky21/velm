@@ -567,8 +567,8 @@ fn swarm_overlay_shows_consumption_warning_and_launches_on_confirm() {
             .hits
             .top_bar_actions
             .iter()
-            .any(|(_, action)| *action == TopBarAction::Swarm),
-        "top bar should expose clickable swarm button"
+            .any(|(_, action)| *action == TopBarAction::Orchestrator),
+        "top bar should expose clickable orchestrator button"
     );
 
     // Open Swarm overlay via Ctrl+K search
@@ -645,12 +645,12 @@ fn agents_hub_connects_claude_and_antigravity_in_one_step() {
         "top bar should expose clickable 🤖 agentes button"
     );
 
-    // Open AgentsHub via Ctrl+K (first item matches "claude")
+    // Open AgentsHub via Ctrl+K (search "conectar")
     state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
         KeyCode::Char('k'),
         KeyModifiers::CONTROL,
     ))]);
-    for ch in "agentes".chars() {
+    for ch in "conectar".chars() {
         state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
             KeyCode::Char(ch),
             KeyModifiers::NONE,
@@ -691,6 +691,144 @@ fn agents_hub_connects_claude_and_antigravity_in_one_step() {
     assert!(
         launch.actions.len() >= 2,
         "should dispatch IntegrationInstall + TabCreate for Antigravity"
+    );
+}
+
+#[test]
+fn visual_orchestrator_live_widgets_and_back_button_work_without_extra_tabs() {
+    let config = ClientShellConfig::from_config(&Config::default()).with_startup_onboarding(false);
+    let mut state = ClientShellState::new(config);
+    let mut snap = snapshot();
+    // Add a second focused tab to verify the ← volver top-bar button appears and focuses tab 1.
+    if let Some(first_tab) = snap.tabs.first_mut() {
+        first_tab.focused = false;
+    }
+    let ws_id = snap
+        .focused_workspace_id
+        .clone()
+        .unwrap_or_else(|| "ws-1".to_string());
+    snap.tabs.push(crate::protocol::ClientShellTab {
+        tab_id: "tab-2".to_string(),
+        workspace_id: ws_id.clone(),
+        number: 2,
+        label: "agente".to_string(),
+        custom_label: true,
+        focused: true,
+        zoomed: false,
+        agent_status: crate::api::schema::AgentStatus::Working,
+    });
+    snap.focused_tab_id = Some("tab-2".to_string());
+    snap.agents.push(crate::protocol::ClientShellAgent {
+        pane_id: "pane-1".to_string(),
+        workspace_id: ws_id,
+        tab_id: "tab-2".to_string(),
+        name: Some("claude-architect".to_string()),
+        display_agent: Some("Claude Code".to_string()),
+        agent: Some("claude".to_string()),
+        title: Some("Analizando arquitectura".to_string()),
+        terminal_title: None,
+        terminal_title_stripped: Some("Analizando arquitectura".to_string()),
+        agent_status: crate::api::schema::AgentStatus::Working,
+        state_change_seq: 1,
+        state_labels: vec![("paso".to_string(), "tests".to_string())],
+        tokens: vec![("ctx".to_string(), "58%".to_string())],
+        focused: false,
+    });
+    state.set_snapshot(Box::new(snap));
+    state.set_pane_surface(surface());
+    state.set_live_telemetry(crate::client::live_telemetry::LiveTelemetrySnapshot {
+        probed: true,
+        ai_online: true,
+        ai_label: "Ollama".to_string(),
+        context_pct: Some(58),
+        total_cost_usd: Some(0.39),
+        active_sessions: 1,
+    });
+
+    let frame = state
+        .compose(128, 28)
+        .expect("desktop frame with live widgets");
+    let top_row: String = frame
+        .cells
+        .iter()
+        .take(frame.width as usize)
+        .map(|c| c.symbol.as_str())
+        .collect();
+    assert!(
+        top_row.contains("← volver"),
+        "secondary tab must show ← volver pill"
+    );
+    assert!(
+        top_row.contains("IA: Ollama"),
+        "top bar must show live Ollama status"
+    );
+    assert!(top_row.contains("58%"), "top bar must show live context %");
+    assert!(
+        state
+            .hits
+            .top_bar_actions
+            .iter()
+            .any(|(_, action)| *action == TopBarAction::BackToTerminal),
+        "← volver pill must be clickable"
+    );
+
+    // Ctrl+O opens Visual Orchestrator with org chart and Esc cue
+    state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Char('o'),
+        KeyModifiers::CONTROL,
+    ))]);
+    assert!(matches!(
+        state.overlay,
+        Some(ClientShellOverlay::Orchestrator(_))
+    ));
+    let orch_frame = state.compose(128, 28).expect("orchestrator frame");
+    let orch_text = orch_frame
+        .cells
+        .chunks(orch_frame.width as usize)
+        .map(|row| row.iter().map(|c| c.symbol.as_str()).collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(orch_text.contains("ORGANIGRAMA EN VIVO"));
+    assert!(orch_text.contains("claude-architect"));
+    assert!(orch_text.contains("Esc · Volver"));
+
+    // Esc returns cleanly to terminal
+    state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Esc,
+        KeyModifiers::NONE,
+    ))]);
+    assert!(state.overlay.is_none());
+
+    // Open LocalAiPrompt directly via top bar action and submit a suggestion inline to active pane
+    let mut ai_outcome = ClientShellInput::default();
+    state.activate_top_bar_action(TopBarAction::LocalAiPrompt, &mut ai_outcome);
+    assert!(matches!(
+        state.overlay,
+        Some(ClientShellOverlay::LocalAiPrompt(_))
+    ));
+    let ai_frame = state.compose(128, 28).expect("local ai frame");
+    let ai_text = ai_frame
+        .cells
+        .chunks(ai_frame.width as usize)
+        .map(|row| row.iter().map(|c| c.symbol.as_str()).collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(ai_text.contains("CONECTADO: Ollama"));
+
+    for ch in "listar puertos".chars() {
+        state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+            KeyCode::Char(ch),
+            KeyModifiers::NONE,
+        ))]);
+    }
+    let send = state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Enter,
+        KeyModifiers::NONE,
+    ))]);
+    assert!(state.overlay.is_none());
+    assert!(
+        !send.actions.is_empty(),
+        "submitting local AI prompt must send command to focused pane"
     );
 }
 
