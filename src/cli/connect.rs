@@ -1,4 +1,5 @@
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, IsTerminal, Write};
+use std::process::{Command, Stdio};
 
 use crate::api::schema::IntegrationTarget;
 
@@ -8,6 +9,7 @@ struct ConnectAgent {
     startup_cmd: &'static str,
     target: Option<IntegrationTarget>,
     detect_cmds: &'static [&'static str],
+    npm_package: Option<&'static str>,
     install_hint_win: &'static str,
     install_hint_unix: &'static str,
 }
@@ -19,17 +21,19 @@ const CONNECT_AGENTS: &[ConnectAgent] = &[
         startup_cmd: "claude",
         target: Some(IntegrationTarget::Claude),
         detect_cmds: &["claude"],
-        install_hint_win: "npm install -g @anthropic-ai/claude-code   (o: irm https://claude.ai/install.ps1 | iex)",
-        install_hint_unix: "npm install -g @anthropic-ai/claude-code   (o: curl -fsSL https://claude.ai/install.sh | bash)",
+        npm_package: Some("@anthropic-ai/claude-code"),
+        install_hint_win: "irm https://claude.ai/install.ps1 | iex   (o: npm install -g @anthropic-ai/claude-code)",
+        install_hint_unix: "curl -fsSL https://claude.ai/install.sh | bash   (o: npm install -g @anthropic-ai/claude-code)",
     },
     ConnectAgent {
         key: "antigravity",
         name: "Antigravity (agy)",
         startup_cmd: "agy",
         target: Some(IntegrationTarget::AntigravityCli),
-        detect_cmds: &["agy", "antigravity", "antigravity-cli"],
-        install_hint_win: "Abre Antigravity -> Command Palette -> 'Install agy command in PATH'",
-        install_hint_unix: "Abre Antigravity -> Command Palette -> 'Install agy command in PATH'",
+        detect_cmds: &["agy", "antigravity-cli", "antigravity"],
+        npm_package: None,
+        install_hint_win: "Instala Antigravity (https://antigravity.google/download) y luego Ctrl+Shift+P -> 'Install agy command in PATH'",
+        install_hint_unix: "Instala Antigravity (https://antigravity.google/download) y luego Ctrl+Shift+P -> 'Install agy command in PATH'",
     },
     ConnectAgent {
         key: "ollama",
@@ -37,7 +41,8 @@ const CONNECT_AGENTS: &[ConnectAgent] = &[
         startup_cmd: "ollama run llama3.2",
         target: None,
         detect_cmds: &["ollama"],
-        install_hint_win: "winget install Ollama.Ollama   &&   ollama pull llama3.2",
+        npm_package: None,
+        install_hint_win: "winget install -e --id Ollama.Ollama   &&   ollama pull llama3.2",
         install_hint_unix: "curl -fsSL https://ollama.com/install.sh | sh   &&   ollama pull llama3.2",
     },
     ConnectAgent {
@@ -46,6 +51,7 @@ const CONNECT_AGENTS: &[ConnectAgent] = &[
         startup_cmd: "codex",
         target: Some(IntegrationTarget::Codex),
         detect_cmds: &["codex"],
+        npm_package: Some("@openai/codex"),
         install_hint_win: "npm install -g @openai/codex",
         install_hint_unix: "npm install -g @openai/codex",
     },
@@ -55,10 +61,41 @@ const CONNECT_AGENTS: &[ConnectAgent] = &[
         startup_cmd: "opencode",
         target: Some(IntegrationTarget::Opencode),
         detect_cmds: &["opencode"],
+        npm_package: Some("opencode-ai"),
         install_hint_win: "npm install -g opencode-ai",
         install_hint_unix: "curl -fsSL https://opencode.ai/install | bash",
     },
 ];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ConnectOptions {
+    chosen: Option<String>,
+    set_startup: bool,
+    launch: bool,
+}
+
+fn parse_connect_args(args: &[String]) -> Result<ConnectOptions, String> {
+    let mut set_startup = false;
+    let mut launch = false;
+    let mut chosen: Option<String> = None;
+
+    for arg in args {
+        match arg.as_str() {
+            "--startup" | "--autostart" => set_startup = true,
+            "--launch" => launch = true,
+            other if other.starts_with('-') => {
+                return Err(format!("opción desconocida: {other}"));
+            }
+            name => chosen = Some(name.to_string()),
+        }
+    }
+
+    Ok(ConnectOptions {
+        chosen,
+        set_startup,
+        launch,
+    })
+}
 
 pub(super) fn run_connect_command(args: &[String]) -> io::Result<i32> {
     if matches!(
@@ -69,22 +106,17 @@ pub(super) fn run_connect_command(args: &[String]) -> io::Result<i32> {
         return Ok(0);
     }
 
-    let mut set_startup = false;
-    let mut chosen: Option<&str> = None;
-
-    for arg in args {
-        match arg.as_str() {
-            "--startup" | "--autostart" => set_startup = true,
-            other if other.starts_with('-') => {
-                eprintln!("opción desconocida: {other}");
-                print_help();
-                return Ok(2);
-            }
-            name => chosen = Some(name),
+    let opts = match parse_connect_args(args) {
+        Ok(opts) => opts,
+        Err(msg) => {
+            eprintln!("{msg}");
+            print_help();
+            return Ok(2);
         }
-    }
+    };
 
-    let agent = match chosen {
+    let mut set_startup = opts.set_startup;
+    let agent = match opts.chosen.as_deref() {
         Some(raw) => match find_agent(raw) {
             Some(agent) => agent,
             None => {
@@ -103,7 +135,7 @@ pub(super) fn run_connect_command(args: &[String]) -> io::Result<i32> {
         },
     };
 
-    connect_agent(agent, set_startup)
+    connect_agent(agent, set_startup, opts.launch)
 }
 
 fn find_agent(raw: &str) -> Option<&'static ConnectAgent> {
@@ -119,29 +151,39 @@ fn find_agent(raw: &str) -> Option<&'static ConnectAgent> {
 }
 
 fn agent_detected(agent: &ConnectAgent) -> bool {
-    if agent
-        .detect_cmds
-        .iter()
-        .any(|cmd| crate::integration::command_available(cmd))
-    {
+    if crate::integration::resolve_agent_executable(agent.detect_cmds).is_some() {
         return true;
     }
-    if let Some(target) = agent.target {
-        return crate::integration::integration_target_available(target);
+    if agent.key == "antigravity"
+        && crate::integration::resolve_antigravity_ide_executable().is_some()
+    {
+        return true;
     }
     false
 }
 
+fn prompt_yes_no_default_yes(prompt: &str) -> io::Result<bool> {
+    if !io::stdin().is_terminal() {
+        return Ok(false);
+    }
+    let mut stdout = io::stdout();
+    let mut stdin = io::stdin().lock();
+    write!(stdout, "{prompt}")?;
+    stdout.flush()?;
+    let mut line = String::new();
+    stdin.read_line(&mut line)?;
+    let normalized = line.trim().to_ascii_lowercase();
+    Ok(normalized.is_empty() || matches!(normalized.as_str(), "s" | "si" | "sí" | "y" | "yes"))
+}
+
 fn prompt_agent_choice() -> io::Result<Option<(&'static ConnectAgent, bool)>> {
-    println!("╭──────────────────────────────────────────────────────────────╮");
-    println!("│  velm connect · Conectar un agente de IA en 1 paso           │");
-    println!("╰──────────────────────────────────────────────────────────────╯");
+    println!("velm connect · Conectar un agente de IA en 1 paso");
     println!();
     for (idx, agent) in CONNECT_AGENTS.iter().enumerate() {
         let status = if agent_detected(agent) {
             "✓ detectado"
         } else {
-            "○ no detectado todavía"
+            "○ pendiente de instalar CLI"
         };
         println!("  [{}] {:<24} {}", idx + 1, agent.name, status);
     }
@@ -183,19 +225,19 @@ fn prompt_agent_choice() -> io::Result<Option<(&'static ConnectAgent, bool)>> {
     Ok(Some((&CONNECT_AGENTS[idx], want_startup)))
 }
 
-fn connect_agent(agent: &ConnectAgent, set_startup: bool) -> io::Result<i32> {
+fn connect_agent(agent: &ConnectAgent, set_startup: bool, launch: bool) -> io::Result<i32> {
     println!();
     println!("Conectando {}…", agent.name);
 
     if let Some(target) = agent.target {
-        match crate::integration::install_target(target) {
+        match crate::integration::connect_or_install_target(target) {
             Ok(messages) => {
                 for msg in messages {
                     println!("  ✓ {msg}");
                 }
             }
             Err(err) => {
-                eprintln!("  ✗ No se pudo instalar el hook de {}: {err}", agent.name);
+                eprintln!("  ! Aviso al registrar hooks de {}: {err}", agent.name);
             }
         }
     } else if agent.key == "ollama" {
@@ -225,27 +267,209 @@ fn connect_agent(agent: &ConnectAgent, set_startup: bool) -> io::Result<i32> {
         }
     }
 
-    let detected = agent_detected(agent);
+    if !launch {
+        println!();
+        if agent_detected(agent) {
+            println!(
+                "Listo: {} ya está conectado y detectado. Abre `velm` -> [🤖 agentes] o ejecuta `velm connect {} --launch`.",
+                agent.name, agent.key
+            );
+        } else {
+            let hint = if cfg!(windows) {
+                agent.install_hint_win
+            } else {
+                agent.install_hint_unix
+            };
+            println!(
+                "✓ Hooks ya preparados y conectados. Solo falta instalar el CLI `{}` en tu equipo:",
+                agent.startup_cmd
+            );
+            println!("    {hint}");
+        }
+        return Ok(0);
+    }
+
     println!();
-    if detected {
-        println!(
-            "Listo: {} está detectado en tu equipo. Abre `velm` y haz clic en [🤖 agentes] o ejecuta `{}`.",
-            agent.name, agent.startup_cmd
-        );
+    match agent.key {
+        "antigravity" => launch_antigravity(agent),
+        "ollama" => launch_ollama(agent),
+        _ => launch_cli_agent(agent),
+    }
+}
+
+#[cfg(windows)]
+fn build_executable_command(exe: &std::path::Path, args: &[&str]) -> Command {
+    if exe
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("ps1"))
+    {
+        let mut cmd = Command::new("powershell");
+        cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+            .arg(exe)
+            .args(args);
+        cmd
     } else {
+        let mut cmd = Command::new(exe);
+        cmd.args(args);
+        cmd
+    }
+}
+
+#[cfg(not(windows))]
+fn build_executable_command(exe: &std::path::Path, args: &[&str]) -> Command {
+    let mut cmd = Command::new(exe);
+    cmd.args(args);
+    cmd
+}
+
+fn run_executable_status(
+    exe: &std::path::Path,
+    args: &[&str],
+) -> io::Result<std::process::ExitStatus> {
+    build_executable_command(exe, args).status()
+}
+
+fn spawn_executable(exe: &std::path::Path, args: &[&str]) -> io::Result<std::process::Child> {
+    build_executable_command(exe, args).spawn()
+}
+
+fn launch_antigravity(agent: &ConnectAgent) -> io::Result<i32> {
+    if let Some(cli_exe) = crate::integration::resolve_agent_executable(&["agy", "antigravity-cli"])
+    {
+        println!("✓ Abriendo {} ({})…", agent.name, cli_exe.display());
+        let status = run_executable_status(&cli_exe, &[])?;
+        return Ok(status.code().unwrap_or(0));
+    }
+
+    if let Some(ide_exe) = crate::integration::resolve_antigravity_ide_executable() {
+        println!(
+            "✓ Hooks de Antigravity conectados. Detectado Antigravity IDE en {}",
+            ide_exe.display()
+        );
+        println!("  Abriendo esta carpeta en Antigravity…");
+        println!("  Consejo: para usar también `agy` dentro de la terminal, pulsa Ctrl+Shift+P en Antigravity -> \"Install 'agy' command in PATH\".");
+        let _child = spawn_executable(&ide_exe, &["."])?;
+        return Ok(0);
+    }
+
+    let hint = if cfg!(windows) {
+        agent.install_hint_win
+    } else {
+        agent.install_hint_unix
+    };
+    println!("✓ Hooks de Antigravity configurados en ~/.gemini/config/hooks.json.");
+    println!("  No se encontró `agy` ni la app Antigravity en las rutas estándar de tu equipo.");
+    println!("  Para usarlo:\n    {hint}");
+    Ok(0)
+}
+
+fn parse_first_ollama_model(stdout: &str) -> Option<String> {
+    stdout
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.split_whitespace().next())
+        .map(str::trim)
+        .find(|name| !name.is_empty() && *name != "NAME")
+        .map(ToOwned::to_owned)
+}
+
+fn launch_ollama(agent: &ConnectAgent) -> io::Result<i32> {
+    let mut ollama_exe = crate::integration::resolve_agent_executable(&["ollama"]);
+    if ollama_exe.is_none() && cfg!(windows) {
+        if let Some(winget) = crate::integration::resolve_agent_executable(&["winget"]) {
+            if prompt_yes_no_default_yes(
+                "Ollama no está instalado todavía. ¿Quieres instalarlo ahora con winget? [S/n]: ",
+            )? {
+                let status =
+                    run_executable_status(&winget, &["install", "-e", "--id", "Ollama.Ollama"])?;
+                if status.success() {
+                    ollama_exe = crate::integration::resolve_agent_executable(&["ollama"]);
+                }
+            }
+        }
+    }
+
+    let Some(ollama_exe) = ollama_exe else {
         let hint = if cfg!(windows) {
             agent.install_hint_win
         } else {
             agent.install_hint_unix
         };
-        println!(
-            "✓ Hooks preparados, pero el comando `{}` aún no aparece en tu PATH.",
-            agent.startup_cmd
-        );
-        println!("  Para instalarlo o activarlo ejecuta:");
-        println!("    {hint}");
+        println!("✓ Configurado [term.ai] para Ollama local, pero `ollama` aún no está instalado.");
+        println!("  Instálalo con:\n    {hint}");
+        return Ok(0);
+    };
+
+    let mut list_out = Command::new(&ollama_exe).arg("list").output()?;
+    if !list_out.status.success() {
+        println!("Iniciando servidor local `ollama serve` en segundo plano…");
+        let _ = Command::new(&ollama_exe)
+            .arg("serve")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        std::thread::sleep(std::time::Duration::from_millis(1200));
+        list_out = Command::new(&ollama_exe).arg("list").output()?;
     }
 
+    if list_out.status.success() {
+        let stdout = String::from_utf8_lossy(&list_out.stdout);
+        if let Some(model) = parse_first_ollama_model(&stdout) {
+            println!("✓ Ollama activo (100% offline · $0 API). Abriendo modelo `{model}`…");
+            let status = run_executable_status(&ollama_exe, &["run", &model])?;
+            return Ok(status.code().unwrap_or(0));
+        }
+        println!("✓ Servidor Ollama activo, pero aún no tienes modelos descargados.");
+        if prompt_yes_no_default_yes("¿Descargar y abrir `llama3.2` ahora (~2 GB)? [S/n]: ")? {
+            let status = run_executable_status(&ollama_exe, &["run", "llama3.2"])?;
+            return Ok(status.code().unwrap_or(0));
+        }
+        println!("  Cuando quieras descarga un modelo con: ollama pull llama3.2");
+        return Ok(0);
+    }
+
+    println!("  Ejecuta `ollama serve` y luego `ollama run llama3.2`.");
+    Ok(0)
+}
+
+fn launch_cli_agent(agent: &ConnectAgent) -> io::Result<i32> {
+    let mut exe = crate::integration::resolve_agent_executable(agent.detect_cmds);
+    if exe.is_none() {
+        if let (Some(pkg), Some(npm)) = (
+            agent.npm_package,
+            crate::integration::resolve_agent_executable(&["npm"]),
+        ) {
+            println!("✓ Hooks de {} conectados.", agent.name);
+            if prompt_yes_no_default_yes(&format!(
+                "El binario `{}` aún no está instalado. ¿Instalarlo ahora con `npm install -g {pkg}`? [S/n]: ",
+                agent.startup_cmd
+            ))? {
+                let status = run_executable_status(&npm, &["install", "-g", pkg])?;
+                if status.success() {
+                    exe = crate::integration::resolve_agent_executable(agent.detect_cmds);
+                }
+            }
+        }
+    }
+
+    if let Some(cli_exe) = exe {
+        println!("✓ Abriendo {} ({})…", agent.name, cli_exe.display());
+        let status = run_executable_status(&cli_exe, &[])?;
+        return Ok(status.code().unwrap_or(0));
+    }
+
+    let hint = if cfg!(windows) {
+        agent.install_hint_win
+    } else {
+        agent.install_hint_unix
+    };
+    println!(
+        "✓ Hooks de {} ya conectados, pero el comando `{}` aún no aparece instalado.",
+        agent.name, agent.startup_cmd
+    );
+    println!("  Para instalarlo ejecuta aquí mismo:\n    {hint}");
     Ok(0)
 }
 
@@ -257,10 +481,16 @@ fn print_help() {
     println!(
         "  velm connect claude [--startup]      Conecta Claude Code (hooks + inicio opcional)"
     );
-    println!("  velm connect antigravity [--startup] Conecta Antigravity (agy)");
+    println!("  velm connect antigravity [--startup] Conecta Antigravity (agy / IDE)");
     println!("  velm connect ollama [--startup]      Configura Ollama local ($0 API)");
     println!("  velm connect codex [--startup]       Conecta Codex CLI");
     println!("  velm connect opencode [--startup]    Conecta OpenCode");
+    println!();
+    println!("Opciones:");
+    println!("  --launch                             Conecta hooks y abre el agente ahora mismo");
+    println!(
+        "  --startup                            Guarda el agente para abrirlo al iniciar velm"
+    );
 }
 
 #[cfg(test)]
@@ -275,5 +505,34 @@ mod tests {
         assert_eq!(find_agent("antigravity").unwrap().key, "antigravity");
         assert_eq!(find_agent("ollama").unwrap().key, "ollama");
         assert!(find_agent("desconocido").is_none());
+    }
+
+    #[test]
+    fn parse_connect_args_supports_launch_and_startup() {
+        let parsed = parse_connect_args(&[
+            "claude".to_string(),
+            "--launch".to_string(),
+            "--startup".to_string(),
+        ])
+        .unwrap();
+        assert_eq!(
+            parsed,
+            ConnectOptions {
+                chosen: Some("claude".to_string()),
+                set_startup: true,
+                launch: true,
+            }
+        );
+        assert!(parse_connect_args(&["--unknown".to_string()]).is_err());
+    }
+
+    #[test]
+    fn parse_first_ollama_model_skips_header_and_picks_first_tag() {
+        let raw = "NAME              ID              SIZE      MODIFIED\nllama3.2:latest   a80c4f17acd5    2.0 GB    2 days ago\nqwen2.5-coder:7b  123456789abc    4.7 GB    1 week ago\n";
+        assert_eq!(
+            parse_first_ollama_model(raw),
+            Some("llama3.2:latest".to_string())
+        );
+        assert_eq!(parse_first_ollama_model("NAME\tID\tSIZE\tMODIFIED\n"), None);
     }
 }

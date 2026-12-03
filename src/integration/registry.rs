@@ -199,6 +199,119 @@ pub(crate) fn command_available(command: &str) -> bool {
     })
 }
 
+pub(crate) fn resolve_agent_executable(commands: &[&str]) -> Option<PathBuf> {
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|paths| std::env::split_paths(&paths).collect())
+        .unwrap_or_default();
+
+    #[cfg(windows)]
+    {
+        if let Ok(home) = home_dir() {
+            dirs.push(home.join(".local").join("bin"));
+            dirs.push(home.join(".cargo").join("bin"));
+            dirs.push(home.join(".antigravity").join("bin"));
+            dirs.push(home.join(".gemini").join("antigravity-cli").join("bin"));
+        }
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            dirs.push(PathBuf::from(appdata).join("npm"));
+        }
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            let local = PathBuf::from(local);
+            dirs.push(local.join("Programs").join("claude"));
+            dirs.push(local.join("AnthropicClaude"));
+            dirs.push(local.join("Programs").join("Antigravity").join("bin"));
+            dirs.push(
+                local
+                    .join("Programs")
+                    .join("Google")
+                    .join("Antigravity")
+                    .join("bin"),
+            );
+            dirs.push(local.join("Programs").join("Ollama"));
+        }
+        if let Some(pf) = std::env::var_os("PROGRAMFILES") {
+            let pf = PathBuf::from(pf);
+            dirs.push(pf.join("Antigravity").join("bin"));
+            dirs.push(pf.join("Google").join("Antigravity").join("bin"));
+        }
+    }
+
+    #[cfg(not(windows))]
+    {
+        if let Ok(home) = home_dir() {
+            dirs.push(home.join(".local").join("bin"));
+            dirs.push(home.join(".cargo").join("bin"));
+            dirs.push(home.join(".antigravity").join("bin"));
+            dirs.push(home.join(".npm-global").join("bin"));
+        }
+        dirs.push(PathBuf::from("/opt/homebrew/bin"));
+        dirs.push(PathBuf::from("/usr/local/bin"));
+    }
+
+    for command in commands {
+        for dir in &dirs {
+            for candidate in command_path_candidates(dir, command) {
+                if executable_file_exists(&candidate) {
+                    return Some(candidate);
+                }
+            }
+        }
+    }
+    None
+}
+
+pub(crate) fn resolve_antigravity_ide_executable() -> Option<PathBuf> {
+    if let Some(path) = resolve_agent_executable(&["antigravity"]) {
+        return Some(path);
+    }
+
+    #[cfg(windows)]
+    {
+        let mut candidates = Vec::new();
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            let local = PathBuf::from(local);
+            candidates.push(
+                local
+                    .join("Programs")
+                    .join("Antigravity")
+                    .join("Antigravity.exe"),
+            );
+            candidates.push(
+                local
+                    .join("Programs")
+                    .join("Google")
+                    .join("Antigravity")
+                    .join("Antigravity.exe"),
+            );
+        }
+        if let Some(pf) = std::env::var_os("PROGRAMFILES") {
+            let pf = PathBuf::from(pf);
+            candidates.push(pf.join("Antigravity").join("Antigravity.exe"));
+            candidates.push(
+                pf.join("Google")
+                    .join("Antigravity")
+                    .join("Antigravity.exe"),
+            );
+        }
+        for path in candidates {
+            if executable_file_exists(&path) {
+                return Some(path);
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let app_bin =
+            PathBuf::from("/Applications/Antigravity.app/Contents/Resources/app/bin/antigravity");
+        if executable_file_exists(&app_bin) {
+            return Some(app_bin);
+        }
+    }
+
+    None
+}
+
 pub(crate) fn command_path_candidates(dir: &Path, command: &str) -> Vec<PathBuf> {
     let base = dir.join(command);
 

@@ -377,9 +377,11 @@ impl ClientShellState {
                 .collect::<Vec<_>>(),
             _ => return,
         };
-        if targets.is_empty() {
-            if let Some(ClientShellOverlay::Settings(settings)) = self.overlay.as_ref() {
-                if let Some(selected_info) = settings.integrations.get(settings.selected) {
+        if let Some(ClientShellOverlay::Settings(settings)) = self.overlay.as_ref() {
+            if let Some(selected_info) = settings.integrations.get(settings.selected) {
+                if selected_info.state != crate::api::schema::IntegrationState::Current
+                    && !targets.contains(&selected_info.target)
+                {
                     targets.push(selected_info.target);
                 }
             }

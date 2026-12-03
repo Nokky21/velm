@@ -5191,3 +5191,51 @@ fn grok_dir_honors_grok_home_after_config_dir_seam() {
     clear_integration_path_env();
     let _ = fs::remove_dir_all(base);
 }
+
+#[test]
+fn connect_or_install_target_creates_missing_claude_and_antigravity_dirs() {
+    let _lock = integration_env_lock();
+    let base = unique_base();
+    let home = base.join("home");
+    fs::create_dir_all(&home).unwrap();
+    let prev_home = std::env::var_os("HOME");
+    std::env::set_var("HOME", &home);
+    std::env::remove_var(CLAUDE_CONFIG_DIR_ENV_VAR);
+    std::env::remove_var(ANTIGRAVITY_CLI_CONFIG_DIR_ENV_VAR);
+
+    let claude_msgs = crate::integration::connect_or_install_target(
+        crate::api::schema::IntegrationTarget::Claude,
+    )
+    .expect("connect_or_install_target should create ~/.claude and install hooks");
+    assert!(!claude_msgs.is_empty());
+    assert!(home.join(".claude").join("settings.json").is_file());
+    assert!(home
+        .join(".claude")
+        .join("hooks")
+        .join(CLAUDE_HOOK_INSTALL_NAME)
+        .is_file());
+
+    let agy_msgs = crate::integration::connect_or_install_target(
+        crate::api::schema::IntegrationTarget::AntigravityCli,
+    )
+    .expect("connect_or_install_target should create ~/.gemini/config and install hooks");
+    assert!(!agy_msgs.is_empty());
+    assert!(home
+        .join(".gemini")
+        .join("config")
+        .join("hooks.json")
+        .is_file());
+    assert!(home
+        .join(".gemini")
+        .join("config")
+        .join("hooks")
+        .join(ANTIGRAVITY_CLI_HOOK_INSTALL_NAME)
+        .is_file());
+
+    if let Some(prev) = prev_home {
+        std::env::set_var("HOME", prev);
+    } else {
+        std::env::remove_var("HOME");
+    }
+    let _ = fs::remove_dir_all(base);
+}

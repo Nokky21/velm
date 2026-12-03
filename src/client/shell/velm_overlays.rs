@@ -119,12 +119,9 @@ pub(crate) fn detect_hub_agent_states() -> Vec<bool> {
     HUB_AGENTS
         .iter()
         .map(|spec| {
-            spec.detect_cmds
-                .iter()
-                .any(|cmd| crate::integration::command_available(cmd))
-                || spec
-                    .integration
-                    .is_some_and(crate::integration::integration_target_available)
+            crate::integration::resolve_agent_executable(spec.detect_cmds).is_some()
+                || (spec.key == "antigravity"
+                    && crate::integration::resolve_antigravity_ide_executable().is_some())
         })
         .collect()
 }
@@ -922,8 +919,8 @@ pub(super) fn render_agents_hub_overlay(
             format!(" {msg}")
         } else if detected {
             format!(
-                " Al pulsar Enter: conecta hooks de velm y abre `{}` en una pestaña.",
-                spec.launch_cmd
+                " Al pulsar Enter: conecta hooks de velm y abre {} automáticamente.",
+                spec.label
             )
         } else {
             let cmd = if cfg!(windows) {
@@ -931,7 +928,7 @@ pub(super) fn render_agents_hub_overlay(
             } else {
                 spec.install_unix
             };
-            format!(" Al pulsar Enter: conecta hooks y prepara `{cmd}`.")
+            format!(" Al pulsar Enter: conecta hooks y ofrece instalar ({cmd}).")
         };
         if hint_y >= list_y + HUB_AGENTS.len() as u16 {
             put_text(

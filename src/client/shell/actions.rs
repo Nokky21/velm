@@ -1456,22 +1456,25 @@ impl ClientShellState {
         let Some(spec) = render::velm_overlays::HUB_AGENTS.get(index) else {
             return;
         };
-        let detected = match self.overlay.as_ref() {
-            Some(ClientShellOverlay::AgentsHub(hub)) => {
-                hub.detected.get(index).copied().unwrap_or(false)
-            }
-            _ => false,
-        };
 
-        // Always connect hooks on the local endpoint when supported (even if CLI wasn't on PATH yet).
+        // Always connect hooks locally via connect_or_install_target (auto-creates missing config dir)
+        // and only send the daemon RPC when the active endpoint is online and advertises it.
         if let Some(target) = spec.integration {
-            self.push_endpoint_method_with_kind(
-                crate::api::schema::Method::IntegrationInstall(
-                    crate::api::schema::IntegrationInstallParams { target },
-                ),
-                PendingEndpointKind::IntegrationInstall,
-                outcome,
+            if self.active_endpoint_id.is_local() {
+                let _ = crate::integration::connect_or_install_target(target);
+            }
+            let install_method = crate::api::schema::Method::IntegrationInstall(
+                crate::api::schema::IntegrationInstallParams { target },
             );
+            if self.endpoint_is_online(&self.active_endpoint_id)
+                && self.supports_endpoint_method(&install_method)
+            {
+                self.push_endpoint_method_with_kind(
+                    install_method,
+                    PendingEndpointKind::IntegrationInstall,
+                    outcome,
+                );
+            }
         } else if spec.key == "ollama" {
             self.save_settings_edit(
                 crate::config::ConfigEdit::TermAi {
@@ -1483,16 +1486,8 @@ impl ClientShellState {
         }
 
         self.overlay = None;
-        if detected {
-            self.launch_tool_tab(spec.key, spec.launch_cmd, outcome);
-        } else {
-            let cmd = if cfg!(windows) {
-                spec.install_win
-            } else {
-                spec.install_unix
-            };
-            self.launch_tool_tab(spec.key, cmd, outcome);
-        }
+        let cmd = format!("velm connect {} --launch", spec.key);
+        self.launch_tool_tab(spec.key, &cmd, outcome);
         outcome.repaint = true;
     }
 

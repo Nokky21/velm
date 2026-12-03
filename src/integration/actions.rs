@@ -22,6 +22,48 @@ pub(crate) fn install_target(
     result
 }
 
+pub(crate) fn ensure_target_config_dir(
+    target: crate::api::schema::IntegrationTarget,
+) -> io::Result<()> {
+    use super::env::*;
+    let dir = match target {
+        crate::api::schema::IntegrationTarget::Pi => pi_extension_dir()?,
+        crate::api::schema::IntegrationTarget::Omp => omp_extension_dir()?,
+        crate::api::schema::IntegrationTarget::Claude => claude_dir()?,
+        crate::api::schema::IntegrationTarget::Codex => codex_dir()?,
+        crate::api::schema::IntegrationTarget::Copilot => copilot_dir()?,
+        crate::api::schema::IntegrationTarget::Devin => devin_dir()?,
+        crate::api::schema::IntegrationTarget::Kimi => kimi_dir()?,
+        crate::api::schema::IntegrationTarget::Droid => droid_dir()?,
+        crate::api::schema::IntegrationTarget::Opencode => opencode_dir()?,
+        crate::api::schema::IntegrationTarget::Kilo => kilo_dir()?,
+        crate::api::schema::IntegrationTarget::Hermes => hermes_dir()?,
+        crate::api::schema::IntegrationTarget::Qodercli => qodercli_dir()?,
+        crate::api::schema::IntegrationTarget::Qwen => qwen_dir()?,
+        crate::api::schema::IntegrationTarget::Cursor => cursor_dir()?,
+        crate::api::schema::IntegrationTarget::Mastracode => mastracode_dir()?,
+        crate::api::schema::IntegrationTarget::AntigravityCli => antigravity_cli_dir()?,
+        crate::api::schema::IntegrationTarget::Grok => grok_dir()?,
+    };
+    if !dir.exists() {
+        std::fs::create_dir_all(&dir)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn connect_or_install_target(
+    target: crate::api::schema::IntegrationTarget,
+) -> io::Result<Vec<String>> {
+    if !integration_target_supported(target) {
+        return Err(io::Error::other(format!(
+            "{} integration is not supported on Windows",
+            integration_target_label(target)
+        )));
+    }
+    ensure_target_config_dir(target)?;
+    install_target(target)
+}
+
 /// Experimental Letta install that bypasses the frozen client endpoint
 /// `IntegrationTarget` enum. Fold into the agent registry when it lands.
 pub(crate) fn install_experimental_letta() -> io::Result<Vec<String>> {
