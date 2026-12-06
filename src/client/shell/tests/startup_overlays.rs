@@ -980,6 +980,36 @@ fn visual_orchestrator_live_widgets_and_back_button_work_without_extra_tabs() {
         .map(|c| c.symbol.as_str())
         .collect();
     assert!(paused_top.contains("IA: pausa"));
+
+    // Outside a recognizable shell prompt, Ctrl+G and Alt+I must pass straight to the pane
+    let mut non_prompt = surface();
+    non_prompt.surface_revision = 5;
+    state.set_pane_surface(non_prompt);
+    let forward_ctrl_g = state.handle_raw_events(vec![RawInputEvent::Key(
+        crate::input::TerminalKey::new(KeyCode::Char('g'), KeyModifiers::CONTROL),
+    )]);
+    assert!(matches!(
+        &forward_ctrl_g.requests[..],
+        [ClientMessage::ClientShellPaneInput { pane_id, events }]
+            if pane_id == "pane_1" && !events.is_empty()
+    ));
+    let forward_alt_i = state.handle_raw_events(vec![RawInputEvent::Key(
+        crate::input::TerminalKey::new(KeyCode::Char('i'), KeyModifiers::ALT),
+    )]);
+    assert!(matches!(
+        &forward_alt_i.requests[..],
+        [ClientMessage::ClientShellPaneInput { pane_id, events }]
+            if pane_id == "pane_1" && !events.is_empty()
+    ));
+    assert!(!state.inline_ai.enabled);
+
+    // Back at a clean shell prompt, Alt+I resumes inline AI without forwarding to the pane
+    state.set_pane_surface(prompt_surface("PS C:\\repo> ", 12, 6));
+    let resume_alt_i = state.handle_raw_events(vec![RawInputEvent::Key(
+        crate::input::TerminalKey::new(KeyCode::Char('i'), KeyModifiers::ALT),
+    )]);
+    assert!(resume_alt_i.requests.is_empty());
+    assert!(state.inline_ai.enabled);
 }
 
 #[test]

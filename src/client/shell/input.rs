@@ -706,6 +706,8 @@ impl ClientShellState {
                         outcome.repaint = true;
                         return None;
                     }
+                }
+                if self.focused_pane_at_inline_ai_prompt() {
                     if key.modifiers == KeyModifiers::CONTROL
                         && matches!(key.code, KeyCode::Char('g') | KeyCode::Char('G'))
                     {

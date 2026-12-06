@@ -1376,6 +1376,25 @@ impl ClientShellState {
         })
     }
 
+    pub(super) fn focused_pane_at_inline_ai_prompt(&self) -> bool {
+        if !self.focused_pane_supports_inline_ai() {
+            return false;
+        }
+        if self.inline_ai.active_ghost.is_some() || self.inline_ai.in_flight.is_some() {
+            return true;
+        }
+        let focused_pane_id = self.focused_pane_id();
+        crate::client::inline_ai::extract_focused_prompt_context(
+            self.snapshot.as_deref(),
+            self.pane_surface.as_ref(),
+            focused_pane_id.as_deref(),
+            self.inline_ai.prompt_anchor.as_ref(),
+        )
+        .is_some_and(|ctx| {
+            ctx.rest_blank && !crate::client::inline_ai::is_secret_prompt(&ctx.prompt_prefix)
+        })
+    }
+
     fn apply_ghost_kind_to_pane(
         &mut self,
         pane_id: String,
