@@ -711,35 +711,6 @@ impl ClientShellState {
             return;
         }
 
-        if matches!(self.overlay, Some(ClientShellOverlay::LocalAiPrompt(_))) {
-            match key.code {
-                KeyCode::Esc => {
-                    self.overlay = None;
-                    outcome.repaint = true;
-                }
-                KeyCode::Enter => {
-                    self.submit_local_ai_prompt(false, outcome);
-                }
-                KeyCode::Backspace => {
-                    if let Some(ClientShellOverlay::LocalAiPrompt(ai)) = self.overlay.as_mut() {
-                        ai.query.pop();
-                    }
-                    outcome.repaint = true;
-                }
-                KeyCode::Char(ch)
-                    if !key.modifiers.contains(KeyModifiers::CONTROL)
-                        && !key.modifiers.contains(KeyModifiers::ALT) =>
-                {
-                    if let Some(ClientShellOverlay::LocalAiPrompt(ai)) = self.overlay.as_mut() {
-                        ai.query.push(ch);
-                    }
-                    outcome.repaint = true;
-                }
-                _ => {}
-            }
-            return;
-        }
-
         if matches!(
             self.overlay,
             Some(ClientShellOverlay::ProductAnnouncement(_))

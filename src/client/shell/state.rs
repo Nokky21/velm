@@ -297,7 +297,6 @@ pub(super) enum ClientShellOverlayKind {
     Swarm,
     AgentsHub,
     Orchestrator,
-    LocalAiPrompt,
     ProductAnnouncement,
     ReleaseNotes,
     Rename,
@@ -649,12 +648,6 @@ pub(super) struct ClientOrchestratorOverlay {
 }
 
 #[derive(Debug)]
-pub(super) struct ClientLocalAiPromptOverlay {
-    pub(super) query: String,
-    pub(super) last_hint: Option<String>,
-}
-
-#[derive(Debug)]
 pub(super) enum ClientShellOverlay {
     Onboarding,
     Tutorial(ClientTutorialOverlay),
@@ -662,7 +655,6 @@ pub(super) enum ClientShellOverlay {
     Swarm(ClientSwarmOverlay),
     AgentsHub(ClientAgentsHubOverlay),
     Orchestrator(ClientOrchestratorOverlay),
-    LocalAiPrompt(ClientLocalAiPromptOverlay),
     ProductAnnouncement(crate::app::state::ProductAnnouncementState),
     ReleaseNotes(crate::app::state::ReleaseNotesState),
     Rename(ClientRenameOverlay),
@@ -686,7 +678,6 @@ impl ClientShellOverlay {
             Self::Swarm(_) => ClientShellOverlayKind::Swarm,
             Self::AgentsHub(_) => ClientShellOverlayKind::AgentsHub,
             Self::Orchestrator(_) => ClientShellOverlayKind::Orchestrator,
-            Self::LocalAiPrompt(_) => ClientShellOverlayKind::LocalAiPrompt,
             Self::ProductAnnouncement(_) => ClientShellOverlayKind::ProductAnnouncement,
             Self::ReleaseNotes(_) => ClientShellOverlayKind::ReleaseNotes,
             Self::Rename(_) => ClientShellOverlayKind::Rename,
@@ -1058,6 +1049,7 @@ pub(crate) struct ClientShellState {
     pub(super) endpoint_error_deadline: Option<std::time::Instant>,
     pub(super) dismissed_product_announcement: Option<(String, String)>,
     pub(super) live_telemetry: crate::client::live_telemetry::LiveTelemetrySnapshot,
+    pub(super) inline_ai: crate::client::inline_ai::InlineAiState,
 }
 
 pub(super) fn product_announcement_state(
@@ -1228,6 +1220,7 @@ impl ClientShellState {
             endpoint_error_deadline: None,
             dismissed_product_announcement: None,
             live_telemetry: crate::client::live_telemetry::LiveTelemetrySnapshot::default(),
+            inline_ai: crate::client::inline_ai::InlineAiState::default(),
         }
     }
 
@@ -1238,7 +1231,21 @@ impl ClientShellState {
         if self.live_telemetry == next {
             return false;
         }
+        let became_online = next.ai_online && !self.live_telemetry.ai_online;
         self.live_telemetry = next;
+        if became_online {
+            self.inline_ai.warned_no_model_once = false;
+            if self.inline_ai.status_banner.as_ref().is_some_and(|b| {
+                matches!(
+                    b.tone,
+                    crate::client::inline_ai::InlineAiPillTone::Warning
+                        | crate::client::inline_ai::InlineAiPillTone::Muted
+                )
+            }) {
+                self.inline_ai.status_banner = None;
+            }
+            self.sync_inline_ai_from_surface();
+        }
         true
     }
 
@@ -1389,6 +1396,7 @@ impl ClientShellState {
         self.previous_pane_id = None;
         self.pane_mouse_gesture = None;
         self.link_hover = None;
+        self.inline_ai.clear_ephemeral();
         self.url_click_consumes_until_up = false;
         self.replaying_url_click = false;
         self.selection = None;
@@ -1919,6 +1927,14 @@ impl ClientShellState {
         self.invalidate_link_hover();
         self.resume_mobile_switcher_if_ready();
         self.reconcile_input_source();
+        let synced = self
+            .pane_surface
+            .as_ref()
+            .zip(self.snapshot.as_ref())
+            .is_some_and(|(surface, snap)| surface.projection_revision == snap.revision);
+        if synced {
+            self.sync_inline_ai_from_surface();
+        }
     }
 
     pub(crate) fn tick_popup_pending(&mut self, now: std::time::Instant) {
@@ -1995,6 +2011,7 @@ impl ClientShellState {
         self.selection_autoscroll_deadline
             .into_iter()
             .chain(self.selection_repaint_deadline)
+            .chain(self.inline_ai.next_deadline())
             .min()
             .map(|deadline| deadline.saturating_duration_since(now).min(default))
             .unwrap_or(default)

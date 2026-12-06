@@ -10,6 +10,7 @@ pub(crate) fn render_tab_bar(
     snapshot: &ClientShellSnapshot,
     config: &ClientShellConfig,
     live_telemetry: &crate::client::live_telemetry::LiveTelemetrySnapshot,
+    inline_ai: &crate::client::inline_ai::InlineAiState,
     tab_scroll: &mut usize,
     reveal_focused_tab: &mut bool,
     tab_drag_insert_index: Option<usize>,
@@ -249,6 +250,7 @@ pub(crate) fn render_tab_bar(
             min_x,
             content.right(),
             live_telemetry,
+            inline_ai,
             palette,
             hits,
         );
@@ -262,31 +264,36 @@ fn render_top_bar_actions(
     min_x: u16,
     right_edge: u16,
     live_telemetry: &crate::client::live_telemetry::LiveTelemetrySnapshot,
+    inline_ai: &crate::client::inline_ai::InlineAiState,
     palette: &Palette,
     hits: &mut ShellHitMap,
 ) {
-    let (ai_pill, ai_online) = live_telemetry.top_bar_ai_pill();
+    use crate::client::inline_ai::InlineAiPillTone;
+
+    let (ai_pill, ai_tone) = inline_ai.top_bar_pill(live_telemetry);
     let tokens_pill = live_telemetry.top_bar_tokens_pill();
     // Ordered right-to-left by priority: guide, visual orchestrator, live local AI status, live tokens/cost, 1-click agents.
-    let items: [(String, TopBarAction, bool, bool); 5] = [
-        (" ? guía ".to_string(), TopBarAction::Tutorial, false, true),
+    let items: [(String, TopBarAction, InlineAiPillTone); 5] = [
+        (
+            " ? guía ".to_string(),
+            TopBarAction::Tutorial,
+            InlineAiPillTone::Accent,
+        ),
         (
             " ⬡ orquestador ".to_string(),
             TopBarAction::Orchestrator,
-            false,
-            true,
+            InlineAiPillTone::Accent,
         ),
-        (ai_pill, TopBarAction::LocalAiPrompt, ai_online, false),
-        (tokens_pill, TopBarAction::Tokens, false, false),
+        (ai_pill, TopBarAction::LocalAiPrompt, ai_tone),
+        (tokens_pill, TopBarAction::Tokens, InlineAiPillTone::Muted),
         (
             " 🤖 agentes ".to_string(),
             TopBarAction::AgentsHub,
-            false,
-            false,
+            InlineAiPillTone::Muted,
         ),
     ];
     let mut cursor_right = right_edge;
-    for (label, action, is_online, accent) in items {
+    for (label, action, tone) in items {
         let w = display_width(&label);
         let Some(start_x) = cursor_right.checked_sub(w) else {
             break;
@@ -295,18 +302,20 @@ fn render_top_bar_actions(
             break;
         }
         let rect = Rect::new(start_x, y, w, 1);
-        let style = if is_online {
-            Style::default()
+        let style = match tone {
+            InlineAiPillTone::Online => Style::default()
                 .fg(palette.green)
                 .bg(palette.surface0)
-                .add_modifier(Modifier::BOLD)
-        } else if accent {
-            Style::default()
+                .add_modifier(Modifier::BOLD),
+            InlineAiPillTone::Accent => Style::default()
                 .fg(palette.accent)
                 .bg(palette.surface0)
-                .add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(palette.overlay1).bg(palette.surface0)
+                .add_modifier(Modifier::BOLD),
+            InlineAiPillTone::Warning => Style::default()
+                .fg(palette.yellow)
+                .bg(palette.surface0)
+                .add_modifier(Modifier::BOLD),
+            InlineAiPillTone::Muted => Style::default().fg(palette.overlay1).bg(palette.surface0),
         };
         buffer.set_style(rect, style);
         put_text(buffer, rect.x, rect.y, rect.width, &label, style);

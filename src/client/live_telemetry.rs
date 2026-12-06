@@ -1,13 +1,13 @@
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
-use std::net::{SocketAddr, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+use crate::client::local_ai_http::{probe_local_ai, LocalAiProbeOutcome};
+
 const POLL_INTERVAL: Duration = Duration::from_secs(6);
-const LOOPBACK_TIMEOUT: Duration = Duration::from_millis(120);
 const CONTEXT_WINDOW_TOKENS: f64 = 200_000.0;
 const TAIL_BYTES: u64 = 32 * 1024;
 
@@ -15,13 +15,43 @@ const TAIL_BYTES: u64 = 32 * 1024;
 pub(crate) struct LiveTelemetrySnapshot {
     pub(crate) probed: bool,
     pub(crate) ai_online: bool,
+    pub(crate) ai_server_up_no_model: bool,
     pub(crate) ai_label: String,
+    pub(crate) ai_model: String,
+    pub(crate) ai_base_url: String,
     pub(crate) context_pct: Option<u8>,
     pub(crate) total_cost_usd: Option<f64>,
     pub(crate) active_sessions: usize,
 }
 
+pub(crate) fn short_model_name(model: &str) -> String {
+    let trimmed = model.trim();
+    let no_latest = trimmed.strip_suffix(":latest").unwrap_or(trimmed);
+    let mut out = String::new();
+    for ch in no_latest.chars() {
+        if out.chars().count() >= 15 {
+            out.push('…');
+            break;
+        }
+        out.push(ch);
+    }
+    out
+}
+
 impl LiveTelemetrySnapshot {
+    pub(crate) fn ai_source_badge(&self) -> String {
+        let base = if self.ai_label.is_empty() {
+            "IA local"
+        } else {
+            self.ai_label.as_str()
+        };
+        if self.ai_model.is_empty() {
+            base.to_string()
+        } else {
+            format!("{base} · {}", short_model_name(&self.ai_model))
+        }
+    }
+
     pub(crate) fn top_bar_ai_pill(&self) -> (String, bool) {
         if self.ai_online {
             let label = if self.ai_label.is_empty() {
@@ -29,7 +59,16 @@ impl LiveTelemetrySnapshot {
             } else {
                 &self.ai_label
             };
-            (format!(" ● IA: {label} "), true)
+            if self.ai_model.is_empty() {
+                (format!(" ● IA: {label} "), true)
+            } else {
+                (
+                    format!(" ● IA: {label} · {} ", short_model_name(&self.ai_model)),
+                    true,
+                )
+            }
+        } else if self.ai_server_up_no_model {
+            (" ⚠ IA: sin modelo ".to_string(), false)
         } else {
             (" ○ IA: off ".to_string(), false)
         }
@@ -97,32 +136,26 @@ impl Drop for LiveTelemetryPoller {
 }
 
 pub(crate) fn probe_once() -> LiveTelemetrySnapshot {
-    let (ai_online, ai_label) = probe_local_ai_loopback();
+    let (ai_online, ai_server_up_no_model, ai_label, ai_model, ai_base_url) = match probe_local_ai()
+    {
+        LocalAiProbeOutcome::Ready(ep) => (true, false, ep.label, ep.model, ep.base_url),
+        LocalAiProbeOutcome::ServerWithoutModels { label, base_url } => {
+            (false, true, label, String::new(), base_url)
+        }
+        LocalAiProbeOutcome::Offline => (false, false, String::new(), String::new(), String::new()),
+    };
     let (context_pct, total_cost_usd, active_sessions) = scan_recent_claude_usage();
     LiveTelemetrySnapshot {
         probed: true,
         ai_online,
+        ai_server_up_no_model,
         ai_label,
+        ai_model,
+        ai_base_url,
         context_pct,
         total_cost_usd,
         active_sessions,
     }
-}
-
-fn probe_local_ai_loopback() -> (bool, String) {
-    let ollama: SocketAddr = ([127, 0, 0, 1], 11434).into();
-    if TcpStream::connect_timeout(&ollama, LOOPBACK_TIMEOUT).is_ok() {
-        return (true, "Ollama".to_string());
-    }
-    let lmstudio: SocketAddr = ([127, 0, 0, 1], 1234).into();
-    if TcpStream::connect_timeout(&lmstudio, LOOPBACK_TIMEOUT).is_ok() {
-        return (true, "LM Studio".to_string());
-    }
-    let llamacpp: SocketAddr = ([127, 0, 0, 1], 8080).into();
-    if TcpStream::connect_timeout(&llamacpp, LOOPBACK_TIMEOUT).is_ok() {
-        return (true, "llama.cpp".to_string());
-    }
-    (false, String::new())
 }
 
 fn claude_projects_dir() -> Option<PathBuf> {
@@ -276,11 +309,32 @@ mod tests {
             context_pct: Some(64),
             total_cost_usd: Some(0.42),
             active_sessions: 2,
+            ..Default::default()
         };
         assert_eq!(
             online.top_bar_ai_pill(),
             (" ● IA: Ollama ".to_string(), true)
         );
         assert_eq!(online.top_bar_tokens_pill(), " ◈ 64% · $0.42 ");
+
+        let with_model = LiveTelemetrySnapshot {
+            ai_model: "qwen2.5-coder:latest".into(),
+            ..online
+        };
+        assert_eq!(
+            with_model.top_bar_ai_pill(),
+            (" ● IA: Ollama · qwen2.5-coder ".to_string(), true)
+        );
+
+        let no_model = LiveTelemetrySnapshot {
+            probed: true,
+            ai_server_up_no_model: true,
+            ai_label: "Ollama".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            no_model.top_bar_ai_pill(),
+            (" ⚠ IA: sin modelo ".to_string(), false)
+        );
     }
 }

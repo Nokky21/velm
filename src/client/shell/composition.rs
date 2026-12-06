@@ -78,6 +78,7 @@ impl ClientShellState {
             dragged_workspace_id: None,
             workspace_drop_indicator_row: None,
             live_telemetry: &self.live_telemetry,
+            inline_ai: &self.inline_ai,
         };
         if let Some(snapshot) = local_snapshot {
             render::render_sidebar(
@@ -235,6 +236,7 @@ impl ClientShellState {
                 dragged_workspace_id,
                 workspace_drop_indicator_row,
                 live_telemetry: &self.live_telemetry,
+                inline_ai: &self.inline_ai,
             },
         );
         self.hits.panes = surface
@@ -415,6 +417,16 @@ impl ClientShellState {
             frame.replace_from_ratatui_buffer_preserving_effects(&composed, cursor);
         }
         self.render_link_hover(&mut frame, &mut occlusion);
+        if self.mode == ClientShellMode::Terminal
+            && self.overlay.is_none()
+            && !has_selection
+            && self.popup_terminal_id.is_none()
+            && !self.popup_pending
+            && surface.popup.is_none()
+            && self.inline_ai.has_visible_chrome()
+        {
+            self.render_inline_ai_terminal_layer(&mut frame, snapshot, &mut occlusion);
+        }
         if self.mode == ClientShellMode::Copy {
             frame.cursor = None;
             if let Some(copy_mode) = self.copy_mode.as_ref() {
@@ -727,6 +739,223 @@ impl ClientShellState {
         }
         let graphics = self.compose_graphics(layout, &occlusion);
         Some(crate::client::frame_output::ComposedFrame { frame, graphics })
+    }
+
+    fn render_inline_ai_terminal_layer(
+        &self,
+        frame: &mut FrameData,
+        snapshot: &ClientShellSnapshot,
+        occlusion: &mut crate::kitty_graphics::surface::Occlusion,
+    ) {
+        use crate::client::inline_ai::{
+            row_cells_text, row_tail_is_blank, InlineAiPillTone, InlineGhostKind,
+        };
+
+        let Some(focused_pane_id) = snapshot.focused_pane_id.as_deref().or_else(|| {
+            self.hits
+                .panes
+                .iter()
+                .find(|hit| !hit.popup)
+                .map(|hit| hit.pane_id.as_str())
+        }) else {
+            return;
+        };
+        if snapshot
+            .agents
+            .iter()
+            .any(|agent| agent.pane_id == focused_pane_id)
+        {
+            return;
+        }
+        let Some(hit) = self
+            .hits
+            .panes
+            .iter()
+            .find(|hit| !hit.popup && hit.pane_id == focused_pane_id)
+        else {
+            return;
+        };
+        if hit.inner_rect.is_empty() {
+            return;
+        }
+
+        let preserved_cursor = frame.cursor.clone();
+        let mut cursor_row_for_strip: Option<u16> = None;
+        let palette = &self.config.palette;
+
+        let Some(mut composed) = frame.to_ratatui_buffer() else {
+            return;
+        };
+        let mut modified = false;
+
+        if let Some(cursor) = preserved_cursor.as_ref().filter(|c| c.visible) {
+            if cursor.x >= hit.inner_rect.x
+                && cursor.x < hit.inner_rect.right()
+                && cursor.y >= hit.inner_rect.y
+                && cursor.y < hit.inner_rect.bottom()
+            {
+                cursor_row_for_strip = Some(cursor.y);
+                let tail_blank =
+                    row_tail_is_blank(frame, cursor.x, hit.inner_rect.right(), cursor.y);
+                if tail_blank {
+                    let left_text = row_cells_text(frame, hit.inner_rect.x, cursor.x, cursor.y);
+                    let cell_bg = composed
+                        .cell((cursor.x, cursor.y))
+                        .map_or(palette.panel_bg, |c| c.bg);
+
+                    if let Some(ghost) = self
+                        .inline_ai
+                        .active_ghost
+                        .as_ref()
+                        .filter(|g| g.pane_id == hit.pane_id)
+                    {
+                        if ghost.typed_input.is_empty() || left_text.ends_with(&ghost.typed_input) {
+                            let right = hit.inner_rect.right();
+                            let mut x = cursor.x;
+                            match &ghost.kind {
+                                InlineGhostKind::Suffix { suffix } => {
+                                    x = render::put_segment(
+                                        &mut composed,
+                                        x,
+                                        cursor.y,
+                                        right,
+                                        suffix,
+                                        Style::default()
+                                            .fg(palette.overlay1)
+                                            .bg(cell_bg)
+                                            .add_modifier(Modifier::ITALIC),
+                                    );
+                                    if x.saturating_add(6) <= right {
+                                        let _ = render::put_segment(
+                                            &mut composed,
+                                            x,
+                                            cursor.y,
+                                            right,
+                                            "  ⇥ Tab",
+                                            Style::default()
+                                                .fg(palette.teal)
+                                                .bg(cell_bg)
+                                                .add_modifier(Modifier::BOLD),
+                                        );
+                                    }
+                                    modified = true;
+                                }
+                                InlineGhostKind::ReplaceLine {
+                                    command,
+                                    commented_danger,
+                                    ..
+                                } => {
+                                    x = render::put_segment(
+                                        &mut composed,
+                                        x,
+                                        cursor.y,
+                                        right,
+                                        "  → ",
+                                        Style::default()
+                                            .fg(palette.accent)
+                                            .bg(cell_bg)
+                                            .add_modifier(Modifier::BOLD),
+                                    );
+                                    let cmd_fg = if *commented_danger {
+                                        palette.yellow
+                                    } else {
+                                        palette.teal
+                                    };
+                                    x = render::put_segment(
+                                        &mut composed,
+                                        x,
+                                        cursor.y,
+                                        right,
+                                        command,
+                                        Style::default()
+                                            .fg(cmd_fg)
+                                            .bg(cell_bg)
+                                            .add_modifier(Modifier::ITALIC),
+                                    );
+                                    if x.saturating_add(6) <= right {
+                                        let _ = render::put_segment(
+                                            &mut composed,
+                                            x,
+                                            cursor.y,
+                                            right,
+                                            "  ⇥ Tab",
+                                            Style::default()
+                                                .fg(palette.overlay1)
+                                                .bg(cell_bg)
+                                                .add_modifier(Modifier::BOLD),
+                                        );
+                                    }
+                                    modified = true;
+                                }
+                            }
+                        }
+                    } else if let Some(req) = self
+                        .inline_ai
+                        .in_flight
+                        .as_ref()
+                        .filter(|r| r.pane_id == hit.pane_id)
+                    {
+                        if req.typed_input.is_empty() || left_text.ends_with(&req.typed_input) {
+                            let _ = render::put_segment(
+                                &mut composed,
+                                cursor.x,
+                                cursor.y,
+                                hit.inner_rect.right(),
+                                "  ⟳ IA…",
+                                Style::default()
+                                    .fg(palette.accent)
+                                    .bg(cell_bg)
+                                    .add_modifier(Modifier::ITALIC),
+                            );
+                            modified = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if hit.inner_rect.height >= 4 && hit.inner_rect.width >= 20 {
+            if let Some((strip_text, tone)) =
+                self.inline_ai.bottom_status_text(&self.live_telemetry)
+            {
+                let bottom_y = hit.inner_rect.bottom().saturating_sub(1);
+                let strip_y = if cursor_row_for_strip.is_some_and(|cy| cy >= bottom_y) {
+                    hit.inner_rect.y
+                } else {
+                    bottom_y
+                };
+                let strip_rect = Rect::new(hit.inner_rect.x, strip_y, hit.inner_rect.width, 1);
+                let tone_fg = match tone {
+                    InlineAiPillTone::Online => palette.green,
+                    InlineAiPillTone::Accent => palette.accent,
+                    InlineAiPillTone::Warning => palette.yellow,
+                    InlineAiPillTone::Muted => palette.overlay1,
+                };
+                let strip_style = Style::default()
+                    .fg(tone_fg)
+                    .bg(palette.surface0)
+                    .add_modifier(Modifier::BOLD);
+                for sx in strip_rect.x..strip_rect.right() {
+                    if let Some(cell) = composed.cell_mut((sx, strip_rect.y)) {
+                        cell.set_symbol(" ").set_style(strip_style);
+                    }
+                }
+                render::put_text(
+                    &mut composed,
+                    strip_rect.x,
+                    strip_rect.y,
+                    strip_rect.width,
+                    &strip_text,
+                    strip_style,
+                );
+                occlusion.cover(strip_rect);
+                modified = true;
+            }
+        }
+
+        if modified {
+            frame.replace_from_ratatui_buffer_preserving_effects(&composed, preserved_cursor);
+        }
     }
 }
 

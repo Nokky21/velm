@@ -74,6 +74,8 @@ fn fast_path_blocker(
         Some("client_surface_patch.fallback.copy_feedback")
     } else if state.link_hover_blocks_patch(patch) {
         Some("client_surface_patch.fallback.link_hover")
+    } else if state.inline_ai.has_visible_chrome() {
+        Some("client_surface_patch.fallback.inline_ai")
     } else if state.selection.is_some() {
         Some("client_surface_patch.fallback.selection")
     } else if state.copy_mode.is_some() {
@@ -245,6 +247,7 @@ impl ClientShellState {
             }
             self.invalidate_link_hover();
             self.reconcile_input_source();
+            self.sync_inline_ai_from_surface();
         } else {
             let mut next = current.clone();
             if !apply_patch_to_surface(&mut next, &patch) {

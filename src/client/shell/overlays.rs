@@ -73,9 +73,6 @@ pub(crate) fn render_client_overlay(
         ClientShellOverlay::Orchestrator(v) => {
             velm_overlays::render_orchestrator_overlay(b, v, s, live_telemetry, p)
         }
-        ClientShellOverlay::LocalAiPrompt(v) => {
-            velm_overlays::render_local_ai_prompt_overlay(b, v, live_telemetry, p)
-        }
         ClientShellOverlay::ProductAnnouncement(v) => render_product_announcement_overlay(b, v, p),
         ClientShellOverlay::ReleaseNotes(v) => {
             render_release_notes_overlay(b, v, &s.update_install_command, p)

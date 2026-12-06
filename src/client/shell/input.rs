@@ -272,6 +272,7 @@ impl ClientShellState {
                         if self.insert_overlay_text(&text) {
                             outcome.repaint = true;
                         } else if self.overlay.is_none() && self.mode == ClientShellMode::Terminal {
+                            self.inline_ai.note_text_committed(&text);
                             self.push_focused_pane_event(
                                 ClientPaneInputEvent::TextCommit(text),
                                 &mut outcome,
@@ -305,6 +306,7 @@ impl ClientShellState {
                         if self.insert_overlay_text(&text) {
                             outcome.repaint = true;
                         } else if self.overlay.is_none() && self.mode == ClientShellMode::Terminal {
+                            self.inline_ai.note_text_committed(&text);
                             self.push_focused_pane_event(
                                 ClientPaneInputEvent::Paste(text),
                                 &mut outcome,
@@ -690,11 +692,39 @@ impl ClientShellState {
                     outcome.repaint = true;
                     return None;
                 }
+                if self.focused_pane_supports_inline_ai() {
+                    if key.modifiers == KeyModifiers::NONE
+                        && matches!(key.code, KeyCode::Tab | KeyCode::Right)
+                        && self.accept_inline_ai_ghost(outcome)
+                    {
+                        return None;
+                    }
+                    if key.modifiers == KeyModifiers::NONE
+                        && key.code == KeyCode::Esc
+                        && self.dismiss_inline_ai_ghost()
+                    {
+                        outcome.repaint = true;
+                        return None;
+                    }
+                    if key.modifiers == KeyModifiers::CONTROL
+                        && matches!(key.code, KeyCode::Char('g') | KeyCode::Char('G'))
+                    {
+                        self.trigger_inline_ai_action(outcome);
+                        return None;
+                    }
+                    if key.modifiers == KeyModifiers::ALT
+                        && matches!(key.code, KeyCode::Char('i') | KeyCode::Char('I'))
+                    {
+                        self.toggle_inline_ai_enabled(outcome);
+                        return None;
+                    }
+                }
                 if self.config.keybinds.matches_prefix(key) {
                     self.mode = ClientShellMode::Prefix;
                     outcome.repaint = true;
                     return None;
                 }
+                self.inline_ai.note_key_forwarded(key);
                 self.focused_pane_id().map(ClientInputTarget::Pane)
             }
             ClientShellMode::Prefix => {

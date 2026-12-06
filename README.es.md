@@ -83,7 +83,7 @@ cargo install --path crates/term-sql --locked
 
 - **Terminal limpia por defecto y widgets en vivo en la barra:** Al abrir `velm` tienes tu terminal despejada sin pantallas partidas a la fuerza. La barra superior y el panel lateral muestran en vivo el estado de tu **IA local** (`● IA: Ollama` / `○ IA: off`), **tokens y coste** (`◈ 58% · $0.39`), acceso en 1 clic al **Orquestador visual** (`⬡ orquestador`), **Agentes** (`🤖 agentes`) y un botón destacado **`← volver`** si abres otra pestaña para que nunca te pierdas.
 - **Orquestador visual (`Ctrl+O`) y modo Enjambre (`velm swarm`):** Pulsa `Ctrl+O` (o haz clic en `⬡ orquestador`) para abrir la vista unificada con **organigrama en vivo de agentes**, **conversación/actividad** del nodo seleccionado, medidor de tokens/costes y botón `← Esc · Volver` — además de lanzar enjambres multi-agente (`dev`, `audit`, `research`) en Git worktrees aislados con **aviso obligatorio de consumo elevado** (`2×–4×` tokens / cuota API) y parada en 1 comando (`velm swarm stop`).
-- **Estado de IA local en vivo y sugerencias de comandos sin abrir pestañas:** Haz clic en `● IA: Ollama` (o pulsa `Ctrl+G` en PowerShell/zsh) para saber al instante si Ollama (`11434`) o LM Studio (`1234`) responden en loopback y convertir peticiones en español en comandos directo en tu terminal.
+- **IA local en vivo y autocompletar inline en la terminal:** La barra muestra tu modelo real (`● IA: Ollama · modelo` o `⚠ IA: sin modelo`). Al escribir en tu consola recibes sugerencias fantasma directo junto al cursor (`Tab`/`→` aceptar, `Ctrl+G` transformar texto a comando o iniciar Ollama, `Alt+I` pausar), sin abrir ventanas ni pestañas aparte.
 - **Hub de agentes en 1 clic (`velm connect --launch`) y tutorial claro:** Crea automáticamente los directorios/hooks faltantes de Claude Code y Antigravity, detecta ejecutables fuera del `PATH` en Windows (incluido Antigravity Desktop IDE) y arranca Ollama si está detenido desde `🤖 agentes` o `velm connect`. Busca cualquier acción con `Ctrl+K` o abre la guía en `? guía`.
 - **Bloques semánticos `OSC 133` (zsh y PowerShell) y aislamiento:** [`shell/term.zsh`](shell/term.zsh) y [`shell/term.ps1`](shell/term.ps1) activan `Ctrl+G`, `Ctrl+B y` y `Ctrl+B Alt+E`, mientras `velm` usa su propia configuración (`~/.config/velm/config.toml` / `%APPDATA%\velm\config.toml`) y sockets propios (`velm.sock`, `velm-client.sock`).
 
@@ -116,7 +116,7 @@ Todos los binarios comparten validación en [`crates/term-config`](crates/term-c
 | `velm setup` | Asistente interactivo de 20s para tema, IA local, suite y agente al inicio |
 | `velm update` | Actualiza a la última release verificada con SHA-256 (`--print` para inspeccionar antes) |
 | `Ctrl+K` | Paleta rápida de comandos (orquestador, IA local, agentes, repos, tokens, enjambre, temas, tutorial) |
-| `Ctrl+G` | Convierte texto a comando en `zsh` o `PowerShell` (`term-ai`, 100% offline) |
+| `Ctrl+G` / `Tab` / `Alt+I` | Convierte texto en comando inline / acepta sugerencia fantasma / pausa IA inline |
 | `Ctrl+B y` / `Ctrl+B Alt+E` | Copia la salida del último comando / explica el último error con tu LLM local (`OSC 133`) |
 | `Ctrl+B d` | Desconecta dejando sesiones y agentes corriendo en segundo plano |
 

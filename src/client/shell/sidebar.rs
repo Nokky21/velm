@@ -431,33 +431,29 @@ pub(crate) fn render_sidebar(
     }
 
     hits.suite_dock.clear();
-    let (ai_pill, ai_ok) = state.live_telemetry.top_bar_ai_pill();
-    let ai_line = if ai_ok {
-        format!("● {}", ai_pill.trim().trim_start_matches("● "))
-    } else {
-        " ○ IA: sin conectar".to_string()
-    };
+    let (ai_line, ai_tone) = state.inline_ai.sidebar_line(state.live_telemetry);
     let tokens_line = state.live_telemetry.sidebar_tokens_line();
-    let dock_items: [(String, SuiteDockAction, bool, bool); 5] = [
-        (ai_line, SuiteDockAction::LocalAiPrompt, ai_ok, false),
-        (tokens_line, SuiteDockAction::Orchestrator, false, false),
+    let dock_items: [(
+        String,
+        SuiteDockAction,
+        Option<crate::client::inline_ai::InlineAiPillTone>,
+    ); 5] = [
+        (ai_line, SuiteDockAction::LocalAiPrompt, Some(ai_tone)),
+        (tokens_line, SuiteDockAction::Orchestrator, None),
         (
             " ⬡ orquestador".to_string(),
             SuiteDockAction::Orchestrator,
-            false,
-            true,
+            Some(crate::client::inline_ai::InlineAiPillTone::Accent),
         ),
         (
             " 🤖 conectar agente".to_string(),
             SuiteDockAction::AgentsHub,
-            false,
-            false,
+            None,
         ),
         (
             " ? guía y volver".to_string(),
             SuiteDockAction::Tutorial,
-            false,
-            false,
+            None,
         ),
     ];
     let dock_height: u16 = 8; // divider + header + 5 rows + 1 bottom row for toggle
@@ -505,22 +501,25 @@ pub(crate) fn render_sidebar(
                 .fg(palette.accent)
                 .add_modifier(Modifier::BOLD),
         );
-        for (idx, (label, action, is_ok, is_accent)) in dock_items.iter().enumerate() {
+        for (idx, (label, action, tone)) in dock_items.iter().enumerate() {
             let row_y = dock.y.saturating_add(2).saturating_add(idx as u16);
             if row_y >= dock.bottom().saturating_sub(1) {
                 break;
             }
             let row_rect = Rect::new(dock.x, row_y, dock.width, 1);
-            let style = if *is_ok {
-                Style::default()
+            let style = match tone {
+                Some(crate::client::inline_ai::InlineAiPillTone::Online) => Style::default()
                     .fg(palette.green)
-                    .add_modifier(Modifier::BOLD)
-            } else if *is_accent {
-                Style::default()
+                    .add_modifier(Modifier::BOLD),
+                Some(crate::client::inline_ai::InlineAiPillTone::Accent) => Style::default()
                     .fg(palette.accent)
-                    .add_modifier(Modifier::BOLD)
-            } else {
-                Style::default().fg(palette.subtext0)
+                    .add_modifier(Modifier::BOLD),
+                Some(crate::client::inline_ai::InlineAiPillTone::Warning) => Style::default()
+                    .fg(palette.yellow)
+                    .add_modifier(Modifier::BOLD),
+                Some(crate::client::inline_ai::InlineAiPillTone::Muted) | None => {
+                    Style::default().fg(palette.subtext0)
+                }
             };
             put_text(buffer, row_rect.x, row_rect.y, row_rect.width, label, style);
             hits.suite_dock.push((row_rect, *action));

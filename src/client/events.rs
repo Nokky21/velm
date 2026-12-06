@@ -1,7 +1,7 @@
 use super::*;
 
 /// Internal events for the client event loop.
-pub(super) enum ClientLoopEvent {
+pub(in crate::client) enum ClientLoopEvent {
     #[cfg(unix)]
     StdinInput(Vec<u8>),
     #[cfg(unix)]

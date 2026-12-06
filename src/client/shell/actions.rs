@@ -1235,8 +1235,7 @@ impl ClientShellState {
                 outcome.repaint = true;
             }
             SuiteDockAction::LocalAiPrompt => {
-                self.open_local_ai_prompt_overlay();
-                outcome.repaint = true;
+                self.trigger_inline_ai_action(outcome);
             }
             SuiteDockAction::AgentsHub => {
                 self.open_agents_hub_overlay();
@@ -1263,8 +1262,7 @@ impl ClientShellState {
                 outcome.repaint = true;
             }
             TopBarAction::LocalAiPrompt => {
-                self.open_local_ai_prompt_overlay();
-                outcome.repaint = true;
+                self.trigger_inline_ai_action(outcome);
             }
             TopBarAction::AgentsHub => {
                 self.open_agents_hub_overlay();
@@ -1343,58 +1341,359 @@ impl ClientShellState {
         outcome.repaint = true;
     }
 
-    pub(super) fn open_local_ai_prompt_overlay(&mut self) {
-        self.overlay = Some(ClientShellOverlay::LocalAiPrompt(
-            ClientLocalAiPromptOverlay {
-                query: String::new(),
-                last_hint: None,
-            },
-        ));
+    pub(super) fn sync_inline_ai_from_surface(&mut self) -> bool {
+        let focused_pane_id = self.focused_pane_id();
+        self.inline_ai.sync_from_surface(
+            self.snapshot.as_deref(),
+            self.pane_surface.as_ref(),
+            focused_pane_id.as_deref(),
+            &self.live_telemetry,
+            std::time::Instant::now(),
+        )
     }
 
-    pub(super) fn submit_local_ai_prompt(
-        &mut self,
-        force_doctor: bool,
-        outcome: &mut ClientShellInput,
-    ) {
-        let query = match self.overlay.take() {
-            Some(ClientShellOverlay::LocalAiPrompt(ai)) => ai.query,
-            _ => return,
+    pub(super) fn focused_pane_supports_inline_ai(&self) -> bool {
+        let Some(snapshot) = self.snapshot.as_deref() else {
+            return false;
         };
-        let trimmed = query.trim();
-        let command = if force_doctor || trimmed.is_empty() {
-            "term-ai doctor".to_string()
-        } else {
-            let escaped = trimmed.replace('"', "\\\"");
-            format!("term-ai suggest \"{escaped}\"")
+        let Some(pane_id) = self.focused_pane_id() else {
+            return false;
         };
+        if snapshot.agents.iter().any(|agent| agent.pane_id == pane_id) {
+            return false;
+        }
+        self.pane_surface.as_ref().is_none_or(|surface| {
+            surface
+                .panes
+                .iter()
+                .find(|pane| pane.pane_id == pane_id)
+                .is_none_or(|pane| {
+                    !pane.alternate_screen_active
+                        && pane
+                            .scroll
+                            .is_none_or(|scroll| scroll.offset_from_bottom == 0)
+                })
+        })
+    }
 
-        // Send directly to the active terminal pane so we don't spawn unnecessary extra tabs.
-        let focused_pane = self.snapshot.as_deref().and_then(|snapshot| {
-            snapshot.focused_pane_id.clone().or_else(|| {
-                snapshot
-                    .panes
-                    .iter()
-                    .find(|p| p.focused)
-                    .or_else(|| snapshot.panes.first())
-                    .map(|p| p.pane_id.clone())
-            })
-        });
-        if let Some(pane_id) = focused_pane {
-            self.push_endpoint_method(
-                crate::api::schema::Method::PaneSendInput(
-                    crate::api::schema::PaneSendInputParams {
-                        pane_id,
-                        text: command,
-                        keys: vec!["Enter".to_string()],
-                    },
-                ),
-                outcome,
-            );
+    fn apply_ghost_kind_to_pane(
+        &mut self,
+        pane_id: String,
+        kind: &crate::client::inline_ai::InlineGhostKind,
+        outcome: &mut ClientShellInput,
+    ) -> bool {
+        use crate::client::inline_ai::InlineGhostKind;
+
+        match kind {
+            InlineGhostKind::Suffix { suffix } => {
+                if suffix.is_empty() {
+                    return false;
+                }
+                super::push_target_event(
+                    ClientInputTarget::Pane(pane_id),
+                    crate::protocol::ClientPaneInputEvent::TextCommit(suffix.clone()),
+                    outcome,
+                );
+            }
+            InlineGhostKind::ReplaceLine {
+                command,
+                erase_chars,
+                ..
+            } => {
+                for _ in 0..*erase_chars {
+                    let key = crate::input::TerminalKey::new(
+                        crossterm::event::KeyCode::Backspace,
+                        crossterm::event::KeyModifiers::NONE,
+                    );
+                    if let Some(event) =
+                        crate::protocol::ClientPaneInputEvent::from_terminal_key(key)
+                    {
+                        super::push_target_event(
+                            ClientInputTarget::Pane(pane_id.clone()),
+                            event,
+                            outcome,
+                        );
+                    }
+                }
+                super::push_target_event(
+                    ClientInputTarget::Pane(pane_id),
+                    crate::protocol::ClientPaneInputEvent::TextCommit(command.clone()),
+                    outcome,
+                );
+            }
+        }
+        self.inline_ai.line_dirty_by_typing = false;
+        self.inline_ai.dismissed_input = None;
+        outcome.repaint = true;
+        true
+    }
+
+    pub(super) fn accept_inline_ai_ghost(&mut self, outcome: &mut ClientShellInput) -> bool {
+        if !self.focused_pane_supports_inline_ai() {
+            return false;
+        }
+        let Some(focused_pane_id) = self.focused_pane_id() else {
+            return false;
+        };
+        let Some(ghost) = self.inline_ai.active_ghost.as_ref() else {
+            return false;
+        };
+        if ghost.pane_id != focused_pane_id {
+            return false;
+        }
+        let Some(ghost) = self.inline_ai.active_ghost.take() else {
+            return false;
+        };
+        self.inline_ai.cancel_requests();
+        self.apply_ghost_kind_to_pane(ghost.pane_id, &ghost.kind, outcome)
+    }
+
+    pub(super) fn dismiss_inline_ai_ghost(&mut self) -> bool {
+        let had_ghost = self.inline_ai.active_ghost.is_some();
+        let had_flight =
+            self.inline_ai.in_flight.is_some() || self.inline_ai.pending_debounce.is_some();
+        if let Some(ghost) = self.inline_ai.active_ghost.take() {
+            self.inline_ai.dismissed_input = Some((ghost.pane_id, ghost.typed_input));
+        } else if let Some(req) = self.inline_ai.in_flight.as_ref() {
+            self.inline_ai.dismissed_input = Some((req.pane_id.clone(), req.typed_input.clone()));
+        }
+        self.inline_ai.cancel_requests();
+        had_ghost || had_flight
+    }
+
+    pub(super) fn toggle_inline_ai_enabled(&mut self, outcome: &mut ClientShellInput) {
+        use crate::client::inline_ai::{InlineAiPillTone, BANNER_SHORT_TTL};
+
+        self.inline_ai.enabled = !self.inline_ai.enabled;
+        if self.inline_ai.enabled {
+            let msg = if self.live_telemetry.ai_online {
+                format!(
+                    " ● IA inline activada ({}) — escribe en tu consola y acepta con Tab ",
+                    self.live_telemetry.ai_source_badge()
+                )
+            } else {
+                " ● IA inline activada (pulsa Ctrl+G para conectar Ollama / ver estado) "
+                    .to_string()
+            };
+            self.inline_ai
+                .set_banner(msg, InlineAiPillTone::Online, BANNER_SHORT_TTL);
+            self.sync_inline_ai_from_surface();
         } else {
-            self.launch_tool_tab("ia-local", &command, outcome);
+            self.inline_ai.active_ghost = None;
+            self.inline_ai.cancel_requests();
+            self.inline_ai.set_banner(
+                " ⏸ IA inline en pausa — pulsa Alt+I para reactivarla ",
+                InlineAiPillTone::Muted,
+                BANNER_SHORT_TTL,
+            );
         }
         outcome.repaint = true;
+    }
+
+    pub(super) fn trigger_inline_ai_action(&mut self, outcome: &mut ClientShellInput) {
+        use crate::client::inline_ai::{
+            extract_focused_prompt_context, is_secret_prompt, try_spawn_background_ollama,
+            InlineAiPillTone, InlineGhostKind, InlineGhostSuggestion, PendingAiRequest,
+            BANNER_LONG_TTL, BANNER_SHORT_TTL,
+        };
+
+        if self.accept_inline_ai_ghost(outcome) {
+            return;
+        }
+
+        let focused_pane_id = self.focused_pane_id();
+        let prompt_ctx = extract_focused_prompt_context(
+            self.snapshot.as_deref(),
+            self.pane_surface.as_ref(),
+            focused_pane_id.as_deref(),
+            self.inline_ai.prompt_anchor.as_ref(),
+        );
+
+        if self.live_telemetry.ai_online {
+            if let Some(ctx) = prompt_ctx
+                .as_ref()
+                .filter(|c| !c.typed_input.trim().is_empty() && !is_secret_prompt(&c.prompt_prefix))
+            {
+                let gen = self.inline_ai.allocate_generation();
+                let req = PendingAiRequest {
+                    generation: gen,
+                    pane_id: ctx.pane_id.clone(),
+                    cursor_x: ctx.cursor_x,
+                    cursor_y: ctx.cursor_y,
+                    typed_input: ctx.typed_input.clone(),
+                    cwd: ctx.cwd.clone(),
+                    shell_dialect: ctx.shell_dialect.clone(),
+                    force_transform: true,
+                    auto_apply: true,
+                };
+                self.inline_ai.pending_debounce = None;
+                self.inline_ai.dismissed_input = None;
+                self.inline_ai.in_flight = Some(req.clone());
+                self.inline_ai.ready_dispatch = Some(req);
+            } else {
+                self.inline_ai.set_banner(
+                    format!(
+                        " ● IA activa ({}) — escribe comando o frase directo en el prompt y pulsa Tab (Alt+I pausa) ",
+                        self.live_telemetry.ai_source_badge()
+                    ),
+                    InlineAiPillTone::Online,
+                    BANNER_SHORT_TTL,
+                );
+            }
+            outcome.repaint = true;
+            return;
+        }
+
+        if self.live_telemetry.ai_server_up_no_model {
+            if let Some(ctx) = prompt_ctx
+                .as_ref()
+                .filter(|c| c.typed_input.is_empty() && c.rest_blank)
+            {
+                self.inline_ai.active_ghost = Some(InlineGhostSuggestion {
+                    pane_id: ctx.pane_id.clone(),
+                    cursor_x: ctx.cursor_x,
+                    cursor_y: ctx.cursor_y,
+                    typed_input: String::new(),
+                    kind: InlineGhostKind::Suffix {
+                        suffix: "ollama pull llama3.2".to_string(),
+                    },
+                    source_label: "Ollama · instalar modelo".to_string(),
+                });
+            }
+            self.inline_ai.set_banner(
+                " ⚠ Ollama encendido sin modelos — pulsa Tab para insertar `ollama pull llama3.2` y Enter ",
+                InlineAiPillTone::Warning,
+                BANNER_LONG_TTL,
+            );
+            outcome.repaint = true;
+            return;
+        }
+
+        if try_spawn_background_ollama() {
+            self.inline_ai.set_banner(
+                " ⟳ Iniciando Ollama en segundo plano (127.0.0.1:11434)… escribe en el prompt en unos segundos ",
+                InlineAiPillTone::Accent,
+                BANNER_LONG_TTL,
+            );
+        } else {
+            self.inline_ai.set_banner(
+                " ○ IA local apagada (127.0.0.1:11434 / 1234) — inicia Ollama o LM Studio, o abre [🤖 agentes] ",
+                InlineAiPillTone::Muted,
+                BANNER_LONG_TTL,
+            );
+        }
+        outcome.repaint = true;
+    }
+
+    pub(crate) fn tick_inline_ai(
+        &mut self,
+        now: std::time::Instant,
+        worker: Option<&crate::client::inline_ai::InlineAiWorker>,
+        outcome: &mut ClientShellInput,
+    ) -> bool {
+        use crate::client::inline_ai::{
+            extract_focused_prompt_context, InlineAiPillTone, InlineGhostSuggestion,
+            BANNER_LONG_TTL, BANNER_SHORT_TTL,
+        };
+
+        let mut repaint = false;
+        if self
+            .inline_ai
+            .status_banner
+            .as_ref()
+            .is_some_and(|banner| now >= banner.expires_at)
+        {
+            self.inline_ai.status_banner = None;
+            repaint = true;
+        }
+
+        if let Some((deadline, _)) = self.inline_ai.pending_debounce.as_ref() {
+            if now >= *deadline {
+                if let Some((_, req)) = self.inline_ai.pending_debounce.take() {
+                    self.inline_ai.ready_dispatch = Some(req);
+                }
+            }
+        }
+
+        if let Some(req) = self.inline_ai.ready_dispatch.take() {
+            if let Some(w) = worker {
+                self.inline_ai.in_flight = Some(req.clone());
+                w.submit(req, &self.live_telemetry);
+                repaint = true;
+            }
+        }
+
+        if let Some(w) = worker {
+            while let Some(res) = w.try_recv() {
+                let is_current = self
+                    .inline_ai
+                    .in_flight
+                    .as_ref()
+                    .is_some_and(|flight| flight.generation == res.generation);
+                if !is_current {
+                    continue;
+                }
+                self.inline_ai.in_flight = None;
+                repaint = true;
+
+                let focused_pane_id = self.focused_pane_id();
+                let ctx = extract_focused_prompt_context(
+                    self.snapshot.as_deref(),
+                    self.pane_surface.as_ref(),
+                    focused_pane_id.as_deref(),
+                    self.inline_ai.prompt_anchor.as_ref(),
+                );
+                let Some(ctx) = ctx.filter(|c| {
+                    c.pane_id == res.pane_id && c.typed_input == res.typed_input && c.rest_blank
+                }) else {
+                    continue;
+                };
+
+                match res.suggestion {
+                    Ok(Some((kind, badge))) => {
+                        if res.auto_apply {
+                            self.apply_ghost_kind_to_pane(ctx.pane_id, &kind, outcome);
+                            self.inline_ai.set_banner(
+                                format!(
+                                    " ✓ Comando sugerido ({badge}) — revísalo en tu prompt y pulsa Enter "
+                                ),
+                                InlineAiPillTone::Online,
+                                BANNER_SHORT_TTL,
+                            );
+                        } else {
+                            self.inline_ai.active_ghost = Some(InlineGhostSuggestion {
+                                pane_id: ctx.pane_id,
+                                cursor_x: ctx.cursor_x,
+                                cursor_y: ctx.cursor_y,
+                                typed_input: ctx.typed_input,
+                                kind,
+                                source_label: badge,
+                            });
+                        }
+                    }
+                    Ok(None) => {
+                        if res.force_transform {
+                            self.inline_ai.set_banner(
+                                " ⚠ El modelo local no devolvió un comando ejecutable para ese texto ",
+                                InlineAiPillTone::Warning,
+                                BANNER_LONG_TTL,
+                            );
+                        }
+                    }
+                    Err(err) => {
+                        if res.force_transform {
+                            self.inline_ai.set_banner(
+                                format!(" ⚠ IA local: {err} "),
+                                InlineAiPillTone::Warning,
+                                BANNER_LONG_TTL,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        repaint
     }
 
     pub(super) fn open_agents_hub_overlay(&mut self) {
@@ -1700,7 +1999,7 @@ impl ClientShellState {
         use render::velm_overlays::PaletteCommandId as Cmd;
         match item.id {
             Cmd::OpenOrchestrator => self.open_orchestrator_overlay(),
-            Cmd::OpenLocalAiPrompt => self.open_local_ai_prompt_overlay(),
+            Cmd::OpenLocalAiPrompt => self.trigger_inline_ai_action(outcome),
             Cmd::OpenAgentsHub => self.open_agents_hub_overlay(),
             Cmd::OpenRepos => self.launch_tool_tab("repos", "term-repos", outcome),
             Cmd::OpenTokens => self.launch_tool_tab("tokens", "term-claude", outcome),

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>velm — Sesiones persistentes, agentes de IA, Git y SQL en tu terminal</title>
-  <meta name="description" content="Entorno de terminal nativo en Rust para Windows, macOS y Linux: sesiones en segundo plano, conexión con Claude Code y Antigravity, métricas de gasto, IA local con Ollama (Ctrl+G), radar Git/GitHub y cliente PostgreSQL seguro." />
+  <meta name="description" content="Entorno de terminal nativo en Rust para Windows, macOS y Linux: sesiones en segundo plano, conexión con Claude Code y Antigravity, métricas de gasto, autocompletar inline con Ollama (Tab/Ctrl+G), radar Git/GitHub y cliente PostgreSQL seguro." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
@@ -929,7 +929,7 @@
       <a class="brand" href="#">
         <span class="brand-icon">&gt;_</span>
         <span>velm</span>
-        <span class="ver-tag">v0.4.1</span>
+        <span class="ver-tag">v0.4.2</span>
       </a>
       <nav class="nav-links" aria-label="Navegación principal">
         <a href="#workbench" data-i18n="nav_workbench">Cómo funciona</a>
@@ -955,11 +955,11 @@
           <div>
             <div class="eyebrow">
               <span class="dot ok"></span>
-              <span data-i18n="eyebrow">v0.4.1 · Windows, macOS y Linux · Apache-2.0</span>
+              <span data-i18n="eyebrow">v0.4.2 · Windows, macOS y Linux · Apache-2.0</span>
             </div>
             <h1 data-i18n="hero_h1">Sesiones persistentes, agentes de IA, control de gasto, Git y SQL dentro de tu propia terminal.</h1>
             <p class="hero-desc" data-i18n="hero_desc">
-              velm es un entorno de trabajo en Rust que corre sobre PowerShell, Windows Terminal, Ghostty, WezTerm o Alacritty. Mantiene tus consolas vivas en segundo plano, conecta Claude Code, Antigravity y Ollama, mide tokens y costes en vivo, sugiere comandos offline con Ctrl+G e inspecciona repositorios Git y bases PostgreSQL sin telemetría.
+              velm es un entorno de trabajo en Rust que corre sobre PowerShell, Windows Terminal, Ghostty, WezTerm o Alacritty. Mantiene tus consolas vivas en segundo plano, conecta Claude Code, Antigravity y Ollama, mide tokens y costes en vivo, autocompleta comandos directo junto al cursor con Tab o Ctrl+G e inspecciona repositorios Git y bases PostgreSQL sin telemetría.
             </p>
 
             <div class="hero-install">
@@ -1010,10 +1010,10 @@
               </div>
             </div>
             <div class="spec-row">
-              <div class="spec-key">term-ai · Ctrl+G</div>
+              <div class="spec-key">inline IA · Tab</div>
               <div class="spec-val">
-                <strong data-i18n="sp4_t">Asistente de comandos 100% offline</strong>
-                <span data-i18n="sp4_d">Convierte español o inglés en comandos de PowerShell/zsh usando Ollama o LM Studio en 127.0.0.1.</span>
+                <strong data-i18n="sp4_t">Autocompletar directo en tu terminal (offline)</strong>
+                <span data-i18n="sp4_d">Sugerencias fantasma junto al cursor con Tab o conversión con Ctrl+G vía Ollama / LM Studio en 127.0.0.1.</span>
               </div>
             </div>
             <div class="spec-row">
@@ -1035,7 +1035,7 @@
             <div class="wb-tabs" role="tablist" aria-label="Módulos de velm">
               <button type="button" class="wb-tab active" data-wb="sessions" data-i18n="tab_1">1 · Sesiones</button>
               <button type="button" class="wb-tab" data-wb="agents" data-i18n="tab_2">2 · Agentes y Orquestador</button>
-              <button type="button" class="wb-tab" data-wb="localai" data-i18n="tab_3">3 · IA local (Ctrl+G)</button>
+              <button type="button" class="wb-tab" data-wb="localai" data-i18n="tab_3">3 · Autocompletar (Tab / Ctrl+G)</button>
               <button type="button" class="wb-tab" data-wb="repos" data-i18n="tab_4">4 · Git y GitHub</button>
               <button type="button" class="wb-tab" data-wb="sql" data-i18n="tab_5">5 · SQL seguro</button>
             </div>
@@ -1097,14 +1097,15 @@
 
             <!-- View 3: Offline Local AI -->
             <div class="wb-view" id="wb-localai">
-              <div class="cmd-line"><span class="cmd-ps">PS C:\Proyectos\api-pagos&gt;</span> term-ai doctor</div>
-              <div class="cmd-ok" data-i18n="s3_o1">127.0.0.1:11434 (Ollama) respondiendo · 100% loopback sin salida a internet ($0 API).</div>
+              <div class="cmd-line">
+                <span class="cmd-ps">PS C:\Proyectos\api-pagos&gt;</span>
+                <span id="ai-q">listar puertos TCP escuchando en Windows</span><span id="ai-a" style="color:#5EEAD4;font-style:italic;opacity:0.88;"> -&gt; Get-NetTCPConnection -State Listen  [Tab]</span>
+              </div>
+              <div class="cmd-ok" data-i18n="s3_o1">IA: Ollama · llama3.2 · Tab/Flecha derecha acepta · Ctrl+G reescribe al instante · Alt+I pausa (100% loopback).</div>
               <div class="sub-box" style="margin-top:10px;">
-                <div class="sub-head"><span data-i18n="s3_sub">Sugerencia en tu shell (Ctrl+G o barra superior)</span><span>term-ai suggest</span></div>
-                <div class="cmd-line" id="ai-q">&gt; listar puertos TCP escuchando en Windows</div>
-                <div class="cmd-ok" id="ai-a">Get-NetTCPConnection -State Listen | Select-Object LocalPort,OwningProcess</div>
+                <div class="sub-head"><span data-i18n="s3_sub">Directo en tu consola, sin abrir pantallas ni pestañas</span><span>inline ghost · 127.0.0.1</span></div>
                 <div class="ai-cycle-row">
-                  <span style="color:var(--dark-subtle);font-size:11.5px;" data-i18n="s3_guard">Si el comando modifica o borra archivos, sale comentado con # para que lo revises antes de ejecutar.</span>
+                  <span style="color:var(--dark-subtle);font-size:11.5px;" data-i18n="s3_guard">Detecta modelos instalados reales (si falta modelo avisa con `ollama pull llama3.2`) y comenta comandos destructivos con #.</span>
                   <button type="button" class="btn-ghost-sm" id="cycle-ai" data-i18n="s3_next">Ver otro ejemplo -&gt;</button>
                 </div>
               </div>
@@ -1227,7 +1228,7 @@
           <div class="key-box"><kbd>Esc</kbd><span data-i18n="k1">Cierra cualquier overlay y vuelve a tu terminal.</span></div>
           <div class="key-box"><kbd>Ctrl+O</kbd><span data-i18n="k2">Abre el Orquestador visual y el organigrama.</span></div>
           <div class="key-box"><kbd>Ctrl+K</kbd><span data-i18n="k3">Paleta de comandos para cualquier herramienta.</span></div>
-          <div class="key-box"><kbd>Ctrl+G</kbd><span data-i18n="k4">Sugerencia offline de comandos (Ollama / LM Studio).</span></div>
+          <div class="key-box"><kbd>Tab / Ctrl+G</kbd><span data-i18n="k4">Autocompletar inline o reescribir a comando offline.</span></div>
           <div class="key-box"><kbd>Ctrl+B d</kbd><span data-i18n="k5">Desconecta dejando agentes y consolas activos.</span></div>
         </div>
       </div>
@@ -1236,7 +1237,7 @@
     <!-- Dark Bottom Band: Direct Downloads & Verifiable Privacy -->
     <div class="download-band" id="descargar">
       <div class="wrap">
-        <h2 data-i18n="dl_title">Descargas directas de velm v0.4.1</h2>
+        <h2 data-i18n="dl_title">Descargas directas de velm v0.4.2</h2>
         <p class="dl-lead" data-i18n="dl_lead">
           Compilado en GitHub Actions para las cinco arquitecturas principales. Cada paquete incluye velm, term-ai, term-claude, term-repos, term-sql y scripts de integración de shell.
         </p>
@@ -1254,33 +1255,33 @@
             <tbody>
               <tr>
                 <td>Windows x86_64 (10 / 11)</td>
-                <td><code>velm-v0.4.1-windows-x86_64.zip</code></td>
-                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.1/velm-v0.4.1-windows-x86_64.zip" data-i18n="dl_btn">Descargar .zip</a></td>
-                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.1/velm-v0.4.1-windows-x86_64.zip.sha256">SHA-256</a></td>
+                <td><code>velm-v0.4.2-windows-x86_64.zip</code></td>
+                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.2/velm-v0.4.2-windows-x86_64.zip" data-i18n="dl_btn">Descargar .zip</a></td>
+                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.2/velm-v0.4.2-windows-x86_64.zip.sha256">SHA-256</a></td>
               </tr>
               <tr>
                 <td>macOS Apple Silicon (M1-M4)</td>
-                <td><code>velm-v0.4.1-macos-arm64.tar.gz</code></td>
-                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.1/velm-v0.4.1-macos-arm64.tar.gz" data-i18n="dl_btn_gz">Descargar .tar.gz</a></td>
-                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.1/velm-v0.4.1-macos-arm64.tar.gz.sha256">SHA-256</a></td>
+                <td><code>velm-v0.4.2-macos-arm64.tar.gz</code></td>
+                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.2/velm-v0.4.2-macos-arm64.tar.gz" data-i18n="dl_btn_gz">Descargar .tar.gz</a></td>
+                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.2/velm-v0.4.2-macos-arm64.tar.gz.sha256">SHA-256</a></td>
               </tr>
               <tr>
                 <td>macOS Intel (x86_64)</td>
-                <td><code>velm-v0.4.1-macos-x86_64.tar.gz</code></td>
-                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.1/velm-v0.4.1-macos-x86_64.tar.gz" data-i18n="dl_btn_gz">Descargar .tar.gz</a></td>
-                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.1/velm-v0.4.1-macos-x86_64.tar.gz.sha256">SHA-256</a></td>
+                <td><code>velm-v0.4.2-macos-x86_64.tar.gz</code></td>
+                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.2/velm-v0.4.2-macos-x86_64.tar.gz" data-i18n="dl_btn_gz">Descargar .tar.gz</a></td>
+                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.2/velm-v0.4.2-macos-x86_64.tar.gz.sha256">SHA-256</a></td>
               </tr>
               <tr>
                 <td data-i18n="plat_linux64">Linux x86_64 (musl estático)</td>
-                <td><code>velm-v0.4.1-linux-x86_64.tar.gz</code></td>
-                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.1/velm-v0.4.1-linux-x86_64.tar.gz" data-i18n="dl_btn_gz">Descargar .tar.gz</a></td>
-                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.1/velm-v0.4.1-linux-x86_64.tar.gz.sha256">SHA-256</a></td>
+                <td><code>velm-v0.4.2-linux-x86_64.tar.gz</code></td>
+                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.2/velm-v0.4.2-linux-x86_64.tar.gz" data-i18n="dl_btn_gz">Descargar .tar.gz</a></td>
+                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.2/velm-v0.4.2-linux-x86_64.tar.gz.sha256">SHA-256</a></td>
               </tr>
               <tr>
                 <td data-i18n="plat_linuxarm">Linux ARM64 (musl estático)</td>
-                <td><code>velm-v0.4.1-linux-arm64.tar.gz</code></td>
-                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.1/velm-v0.4.1-linux-arm64.tar.gz" data-i18n="dl_btn_gz">Descargar .tar.gz</a></td>
-                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.1/velm-v0.4.1-linux-arm64.tar.gz.sha256">SHA-256</a></td>
+                <td><code>velm-v0.4.2-linux-arm64.tar.gz</code></td>
+                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.2/velm-v0.4.2-linux-arm64.tar.gz" data-i18n="dl_btn_gz">Descargar .tar.gz</a></td>
+                <td><a class="dl-link" href="https://github.com/Nokky21/velm/releases/download/v0.4.2/velm-v0.4.2-linux-arm64.tar.gz.sha256">SHA-256</a></td>
               </tr>
             </tbody>
           </table>
@@ -1302,7 +1303,7 @@
         </section>
 
         <footer class="footer-row">
-          <div>velm v0.4.1 · Apache-2.0 · Fork de herdrdev/herdr</div>
+          <div>velm v0.4.2 · Apache-2.0 · Fork de herdrdev/herdr</div>
           <div class="footer-links">
             <a href="https://github.com/Nokky21/velm" target="_blank" rel="noopener noreferrer">GitHub</a>
             <a href="https://github.com/Nokky21/velm/releases" target="_blank" rel="noopener noreferrer">Releases</a>
@@ -1321,9 +1322,9 @@
         nav_download: "Descargar",
         nav_privacy: "Privacidad",
         nav_cta: "Instalar",
-        eyebrow: "v0.4.1 · Windows, macOS y Linux · Apache-2.0",
+        eyebrow: "v0.4.2 · Windows, macOS y Linux · Apache-2.0",
         hero_h1: "Sesiones persistentes, agentes de IA, control de gasto, Git y SQL dentro de tu propia terminal.",
-        hero_desc: "velm es un entorno de trabajo en Rust que corre sobre PowerShell, Windows Terminal, Ghostty, WezTerm o Alacritty. Mantiene tus consolas vivas en segundo plano, conecta Claude Code, Antigravity y Ollama, mide tokens y costes en vivo, sugiere comandos offline con Ctrl+G e inspecciona repositorios Git y bases PostgreSQL sin telemetría.",
+        hero_desc: "velm es un entorno de trabajo en Rust que corre sobre PowerShell, Windows Terminal, Ghostty, WezTerm o Alacritty. Mantiene tus consolas vivas en segundo plano, conecta Claude Code, Antigravity y Ollama, mide tokens y costes en vivo, autocompleta comandos directo junto al cursor con Tab o Ctrl+G e inspecciona repositorios Git y bases PostgreSQL sin telemetría.",
         sha_label: "Binarios verificados con SHA-256",
         copy_btn: "Copiar",
         copied_btn: "Copiado",
@@ -1336,14 +1337,14 @@
         sp2_d: "Registra hooks para Claude Code, Antigravity (agy/IDE), Ollama, Codex y OpenCode sin editar JSON.",
         sp3_t: "Orquestador visual y trabajo en paralelo",
         sp3_d: "Organigrama de agentes activos, consumo en dólares/contexto y Git worktrees con aviso de consumo.",
-        sp4_t: "Asistente de comandos 100% offline",
-        sp4_d: "Convierte español o inglés en comandos de PowerShell/zsh usando Ollama o LM Studio en 127.0.0.1.",
+        sp4_t: "Autocompletar directo en tu terminal (offline)",
+        sp4_d: "Sugerencias fantasma junto al cursor con Tab o conversión con Ctrl+G vía Ollama / LM Studio en 127.0.0.1.",
         sp5_t: "Radar Git/GitHub y cliente PostgreSQL seguro",
         sp5_d: "Inspecciona repos locales y de gh, y consulta bases local/dev bloqueando prod por AST.",
         wb_kicker: "Vista real dentro de la terminal · 5 módulos",
         tab_1: "1 · Sesiones",
         tab_2: "2 · Agentes y Orquestador",
-        tab_3: "3 · IA local (Ctrl+G)",
+        tab_3: "3 · Autocompletar (Tab / Ctrl+G)",
         tab_4: "4 · Git y GitHub",
         tab_5: "5 · SQL seguro",
         wb_back: "<- Esc · Volver a terminal",
@@ -1359,9 +1360,9 @@
         st_done: "terminado",
         act_head: "Actividad del nodo seleccionado",
         s2_warn: "Aviso de consumo elevado: 3 agentes en paralelo consumen ~3x tokens y cuota de API. Usa Ollama local para coste $0 API o detén todo con `velm swarm stop`.",
-        s3_o1: "127.0.0.1:11434 (Ollama) respondiendo · 100% loopback sin salida a internet ($0 API).",
-        s3_sub: "Sugerencia en tu shell (Ctrl+G o barra superior)",
-        s3_guard: "Si el comando modifica o borra archivos, sale comentado con # para que lo revises antes de ejecutar.",
+        s3_o1: "IA: Ollama · llama3.2 · Tab/Flecha derecha acepta · Ctrl+G reescribe al instante · Alt+I pausa (100% loopback).",
+        s3_sub: "Directo en tu consola, sin abrir pantallas ni pestañas",
+        s3_guard: "Detecta modelos instalados reales (si falta modelo avisa con `ollama pull llama3.2`) y comenta comandos destructivos con #.",
         s3_next: "Ver otro ejemplo ->",
         r_col1: "Repositorio",
         r_col2: "Rama",
@@ -1374,9 +1375,9 @@
         th_bin: "Binario",
         th_role: "Función exacta",
         th_net: "Política de red y seguridad",
-        td_velm_role: "Daemon persistente de sesiones, barras en vivo, Orquestador visual (Ctrl+O), Enjambre multi-agente (velm swarm), conexión 1-paso (velm connect) y marcas semánticas OSC 133.",
-        td_velm_net: "Solo IPC/pipe local (velm.sock). Sin cuentas ni pings en segundo plano.",
-        td_ai_role: "Traduce instrucciones en lenguaje natural a comandos de PowerShell o zsh (Ctrl+G) y explica el último error de tu terminal (Ctrl+B Alt+E).",
+        td_velm_role: "Daemon persistente, texto fantasma inline junto al cursor (Tab / Ctrl+G), Orquestador visual (Ctrl+O), Enjambre (velm swarm) y velm connect.",
+        td_velm_net: "Solo IPC/pipe local (velm.sock) y loopback HTTP para modelos locales. Sin telemetría.",
+        td_ai_role: "Autocompletado inline en consola y explicación offline del último error de terminal (Ctrl+B Alt+E) para PowerShell, bash y zsh.",
         td_ai_net: "Solo HTTP en loopback 127.0.0.1 / ::1 (Ollama, LM Studio, llama.cpp), compilado sin TLS.",
         td_claude_role: "Monitor local de sesiones Claude Code, barra de ventana de contexto, coste acumulado y modelos disponibles en Ollama.",
         td_claude_net: "Lectura local en ~/.claude sin llamadas externas.",
@@ -1393,12 +1394,12 @@
         st2_d: "Crea los directorios y hooks de Claude Code o Antigravity automáticamente, detecta ejecutables fuera del PATH en Windows y arranca Ollama si está parado.",
         st3_t: "Trabaja en paralelo con límites",
         st3_d: "Abre el orquestador visual con Ctrl+O o lanza varios agentes en git worktrees aislados tras confirmar el multiplicador de tokens.",
-        k1: "Cierra cualquier overlay y vuelve a tu terminal.",
+        k1: "Cierra cualquier overlay o sugerencia fantasma y vuelve a tu terminal.",
         k2: "Abre el Orquestador visual y el organigrama.",
         k3: "Paleta de comandos para cualquier herramienta.",
-        k4: "Sugerencia offline de comandos (Ollama / LM Studio).",
+        k4: "Autocompletar inline (Tab) o convertir texto a comando (Ctrl+G).",
         k5: "Desconecta dejando agentes y consolas activos.",
-        dl_title: "Descargas directas de velm v0.4.1",
+        dl_title: "Descargas directas de velm v0.4.2",
         dl_lead: "Compilado en GitHub Actions para las cinco arquitecturas principales. Cada paquete incluye velm, term-ai, term-claude, term-repos, term-sql y scripts de integración de shell.",
         dl_c1: "Plataforma",
         dl_c2: "Archivo",
@@ -1427,9 +1428,9 @@
         nav_download: "Download",
         nav_privacy: "Privacy",
         nav_cta: "Install",
-        eyebrow: "v0.4.1 · Windows, macOS & Linux · Apache-2.0",
+        eyebrow: "v0.4.2 · Windows, macOS & Linux · Apache-2.0",
         hero_h1: "Persistent sessions, AI agents, cost tracking, Git, and SQL inside your own terminal.",
-        hero_desc: "velm is a native Rust workspace that runs inside PowerShell, Windows Terminal, Ghostty, WezTerm, or Alacritty. It keeps your shells alive in the background, connects Claude Code, Antigravity, and Ollama, tracks token spend in real time, suggests shell commands offline with Ctrl+G, and inspects your Git repos and PostgreSQL databases with zero telemetry.",
+        hero_desc: "velm is a native Rust workspace that runs inside PowerShell, Windows Terminal, Ghostty, WezTerm, or Alacritty. It keeps your shells alive in the background, connects Claude Code, Antigravity, and Ollama, tracks token spend in real time, renders inline ghost autocomplete right at your cursor with Tab or Ctrl+G, and inspects your Git repos and PostgreSQL databases with zero telemetry.",
         sha_label: "SHA-256 verified binaries",
         copy_btn: "Copy",
         copied_btn: "Copied",
@@ -1442,14 +1443,14 @@
         sp2_d: "Auto-creates hook folders for Claude Code, Antigravity (agy/IDE), Ollama, Codex, and OpenCode.",
         sp3_t: "Visual orchestrator & isolated parallel agents",
         sp3_d: "Live agent hierarchy, context/cost meter, and multi-agent Git worktrees with upfront consumption warning.",
-        sp4_t: "100% offline shell command suggestions",
-        sp4_d: "Turns plain English or Spanish into PowerShell/zsh commands via local Ollama or LM Studio on 127.0.0.1.",
+        sp4_t: "Inline cursor autocomplete (100% offline)",
+        sp4_d: "Dimmed ghost suggestions right inside your shell prompt via Tab or Ctrl+G powered by local Ollama / LM Studio on 127.0.0.1.",
         sp5_t: "Parallel Git/GitHub radar & read-only SQL",
         sp5_d: "Scans local repositories and gh repos, and queries local/dev PostgreSQL while blocking prod via AST.",
         wb_kicker: "Live inside the terminal · 5 modules",
         tab_1: "1 · Sessions",
         tab_2: "2 · Agents & Orchestrator",
-        tab_3: "3 · Local AI (Ctrl+G)",
+        tab_3: "3 · Inline Autocomplete",
         tab_4: "4 · Git & GitHub",
         tab_5: "5 · Safe SQL",
         wb_back: "<- Esc · Back to terminal",
@@ -1465,9 +1466,9 @@
         st_done: "ready",
         act_head: "Selected agent activity",
         s2_warn: "High-usage warning: 3 parallel agents consume ~3x tokens and API quota. Switch to local Ollama for $0 API spend or stop all with `velm swarm stop`.",
-        s3_o1: "127.0.0.1:11434 (Ollama) online · strict loopback with zero internet calls ($0 API).",
-        s3_sub: "Inline shell suggestion (Ctrl+G or top bar)",
-        s3_guard: "Potentially destructive commands are always prefixed with # so you inspect them before running.",
+        s3_o1: "AI: Ollama · llama3.2 · Tab/Right Arrow accepts · Ctrl+G rewrites inline · Alt+I pauses (100% loopback).",
+        s3_sub: "Directly inside your prompt, no modals or extra tabs",
+        s3_guard: "Verifies real installed models (alerts if none pulled via `ollama pull llama3.2`) and comments destructive commands with #.",
         s3_next: "Next example ->",
         r_col1: "Repository",
         r_col2: "Branch",
@@ -1480,9 +1481,9 @@
         th_bin: "Binary",
         th_role: "Exact responsibility",
         th_net: "Network & safety boundary",
-        td_velm_role: "Persistent session daemon, live telemetry bar, Visual Orchestrator (Ctrl+O), multi-agent Swarm (velm swarm), 1-step connect (velm connect), and OSC 133 marks.",
-        td_velm_net: "Local IPC/pipe only (velm.sock). No accounts and no background update pings.",
-        td_ai_role: "Turns natural language into PowerShell or zsh commands (Ctrl+G) and explains your last terminal error offline (Ctrl+B Alt+E).",
+        td_velm_role: "Persistent session daemon, inline cursor ghost autocomplete (Tab / Ctrl+G), Visual Orchestrator (Ctrl+O), multi-agent Swarm, and velm connect.",
+        td_velm_net: "Local IPC/pipe only (velm.sock) plus strict loopback HTTP for local models. Zero telemetry.",
+        td_ai_role: "Inline shell autocomplete and offline explanation for your last terminal error (Ctrl+B Alt+E) across PowerShell, bash, and zsh.",
         td_ai_net: "Loopback HTTP 127.0.0.1 / ::1 only (Ollama, LM Studio, llama.cpp), compiled without TLS.",
         td_claude_role: "Local monitor for Claude Code transcripts, context window usage, estimated spend, and local Ollama models.",
         td_claude_net: "Local read-only inspection of ~/.claude with zero cloud calls.",
@@ -1499,12 +1500,12 @@
         st2_d: "Automatically creates missing hook folders for Claude Code and Antigravity, resolves non-PATH Windows locations, and starts Ollama if stopped.",
         st3_t: "Run parallel work with guardrails",
         st3_d: "Press Ctrl+O for the visual org chart or spin up isolated git worktrees after reviewing the exact token multiplier.",
-        k1: "Close any overlay and return to your terminal.",
+        k1: "Dismiss any overlay or ghost suggestion and return to your terminal.",
         k2: "Open the Visual Orchestrator and agent org chart.",
         k3: "Quick command palette for every tool and action.",
-        k4: "Offline shell command suggester (Ollama / LM Studio).",
+        k4: "Accept inline ghost suggestion (Tab) or rewrite natural language inline (Ctrl+G).",
         k5: "Detach while keeping shells and agents alive.",
-        dl_title: "Direct downloads for velm v0.4.1",
+        dl_title: "Direct downloads for velm v0.4.2",
         dl_lead: "Built on GitHub Actions for all five architectures. Every archive bundles velm, term-ai, term-claude, term-repos, term-sql, and shell integration scripts.",
         dl_c1: "Platform",
         dl_c2: "Archive",
@@ -1531,14 +1532,14 @@
 
     const AI_SAMPLES = {
       es: [
-        { q: "> listar puertos TCP escuchando en Windows", a: "Get-NetTCPConnection -State Listen | Select-Object LocalPort,OwningProcess" },
-        { q: "> buscar archivos mayores de 50MB en este proyecto", a: "Get-ChildItem -Recurse -File | Where-Object Length -gt 50MB | Sort-Object Length -Descending" },
-        { q: "> borrar todos los archivos .log antiguos sin preguntar", a: "# [revisar] Remove-Item -Recurse -Filter *.log" }
+        { q: "listar puertos TCP escuchando en Windows", a: " -> Get-NetTCPConnection -State Listen  [Tab]" },
+        { q: "git st", a: "atus --short --branch  [Tab]" },
+        { q: "borrar todos los .log antiguos", a: " -> # [revisar] Remove-Item -Recurse -Filter *.log  [Tab]" }
       ],
       en: [
-        { q: "> list listening TCP ports on Windows", a: "Get-NetTCPConnection -State Listen | Select-Object LocalPort,OwningProcess" },
-        { q: "> find files larger than 50MB in this repo", a: "Get-ChildItem -Recurse -File | Where-Object Length -gt 50MB | Sort-Object Length -Descending" },
-        { q: "> delete all old .log files forcefully", a: "# [review] Remove-Item -Recurse -Filter *.log" }
+        { q: "list listening TCP ports on Windows", a: " -> Get-NetTCPConnection -State Listen  [Tab]" },
+        { q: "git st", a: "atus --short --branch  [Tab]" },
+        { q: "delete all old .log files", a: " -> # [review] Remove-Item -Recurse -Filter *.log  [Tab]" }
       ]
     };
 
@@ -1565,14 +1566,14 @@
       es: {
         sessions: "1: mi-proyecto",
         agents: "Ctrl+O · Orquestador",
-        localai: "term-ai · Ctrl+G",
+        localai: "inline ghost · Tab / Ctrl+G",
         repos: "term-repos",
         sql: "term-sql (--env local)"
       },
       en: {
         sessions: "1: my-project",
         agents: "Ctrl+O · Orchestrator",
-        localai: "term-ai · Ctrl+G",
+        localai: "inline ghost · Tab / Ctrl+G",
         repos: "term-repos",
         sql: "term-sql (--env local)"
       }

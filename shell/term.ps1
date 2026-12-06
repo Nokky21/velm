@@ -51,8 +51,16 @@ if (Get-Module -ListAvailable -Name PSReadLine) {
             return
         }
 
-        $termAi = Get-Command term-ai -ErrorAction SilentlyContinue
-        if (-not $termAi) {
+        $termAiCmd = Get-Command term-ai -ErrorAction SilentlyContinue
+        $termAiPath = if ($termAiCmd) {
+            $termAiCmd.Source
+        } elseif ($PSScriptRoot) {
+            $bundled = Join-Path $PSScriptRoot 'term-ai.exe'
+            if (Test-Path $bundled) { $bundled } else { $null }
+        } else {
+            $null
+        }
+        if (-not $termAiPath) {
             [Microsoft.PowerShell.PSConsoleReadLine]::AddToHistory("# term-ai not found on PATH")
             return
         }
@@ -78,7 +86,7 @@ if (Get-Module -ListAvailable -Name PSReadLine) {
         $cliArgs += @('--', $line)
 
         try {
-            $out = (& $termAi.Source @cliArgs 2>$null)
+            $out = (& $termAiPath @cliArgs 2>$null)
             $rc = $LASTEXITCODE
             $suggestion = ($out -join "`n").Trim()
 

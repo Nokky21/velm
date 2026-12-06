@@ -743,6 +743,7 @@ fn visual_orchestrator_live_widgets_and_back_button_work_without_extra_tabs() {
         context_pct: Some(58),
         total_cost_usd: Some(0.39),
         active_sessions: 1,
+        ..Default::default()
     });
 
     let frame = state
@@ -799,37 +800,186 @@ fn visual_orchestrator_live_widgets_and_back_button_work_without_extra_tabs() {
     ))]);
     assert!(state.overlay.is_none());
 
-    // Open LocalAiPrompt directly via top bar action and submit a suggestion inline to active pane
+    // Clicking LocalAiPrompt never opens a modal screen; it shows inline terminal status
+    fn prompt_surface(line: &str, cursor_x: u16, rev: u64) -> PaneSurfaceFrame {
+        let mut padded = line.to_string();
+        while padded.chars().count() < 80 {
+            padded.push(' ');
+        }
+        let blank = " ".repeat(80);
+        let surface_buffer = Buffer::with_lines([
+            padded.as_str(),
+            blank.as_str(),
+            blank.as_str(),
+            blank.as_str(),
+            blank.as_str(),
+            blank.as_str(),
+            blank.as_str(),
+            blank.as_str(),
+        ]);
+        PaneSurfaceFrame {
+            boot_id: "boot-1".into(),
+            projection_revision: 1,
+            surface_revision: rev,
+            frame: FrameData::from_ratatui_buffer_with_hyperlinks(
+                &surface_buffer,
+                Some(crate::protocol::CursorState {
+                    x: cursor_x,
+                    y: 0,
+                    visible: true,
+                    shape: 2,
+                }),
+                &[],
+            ),
+            panes: vec![PaneSurfacePane {
+                pane_id: "pane_1".into(),
+                content_revision: rev,
+                rect: SurfaceRect {
+                    x: 0,
+                    y: 0,
+                    width: 80,
+                    height: 8,
+                },
+                inner_rect: SurfaceRect {
+                    x: 0,
+                    y: 0,
+                    width: 80,
+                    height: 8,
+                },
+                scrollbar_rect: None,
+                scroll: None,
+                focused: true,
+                mouse_reporting: false,
+                sgr_pixel_mouse: false,
+                alternate_screen_active: false,
+                pixel_width: 0,
+                pixel_height: 0,
+            }],
+            splits: Vec::new(),
+            popup: None,
+            graphics: crate::protocol::SurfaceGraphicsScene::default(),
+        }
+    }
+
+    let mut prompt_snap = snapshot();
+    prompt_snap.agents.clear();
+    state.set_snapshot(Box::new(prompt_snap));
+    state.set_pane_surface(prompt_surface("PS C:\\repo> ", 12, 2));
+
     let mut ai_outcome = ClientShellInput::default();
     state.activate_top_bar_action(TopBarAction::LocalAiPrompt, &mut ai_outcome);
-    assert!(matches!(
-        state.overlay,
-        Some(ClientShellOverlay::LocalAiPrompt(_))
-    ));
-    let ai_frame = state.compose(128, 28).expect("local ai frame");
-    let ai_text = ai_frame
+    assert!(
+        state.overlay.is_none(),
+        "local AI pill must act inline without opening any modal screen"
+    );
+    let active_frame = state.compose(128, 28).expect("inline status frame");
+    let active_text = active_frame
         .cells
-        .chunks(ai_frame.width as usize)
+        .chunks(active_frame.width as usize)
         .map(|row| row.iter().map(|c| c.symbol.as_str()).collect::<String>())
         .collect::<Vec<_>>()
         .join("\n");
-    assert!(ai_text.contains("CONECTADO: Ollama"));
+    assert!(active_text.contains("IA activa"));
 
-    for ch in "listar puertos".chars() {
-        state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
-            KeyCode::Char(ch),
-            KeyModifiers::NONE,
-        ))]);
-    }
-    let send = state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
-        KeyCode::Enter,
-        KeyModifiers::NONE,
-    ))]);
-    assert!(state.overlay.is_none());
+    // Inline Suffix ghost text renders on the cursor row + Tab commits suffix directly to pane
+    state.set_pane_surface(prompt_surface("PS C:\\repo> git st", 18, 3));
+    state.inline_ai.active_ghost = Some(crate::client::inline_ai::InlineGhostSuggestion {
+        pane_id: "pane_1".into(),
+        cursor_x: 18,
+        cursor_y: 0,
+        typed_input: "git st".into(),
+        kind: crate::client::inline_ai::InlineGhostKind::Suffix {
+            suffix: "atus --short".into(),
+        },
+        source_label: "Ollama · llama3.2".into(),
+    });
+    let suffix_frame = state.compose(128, 28).expect("suffix ghost frame");
+    let suffix_text = suffix_frame
+        .cells
+        .chunks(suffix_frame.width as usize)
+        .map(|row| row.iter().map(|c| c.symbol.as_str()).collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(suffix_text.contains("PS C:\\repo> git status --short"));
+    assert!(suffix_text.contains("IA [Tab]"));
     assert!(
-        !send.actions.is_empty(),
-        "submitting local AI prompt must send command to focused pane"
+        suffix_text.contains("Tab/→ aceptar"),
+        "inline status strip must show keybind hints directly inside pane"
     );
+
+    let accept_suffix = state.handle_raw_events(vec![RawInputEvent::Key(
+        crate::input::TerminalKey::new(KeyCode::Tab, KeyModifiers::NONE),
+    )]);
+    assert!(matches!(
+        &accept_suffix.requests[..],
+        [ClientMessage::ClientShellPaneInput { pane_id, events }]
+            if pane_id == "pane_1"
+                && matches!(&events[..], [ClientPaneInputEvent::TextCommit(text)] if text == "atus --short")
+    ));
+    assert!(state.inline_ai.active_ghost.is_none());
+
+    // Inline ReplaceLine natural language ghost renders `→ <command>` and Tab erases + commits command
+    state.set_pane_surface(prompt_surface(
+        "PS C:\\repo> listar puertos abiertos",
+        35,
+        4,
+    ));
+    state.inline_ai.active_ghost = Some(crate::client::inline_ai::InlineGhostSuggestion {
+        pane_id: "pane_1".into(),
+        cursor_x: 35,
+        cursor_y: 0,
+        typed_input: "listar puertos abiertos".into(),
+        kind: crate::client::inline_ai::InlineGhostKind::ReplaceLine {
+            command: "Get-NetTCPConnection".into(),
+            erase_chars: 23,
+            commented_danger: false,
+        },
+        source_label: "Ollama · llama3.2".into(),
+    });
+    let replace_frame = state.compose(128, 28).expect("replace ghost frame");
+    let replace_text = replace_frame
+        .cells
+        .chunks(replace_frame.width as usize)
+        .map(|row| row.iter().map(|c| c.symbol.as_str()).collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(replace_text.contains("→ Get-NetTCPConnection"));
+
+    let accept_replace = state.handle_raw_events(vec![RawInputEvent::Key(
+        crate::input::TerminalKey::new(KeyCode::Tab, KeyModifiers::NONE),
+    )]);
+    assert!(matches!(
+        &accept_replace.requests[..],
+        [ClientMessage::ClientShellPaneInput { pane_id, events }]
+            if pane_id == "pane_1"
+                && events.len() == 24
+                && matches!(
+                    events.first(),
+                    Some(ClientPaneInputEvent::Key {
+                        code: crate::protocol::ClientKeyCode::Backspace,
+                        ..
+                    })
+                )
+                && matches!(
+                    events.last(),
+                    Some(ClientPaneInputEvent::TextCommit(cmd)) if cmd == "Get-NetTCPConnection"
+                )
+    ));
+
+    // Alt+I toggles inline AI pause and Esc hides any active ghost without entering modal
+    state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Char('i'),
+        KeyModifiers::ALT,
+    ))]);
+    assert!(!state.inline_ai.enabled);
+    let paused_frame = state.compose(128, 28).expect("paused frame");
+    let paused_top: String = paused_frame
+        .cells
+        .iter()
+        .take(paused_frame.width as usize)
+        .map(|c| c.symbol.as_str())
+        .collect();
+    assert!(paused_top.contains("IA: pausa"));
 }
 
 #[test]

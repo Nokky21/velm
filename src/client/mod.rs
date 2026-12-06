@@ -28,8 +28,10 @@ mod frame_output;
 mod frame_output_tests;
 mod handshake;
 mod image_files;
+pub(crate) mod inline_ai;
 mod input;
 pub(crate) mod live_telemetry;
+pub(crate) mod local_ai_http;
 mod loop_config;
 mod notifications;
 mod shell;
@@ -544,6 +546,10 @@ async fn run_client_loop(
         .shell
         .is_some()
         .then(live_telemetry::LiveTelemetryPoller::spawn);
+    let inline_ai_worker = state
+        .shell
+        .is_some()
+        .then(|| inline_ai::InlineAiWorker::spawn(event_tx.clone()));
 
     // Spawn the stdin reader thread.
     let will_query_host_terminal_theme = state.attach_escape.is_none();
@@ -894,7 +900,12 @@ async fn run_client_loop(
                     }
                     let (outcome, frame) = {
                         let shell = state.shell.as_mut().expect("checked shell mode");
-                        let outcome = shell.handle_raw_events(events);
+                        let mut outcome = shell.handle_raw_events(events);
+                        outcome.repaint |= shell.tick_inline_ai(
+                            std::time::Instant::now(),
+                            inline_ai_worker.as_ref(),
+                            &mut outcome,
+                        );
                         let frame = outcome
                             .repaint
                             .then(|| shell.compose(state.reported_size.0, state.reported_size.1))
@@ -1195,7 +1206,12 @@ async fn run_client_loop(
                     }
                     let (outcome, frame) = {
                         let shell = state.shell.as_mut().expect("checked shell mode");
-                        let outcome = shell.handle_client_events(&events);
+                        let mut outcome = shell.handle_client_events(&events);
+                        outcome.repaint |= shell.tick_inline_ai(
+                            std::time::Instant::now(),
+                            inline_ai_worker.as_ref(),
+                            &mut outcome,
+                        );
                         let frame = outcome
                             .repaint
                             .then(|| shell.compose(state.reported_size.0, state.reported_size.1))
@@ -2348,8 +2364,11 @@ async fn run_client_loop(
                             .as_ref()
                             .and_then(live_telemetry::LiveTelemetryPoller::try_snapshot)
                             .is_some_and(|snap| shell.set_live_telemetry(snap));
+                        let inline_ai_repaint =
+                            shell.tick_inline_ai(now, inline_ai_worker.as_ref(), &mut outcome);
                         outcome.repaint |= notification_repaint
                             | telemetry_repaint
+                            | inline_ai_repaint
                             | shell.tick_copy_feedback(now)
                             | shell.tick_workspace_highlight(now)
                             | shell.tick_endpoint_error(now);

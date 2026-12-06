@@ -132,10 +132,29 @@ fn strip_prompt_prefix(cmd: &str) -> String {
     cmd.lines()
         .map(|line| {
             let line = line.strip_suffix('\r').unwrap_or(line);
+            let line = line.strip_prefix("PS> ").unwrap_or(line);
             line.strip_prefix("$ ").unwrap_or(line)
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+fn runtime_system_prompt(ctx: &SuggestContext<'_>) -> String {
+    if ctx.macos_version.is_some() || cfg!(target_os = "macos") {
+        let version = ctx
+            .macos_version
+            .map(str::to_owned)
+            .unwrap_or_else(detect_macos_version);
+        return system_prompt(&version);
+    }
+    if cfg!(windows) {
+        return String::from(
+            "You are a shell assistant on Windows using PowerShell. Reply with exactly one command inside a single ```powershell code block and nothing else. If the request cannot be done with a shell command, reply exactly NO_COMMAND.",
+        );
+    }
+    String::from(
+        "You are a shell assistant on Linux using bash. Reply with exactly one command inside a single ```bash code block and nothing else. If the request cannot be done with a shell command, reply exactly NO_COMMAND.",
+    )
 }
 
 /// Evaluates extracted command text for danger and returns the final [`SuggestOutcome`].
@@ -170,11 +189,7 @@ pub fn run_suggest_with_endpoint(
         let _ = writeln!(io::stderr(), "pensando…");
     }
 
-    let version = ctx
-        .macos_version
-        .map(str::to_owned)
-        .unwrap_or_else(detect_macos_version);
-    let system = system_prompt(&version);
+    let system = runtime_system_prompt(ctx);
     let user = build_user_message(prompt, ctx);
 
     let req = ChatRequest {

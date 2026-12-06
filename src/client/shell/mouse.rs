@@ -808,19 +808,6 @@ impl ClientShellState {
             }
             return;
         }
-        if matches!(self.overlay, Some(ClientShellOverlay::LocalAiPrompt(_))) {
-            if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
-                if super::contains(self.hits.overlay_primary, point) {
-                    self.submit_local_ai_prompt(false, outcome);
-                } else if super::contains(self.hits.overlay_clear, point) {
-                    self.submit_local_ai_prompt(true, outcome);
-                } else if super::contains(self.hits.overlay_cancel, point) {
-                    self.overlay = None;
-                    outcome.repaint = true;
-                }
-            }
-            return;
-        }
         if matches!(
             self.overlay,
             Some(ClientShellOverlay::ProductAnnouncement(_))
