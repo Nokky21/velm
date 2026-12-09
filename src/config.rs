@@ -94,6 +94,8 @@ pub(crate) fn test_config_env_lock() -> &'static std::sync::Mutex<()> {
 }
 
 impl Config {
+    // velm launches directly into the terminal without blocking onboarding; kept for config schema tests.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn should_show_onboarding(&self) -> bool {
         self.onboarding.unwrap_or(true)
     }

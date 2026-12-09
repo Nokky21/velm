@@ -23,7 +23,7 @@ pub(crate) use env::{
 pub(crate) use registry::{
     experimental_letta_integration_status, installed_integration_statuses,
     integration_recommendations, integration_target_label, print_outdated_update_notice,
-    resolve_agent_executable, resolve_antigravity_ide_executable,
+    resolve_agent_executable, resolve_antigravity_ide_executable, shell_quote_command,
 };
 pub(crate) use types::{
     ExperimentalIntegrationStatus, IntegrationRecommendation, IntegrationStatus,

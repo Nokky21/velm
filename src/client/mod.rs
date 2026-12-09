@@ -200,7 +200,7 @@ fn run_client_with_mode(
     let shell_config = client_rendered_shell.then(|| {
         shell::ClientShellConfig::from_config(&loaded_config.config)
             .with_startup_config_diagnostic(startup_config_diagnostic)
-            .with_startup_onboarding(loaded_config.config.should_show_onboarding())
+            .with_startup_onboarding(false)
             .with_keybinding_source(keybinding_source)
             .with_process_endpoint_preferences(&socket_path)
     });
@@ -2360,6 +2360,11 @@ async fn run_client_loop(
                             outcome.actions.extend(actions);
                         }
                         let (effects, notification_repaint) = shell.tick_notifications(now);
+                        if shell.take_telemetry_refresh_requested() {
+                            if let Some(poller) = live_telemetry_poller.as_ref() {
+                                poller.refresh_now();
+                            }
+                        }
                         let telemetry_repaint = live_telemetry_poller
                             .as_ref()
                             .and_then(live_telemetry::LiveTelemetryPoller::try_snapshot)

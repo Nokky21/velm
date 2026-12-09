@@ -199,6 +199,7 @@ fn run_interactive_wizard(current: &LocalSuiteSettings) -> io::Result<SetupPlan>
         suite: LocalSuiteSettings {
             ai_enabled,
             ai_server,
+            ai_model: String::new(),
             repos_enabled,
             claude_enabled,
             sql_enabled,

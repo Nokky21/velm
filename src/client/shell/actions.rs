@@ -1235,7 +1235,8 @@ impl ClientShellState {
                 outcome.repaint = true;
             }
             SuiteDockAction::LocalAiPrompt => {
-                self.trigger_inline_ai_action(outcome);
+                self.open_model_picker_overlay();
+                outcome.repaint = true;
             }
             SuiteDockAction::AgentsHub => {
                 self.open_agents_hub_overlay();
@@ -1262,7 +1263,8 @@ impl ClientShellState {
                 outcome.repaint = true;
             }
             TopBarAction::LocalAiPrompt => {
-                self.trigger_inline_ai_action(outcome);
+                self.open_model_picker_overlay();
+                outcome.repaint = true;
             }
             TopBarAction::AgentsHub => {
                 self.open_agents_hub_overlay();
@@ -1715,6 +1717,139 @@ impl ClientShellState {
         repaint
     }
 
+    pub(super) fn open_model_picker_overlay(&mut self) {
+        let rows = render::velm_overlays::build_model_picker_rows(&self.live_telemetry);
+        let selected = rows
+            .iter()
+            .position(|row| match row {
+                ModelPickerRowKind::LocalModel { model, .. } => {
+                    self.live_telemetry.ai_online
+                        && !self.live_telemetry.ai_model.is_empty()
+                        && self.live_telemetry.ai_model.eq_ignore_ascii_case(model)
+                }
+                _ => false,
+            })
+            .unwrap_or(0);
+        self.telemetry_refresh_requested = true;
+        self.overlay = Some(ClientShellOverlay::ModelPicker(ClientModelPickerOverlay {
+            query: String::new(),
+            selected,
+            rows,
+            probe_summary: self.live_telemetry.ai_probe_summary.clone(),
+            status_message: None,
+        }));
+    }
+
+    pub(super) fn refresh_model_picker_overlay(&mut self) {
+        let fresh = crate::client::live_telemetry::probe_once();
+        let summary = fresh.ai_probe_summary.clone();
+        let model_count = fresh.ai_models.len();
+        self.set_live_telemetry(fresh);
+        self.telemetry_refresh_requested = true;
+        let rows = render::velm_overlays::build_model_picker_rows(&self.live_telemetry);
+        if let Some(ClientShellOverlay::ModelPicker(picker)) = self.overlay.as_mut() {
+            picker.rows = rows;
+            picker.probe_summary = summary;
+            picker.selected = picker.selected.min(picker.rows.len().saturating_sub(1));
+            picker.status_message = Some(if model_count == 0 {
+                "✓ Escaneo completado · 0 modelos locales activos (Ollama :11434 / LM Studio :1234)"
+                    .to_string()
+            } else {
+                format!("✓ Escaneo completado · {model_count} modelo(s) local(es) detectado(s)")
+            });
+        }
+    }
+
+    pub(super) fn activate_model_picker_row(
+        &mut self,
+        row_idx: usize,
+        outcome: &mut ClientShellInput,
+    ) {
+        use crate::client::inline_ai::{
+            try_spawn_background_ollama, InlineAiPillTone, BANNER_LONG_TTL, BANNER_SHORT_TTL,
+        };
+
+        let row = match self.overlay.as_ref() {
+            Some(ClientShellOverlay::ModelPicker(picker)) => picker.rows.get(row_idx).cloned(),
+            _ => None,
+        };
+        let Some(row) = row else {
+            return;
+        };
+
+        match row {
+            ModelPickerRowKind::LocalModel {
+                model,
+                server_label,
+                server_key,
+                base_url,
+                running,
+            } => {
+                self.save_settings_edit(
+                    crate::config::ConfigEdit::TermAiModel {
+                        enabled: true,
+                        server: &server_key,
+                        url: &base_url,
+                        model: &model,
+                    },
+                    outcome,
+                );
+                self.inline_ai.enabled = true;
+                self.inline_ai.warned_no_model_once = false;
+                self.live_telemetry.ai_label = server_label.clone();
+                self.live_telemetry.ai_model = model.clone();
+                self.live_telemetry.ai_base_url = base_url;
+                self.live_telemetry.ai_online = running;
+                self.live_telemetry.ai_server_up_no_model = false;
+                self.telemetry_refresh_requested = true;
+                self.overlay = None;
+
+                if !running && server_key == "ollama" {
+                    let started = try_spawn_background_ollama();
+                    let msg = if started {
+                        format!(
+                            " ⟳ Iniciando Ollama con `{model}`… escribe en tu prompt en unos segundos (Alt+M cambiar) "
+                        )
+                    } else {
+                        format!(
+                            " ● Modelo `{model}` seleccionado — inicia `ollama serve` para activar sugerencias (Alt+M cambiar) "
+                        )
+                    };
+                    self.inline_ai
+                        .set_banner(msg, InlineAiPillTone::Accent, BANNER_LONG_TTL);
+                } else {
+                    self.inline_ai.set_banner(
+                        format!(
+                            " ● Modelo activo: {server_label} · {model} — escribe en tu prompt y pulsa Tab (Alt+M cambiar) "
+                        ),
+                        InlineAiPillTone::Online,
+                        BANNER_SHORT_TTL,
+                    );
+                    self.sync_inline_ai_from_surface();
+                }
+                outcome.repaint = true;
+            }
+            ModelPickerRowKind::Agent { hub_index, .. } => {
+                self.connect_and_launch_hub_agent(hub_index, outcome);
+            }
+            ModelPickerRowKind::PullLlama32 => {
+                self.overlay = None;
+                let pull_cmd = if let Some(ollama_exe) =
+                    crate::integration::resolve_agent_executable(&["ollama"])
+                {
+                    crate::integration::shell_quote_command(&ollama_exe, &["pull", "llama3.2"])
+                } else {
+                    "ollama pull llama3.2".to_string()
+                };
+                self.launch_tool_tab("ollama-pull", &pull_cmd, outcome);
+            }
+            ModelPickerRowKind::Rescan => {
+                self.refresh_model_picker_overlay();
+                outcome.repaint = true;
+            }
+        }
+    }
+
     pub(super) fn open_agents_hub_overlay(&mut self) {
         let local_suite =
             crate::config::read_local_suite_settings_at(&self.config.local_config_path);
@@ -1804,7 +1939,7 @@ impl ClientShellState {
         }
 
         self.overlay = None;
-        let cmd = format!("velm connect {} --launch", spec.key);
+        let cmd = velm_self_shell_command(&["connect", spec.key, "--launch"]);
         self.launch_tool_tab(spec.key, &cmd, outcome);
         outcome.repaint = true;
     }
@@ -1865,20 +2000,27 @@ impl ClientShellState {
             .get(swarm.cli_idx)
             .map(|(k, _)| *k)
             .unwrap_or("auto");
+        let agents_str = swarm.agents.to_string();
         let wt_flag = if swarm.worktrees {
             "--worktrees"
         } else {
             "--no-worktrees"
         };
-        let tokens_flag = if swarm.open_tokens {
-            ""
-        } else {
-            " --no-tokens"
-        };
-        let command = format!(
-            "velm swarm --yes --preset {preset} --agents {} --cli {cli} {wt_flag}{tokens_flag}",
-            swarm.agents
-        );
+        let mut args = vec![
+            "swarm",
+            "--yes",
+            "--preset",
+            preset,
+            "--agents",
+            agents_str.as_str(),
+            "--cli",
+            cli,
+            wt_flag,
+        ];
+        if !swarm.open_tokens {
+            args.push("--no-tokens");
+        }
+        let command = velm_self_shell_command(&args);
         self.launch_tool_tab("swarm", &command, outcome);
         outcome.repaint = true;
     }
@@ -2017,13 +2159,17 @@ impl ClientShellState {
         self.overlay = None;
         use render::velm_overlays::PaletteCommandId as Cmd;
         match item.id {
+            Cmd::OpenModelPicker => self.open_model_picker_overlay(),
             Cmd::OpenOrchestrator => self.open_orchestrator_overlay(),
             Cmd::OpenLocalAiPrompt => self.trigger_inline_ai_action(outcome),
             Cmd::OpenAgentsHub => self.open_agents_hub_overlay(),
             Cmd::OpenRepos => self.launch_tool_tab("repos", "term-repos", outcome),
             Cmd::OpenTokens => self.launch_tool_tab("tokens", "term-claude", outcome),
             Cmd::OpenSwarm => self.open_swarm_overlay(),
-            Cmd::StopSwarm => self.launch_tool_tab("swarm-stop", "velm swarm stop", outcome),
+            Cmd::StopSwarm => {
+                let cmd = velm_self_shell_command(&["swarm", "stop"]);
+                self.launch_tool_tab("swarm-stop", &cmd, outcome);
+            }
             Cmd::OpenSql => self.launch_tool_tab("sql", "term-sql", outcome),
             Cmd::OpenLocalAi => self.launch_tool_tab("ia-local", "term-ai doctor", outcome),
             Cmd::OpenDashboardNow => self.launch_dashboard_split(true, true, outcome),
@@ -2054,7 +2200,10 @@ impl ClientShellState {
                     outcome,
                 );
             }
-            Cmd::OpenOverview => self.launch_tool_tab("velm", "velm overview", outcome),
+            Cmd::OpenOverview => {
+                let cmd = velm_self_shell_command(&["overview"]);
+                self.launch_tool_tab("velm", &cmd, outcome);
+            }
         }
         outcome.repaint = true;
     }
@@ -2152,6 +2301,24 @@ impl ClientShellState {
         }
         outcome.actions
     }
+}
+
+fn velm_self_shell_command(args: &[&str]) -> String {
+    if let Ok(exe) = std::env::current_exe() {
+        let is_velm_bin = exe
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .is_some_and(|s| s.eq_ignore_ascii_case("velm") || s.eq_ignore_ascii_case("herdr"));
+        if is_velm_bin && exe.is_file() {
+            return crate::integration::shell_quote_command(&exe, args);
+        }
+    }
+    let mut out = String::from("velm");
+    for arg in args {
+        out.push(' ');
+        out.push_str(arg);
+    }
+    out
 }
 
 fn suite_binary_installed(name: &str) -> bool {

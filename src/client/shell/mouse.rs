@@ -736,6 +736,42 @@ impl ClientShellState {
             }
             return;
         }
+        if matches!(self.overlay, Some(ClientShellOverlay::ModelPicker(_))) {
+            if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+                if super::contains(self.hits.overlay_primary, point) {
+                    let chosen = match self.overlay.as_ref() {
+                        Some(ClientShellOverlay::ModelPicker(picker)) => {
+                            let filtered = render::velm_overlays::filtered_model_picker_indices(
+                                &picker.rows,
+                                &picker.query,
+                            );
+                            filtered
+                                .get(picker.selected.min(filtered.len().saturating_sub(1)))
+                                .copied()
+                        }
+                        _ => None,
+                    };
+                    if let Some(row_idx) = chosen {
+                        self.activate_model_picker_row(row_idx, outcome);
+                    }
+                } else if super::contains(self.hits.overlay_clear, point) {
+                    self.refresh_model_picker_overlay();
+                    outcome.repaint = true;
+                } else if super::contains(self.hits.overlay_cancel, point) {
+                    self.overlay = None;
+                    outcome.repaint = true;
+                } else if let Some((_, row_idx)) = self
+                    .hits
+                    .velm_overlay_rows
+                    .iter()
+                    .find(|(rect, _)| super::contains(*rect, point))
+                    .copied()
+                {
+                    self.activate_model_picker_row(row_idx, outcome);
+                }
+            }
+            return;
+        }
         if matches!(self.overlay, Some(ClientShellOverlay::Swarm(_))) {
             if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
                 if super::contains(self.hits.overlay_primary, point) {

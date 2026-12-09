@@ -68,6 +68,9 @@ pub(crate) fn render_client_overlay(
         ClientShellOverlay::CommandPalette(v) => {
             velm_overlays::render_command_palette_overlay(b, v, p)
         }
+        ClientShellOverlay::ModelPicker(v) => {
+            velm_overlays::render_model_picker_overlay(b, v, live_telemetry, p)
+        }
         ClientShellOverlay::Swarm(v) => velm_overlays::render_swarm_overlay(b, v, p),
         ClientShellOverlay::AgentsHub(v) => velm_overlays::render_agents_hub_overlay(b, v, p),
         ClientShellOverlay::Orchestrator(v) => {

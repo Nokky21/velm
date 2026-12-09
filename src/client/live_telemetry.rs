@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-use crate::client::local_ai_http::{probe_local_ai, LocalAiProbeOutcome};
+use crate::client::local_ai_http::{discover_local_ai_catalog, LocalAiModelEntry};
 
 const POLL_INTERVAL: Duration = Duration::from_secs(6);
 const CONTEXT_WINDOW_TOKENS: f64 = 200_000.0;
@@ -19,6 +19,8 @@ pub(crate) struct LiveTelemetrySnapshot {
     pub(crate) ai_label: String,
     pub(crate) ai_model: String,
     pub(crate) ai_base_url: String,
+    pub(crate) ai_models: Vec<LocalAiModelEntry>,
+    pub(crate) ai_probe_summary: Vec<String>,
     pub(crate) context_pct: Option<u8>,
     pub(crate) total_cost_usd: Option<f64>,
     pub(crate) active_sessions: usize,
@@ -60,17 +62,19 @@ impl LiveTelemetrySnapshot {
                 &self.ai_label
             };
             if self.ai_model.is_empty() {
-                (format!(" ● IA: {label} "), true)
+                (format!(" ● IA: {label} ▾ "), true)
             } else {
                 (
-                    format!(" ● IA: {label} · {} ", short_model_name(&self.ai_model)),
+                    format!(" ● IA: {label} · {} ▾ ", short_model_name(&self.ai_model)),
                     true,
                 )
             }
         } else if self.ai_server_up_no_model {
-            (" ⚠ IA: sin modelo ".to_string(), false)
+            (" ⚠ IA: sin modelo ▾ ".to_string(), false)
+        } else if !self.ai_models.is_empty() {
+            (format!(" ○ {} modelos ▾ ", self.ai_models.len()), false)
         } else {
-            (" ○ IA: off ".to_string(), false)
+            (" ○ elegir modelo ▾ ".to_string(), false)
         }
     }
 
@@ -96,32 +100,47 @@ impl LiveTelemetrySnapshot {
 pub(crate) struct LiveTelemetryPoller {
     latest: Arc<Mutex<LiveTelemetrySnapshot>>,
     stop: Arc<AtomicBool>,
+    force_refresh: Arc<AtomicBool>,
 }
 
 impl LiveTelemetryPoller {
     pub(crate) fn spawn() -> Self {
         let latest = Arc::new(Mutex::new(LiveTelemetrySnapshot::default()));
         let stop = Arc::new(AtomicBool::new(false));
+        let force_refresh = Arc::new(AtomicBool::new(false));
         let latest_bg = Arc::clone(&latest);
         let stop_bg = Arc::clone(&stop);
+        let refresh_bg = Arc::clone(&force_refresh);
 
         let _ = std::thread::Builder::new()
             .name("velm-live-telemetry".into())
             .spawn(move || {
                 while !stop_bg.load(Ordering::Relaxed) {
+                    refresh_bg.store(false, Ordering::Relaxed);
                     let snapshot = probe_once();
                     if let Ok(mut guard) = latest_bg.lock() {
                         *guard = snapshot;
                     }
                     let mut slept = Duration::ZERO;
-                    while slept < POLL_INTERVAL && !stop_bg.load(Ordering::Relaxed) {
-                        std::thread::sleep(Duration::from_millis(250));
-                        slept += Duration::from_millis(250);
+                    while slept < POLL_INTERVAL
+                        && !stop_bg.load(Ordering::Relaxed)
+                        && !refresh_bg.load(Ordering::Relaxed)
+                    {
+                        std::thread::sleep(Duration::from_millis(120));
+                        slept += Duration::from_millis(120);
                     }
                 }
             });
 
-        Self { latest, stop }
+        Self {
+            latest,
+            stop,
+            force_refresh,
+        }
+    }
+
+    pub(crate) fn refresh_now(&self) {
+        self.force_refresh.store(true, Ordering::Relaxed);
     }
 
     pub(crate) fn try_snapshot(&self) -> Option<LiveTelemetrySnapshot> {
@@ -136,14 +155,15 @@ impl Drop for LiveTelemetryPoller {
 }
 
 pub(crate) fn probe_once() -> LiveTelemetrySnapshot {
-    let (ai_online, ai_server_up_no_model, ai_label, ai_model, ai_base_url) = match probe_local_ai()
-    {
-        LocalAiProbeOutcome::Ready(ep) => (true, false, ep.label, ep.model, ep.base_url),
-        LocalAiProbeOutcome::ServerWithoutModels { label, base_url } => {
+    let catalog = discover_local_ai_catalog();
+    let (ai_online, ai_server_up_no_model, ai_label, ai_model, ai_base_url) =
+        if let Some(ep) = catalog.active {
+            (true, false, ep.label, ep.model, ep.base_url)
+        } else if let Some((label, base_url)) = catalog.server_without_models {
             (false, true, label, String::new(), base_url)
-        }
-        LocalAiProbeOutcome::Offline => (false, false, String::new(), String::new(), String::new()),
-    };
+        } else {
+            (false, false, String::new(), String::new(), String::new())
+        };
     let (context_pct, total_cost_usd, active_sessions) = scan_recent_claude_usage();
     LiveTelemetrySnapshot {
         probed: true,
@@ -152,6 +172,8 @@ pub(crate) fn probe_once() -> LiveTelemetrySnapshot {
         ai_label,
         ai_model,
         ai_base_url,
+        ai_models: catalog.models,
+        ai_probe_summary: catalog.probed_summary,
         context_pct,
         total_cost_usd,
         active_sessions,
@@ -298,7 +320,7 @@ mod tests {
         let offline = LiveTelemetrySnapshot::default();
         assert_eq!(
             offline.top_bar_ai_pill(),
-            (" ○ IA: off ".to_string(), false)
+            (" ○ elegir modelo ▾ ".to_string(), false)
         );
         assert_eq!(offline.top_bar_tokens_pill(), " ◈ tokens ");
 
@@ -313,7 +335,7 @@ mod tests {
         };
         assert_eq!(
             online.top_bar_ai_pill(),
-            (" ● IA: Ollama ".to_string(), true)
+            (" ● IA: Ollama ▾ ".to_string(), true)
         );
         assert_eq!(online.top_bar_tokens_pill(), " ◈ 64% · $0.42 ");
 
@@ -323,7 +345,7 @@ mod tests {
         };
         assert_eq!(
             with_model.top_bar_ai_pill(),
-            (" ● IA: Ollama · qwen2.5-coder ".to_string(), true)
+            (" ● IA: Ollama · qwen2.5-coder ▾ ".to_string(), true)
         );
 
         let no_model = LiveTelemetrySnapshot {
@@ -334,7 +356,7 @@ mod tests {
         };
         assert_eq!(
             no_model.top_bar_ai_pill(),
-            (" ⚠ IA: sin modelo ".to_string(), false)
+            (" ⚠ IA: sin modelo ▾ ".to_string(), false)
         );
     }
 }

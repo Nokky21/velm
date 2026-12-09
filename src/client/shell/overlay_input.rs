@@ -466,6 +466,26 @@ impl ClientShellState {
                 }
                 true
             }
+            Some(ClientShellOverlay::CommandPalette(cp)) => {
+                let clean: String = text.chars().filter(|c| !c.is_control()).collect();
+                if !clean.is_empty() {
+                    cp.query.push_str(&clean);
+                    cp.selected = 0;
+                    true
+                } else {
+                    false
+                }
+            }
+            Some(ClientShellOverlay::ModelPicker(picker)) => {
+                let clean: String = text.chars().filter(|c| !c.is_control()).collect();
+                if !clean.is_empty() {
+                    picker.query.push_str(&clean);
+                    picker.selected = 0;
+                    true
+                } else {
+                    false
+                }
+            }
             _ => false,
         }
     }
@@ -594,6 +614,68 @@ impl ClientShellState {
             return;
         }
 
+        if matches!(self.overlay, Some(ClientShellOverlay::ModelPicker(_))) {
+            let filtered = match self.overlay.as_ref() {
+                Some(ClientShellOverlay::ModelPicker(picker)) => {
+                    render::velm_overlays::filtered_model_picker_indices(
+                        &picker.rows,
+                        &picker.query,
+                    )
+                }
+                _ => return,
+            };
+            match key.code {
+                KeyCode::Esc => {
+                    self.overlay = None;
+                    outcome.repaint = true;
+                }
+                KeyCode::Up => {
+                    if let Some(ClientShellOverlay::ModelPicker(picker)) = self.overlay.as_mut() {
+                        picker.selected = picker.selected.saturating_sub(1);
+                    }
+                    outcome.repaint = true;
+                }
+                KeyCode::Down => {
+                    if let Some(ClientShellOverlay::ModelPicker(picker)) = self.overlay.as_mut() {
+                        if !filtered.is_empty() {
+                            picker.selected = (picker.selected + 1).min(filtered.len() - 1);
+                        }
+                    }
+                    outcome.repaint = true;
+                }
+                KeyCode::Backspace => {
+                    if let Some(ClientShellOverlay::ModelPicker(picker)) = self.overlay.as_mut() {
+                        picker.query.pop();
+                        picker.selected = 0;
+                    }
+                    outcome.repaint = true;
+                }
+                KeyCode::Enter => {
+                    let chosen = match self.overlay.as_ref() {
+                        Some(ClientShellOverlay::ModelPicker(picker)) => filtered
+                            .get(picker.selected.min(filtered.len().saturating_sub(1)))
+                            .copied(),
+                        _ => None,
+                    };
+                    if let Some(row_idx) = chosen {
+                        self.activate_model_picker_row(row_idx, outcome);
+                    }
+                }
+                KeyCode::Char(ch)
+                    if !key.modifiers.contains(KeyModifiers::CONTROL)
+                        && !key.modifiers.contains(KeyModifiers::ALT) =>
+                {
+                    if let Some(ClientShellOverlay::ModelPicker(picker)) = self.overlay.as_mut() {
+                        picker.query.push(ch);
+                        picker.selected = 0;
+                    }
+                    outcome.repaint = true;
+                }
+                _ => {}
+            }
+            return;
+        }
+
         if matches!(self.overlay, Some(ClientShellOverlay::Swarm(_))) {
             let selected = match self.overlay.as_ref() {
                 Some(ClientShellOverlay::Swarm(s)) => s.selected,
@@ -701,6 +783,10 @@ impl ClientShellState {
                 }
                 KeyCode::Char('a') | KeyCode::Char('A') => {
                     self.open_agents_hub_overlay();
+                    outcome.repaint = true;
+                }
+                KeyCode::Char('m') | KeyCode::Char('M') => {
+                    self.open_model_picker_overlay();
                     outcome.repaint = true;
                 }
                 KeyCode::Enter => {

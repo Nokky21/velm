@@ -1,5 +1,5 @@
 use std::io::{self, BufRead, IsTerminal, Write};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use crate::api::schema::IntegrationTarget;
 
@@ -299,20 +299,28 @@ fn connect_agent(agent: &ConnectAgent, set_startup: bool, launch: bool) -> io::R
 
 #[cfg(windows)]
 fn build_executable_command(exe: &std::path::Path, args: &[&str]) -> Command {
-    if exe
+    let ext = exe
         .extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("ps1"))
-    {
-        let mut cmd = Command::new("powershell");
-        cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
-            .arg(exe)
-            .args(args);
-        cmd
-    } else {
-        let mut cmd = Command::new(exe);
-        cmd.args(args);
-        cmd
+        .map(|e| e.to_ascii_lowercase());
+    match ext.as_deref() {
+        Some("ps1") => {
+            let mut cmd = Command::new("powershell");
+            cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+                .arg(exe)
+                .args(args);
+            cmd
+        }
+        Some("cmd" | "bat") => {
+            let mut cmd = Command::new("cmd.exe");
+            cmd.arg("/C").arg(exe).args(args);
+            cmd
+        }
+        _ => {
+            let mut cmd = Command::new(exe);
+            cmd.args(args);
+            cmd
+        }
     }
 }
 
@@ -335,11 +343,18 @@ fn spawn_executable(exe: &std::path::Path, args: &[&str]) -> io::Result<std::pro
 }
 
 fn launch_antigravity(agent: &ConnectAgent) -> io::Result<i32> {
-    if let Some(cli_exe) = crate::integration::resolve_agent_executable(&["agy", "antigravity-cli"])
+    if let Some(cli_exe) =
+        crate::integration::resolve_agent_executable(&["agy", "antigravity-cli", "antigravity"])
     {
-        println!("✓ Abriendo {} ({})…", agent.name, cli_exe.display());
-        let status = run_executable_status(&cli_exe, &[])?;
-        return Ok(status.code().unwrap_or(0));
+        let is_gui_exe = cli_exe
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.eq_ignore_ascii_case("Antigravity.exe"));
+        if !is_gui_exe {
+            println!("✓ Abriendo {} ({})…", agent.name, cli_exe.display());
+            let status = run_executable_status(&cli_exe, &[])?;
+            return Ok(status.code().unwrap_or(0));
+        }
     }
 
     if let Some(ide_exe) = crate::integration::resolve_antigravity_ide_executable() {
@@ -360,7 +375,8 @@ fn launch_antigravity(agent: &ConnectAgent) -> io::Result<i32> {
     };
     println!("✓ Hooks de Antigravity configurados en ~/.gemini/config/hooks.json.");
     println!("  No se encontró `agy` ni la app Antigravity en las rutas estándar de tu equipo.");
-    println!("  Para usarlo:\n    {hint}");
+    println!("  Si la tienes instalada en otra carpeta, añade su carpeta `bin` al PATH o ejecuta:");
+    println!("    {hint}");
     Ok(0)
 }
 
@@ -404,19 +420,25 @@ fn launch_ollama(agent: &ConnectAgent) -> io::Result<i32> {
     let mut list_out = Command::new(&ollama_exe).arg("list").output()?;
     if !list_out.status.success() {
         println!("Iniciando servidor local `ollama serve` en segundo plano…");
-        let _ = Command::new(&ollama_exe)
-            .arg("serve")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
-        std::thread::sleep(std::time::Duration::from_millis(1200));
+        let _ = crate::client::inline_ai::try_spawn_background_ollama();
+        std::thread::sleep(std::time::Duration::from_millis(1400));
         list_out = Command::new(&ollama_exe).arg("list").output()?;
     }
 
     if list_out.status.success() {
         let stdout = String::from_utf8_lossy(&list_out.stdout);
-        if let Some(model) = parse_first_ollama_model(&stdout) {
+        let configured = crate::client::local_ai_http::read_local_ai_file_config().model;
+        let models: Vec<String> = stdout
+            .lines()
+            .skip(1)
+            .filter_map(|line| line.split_whitespace().next())
+            .map(str::trim)
+            .filter(|name| !name.is_empty() && *name != "NAME")
+            .map(ToOwned::to_owned)
+            .collect();
+        let chosen = crate::client::local_ai_http::pick_best_model(&models, configured.as_deref())
+            .or_else(|| parse_first_ollama_model(&stdout));
+        if let Some(model) = chosen {
             println!("✓ Ollama activo (100% offline · $0 API). Abriendo modelo `{model}`…");
             let status = run_executable_status(&ollama_exe, &["run", &model])?;
             return Ok(status.code().unwrap_or(0));
@@ -473,6 +495,146 @@ fn launch_cli_agent(agent: &ConnectAgent) -> io::Result<i32> {
     Ok(0)
 }
 
+pub(super) fn run_model_command(args: &[String]) -> io::Result<i32> {
+    if matches!(
+        args.first().map(String::as_str),
+        Some("-h" | "--help" | "help")
+    ) {
+        println!(
+            "velm model — Ver y elegir el modelo local activo (Ollama / LM Studio / llama.cpp)"
+        );
+        println!();
+        println!("Uso:");
+        println!("  velm model                 Lista modelos detectados y te deja elegir uno");
+        println!("  velm model <nombre>        Fija el modelo activo en config.toml");
+        println!();
+        println!("Consejo: dentro de velm también puedes pulsar Alt+M o hacer clic en la píldora superior.");
+        return Ok(0);
+    }
+
+    let catalog = crate::client::local_ai_http::discover_local_ai_catalog();
+    if let Some(requested) = args.first().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        let matched = catalog
+            .models
+            .iter()
+            .find(|m| m.model.eq_ignore_ascii_case(requested))
+            .or_else(|| {
+                let q = requested.to_ascii_lowercase();
+                catalog
+                    .models
+                    .iter()
+                    .find(|m| m.model.to_ascii_lowercase().contains(&q))
+            });
+        let (server, url, model_name, need_start_ollama) = match matched {
+            Some(entry) => (
+                entry.server_key.as_str(),
+                entry.base_url.as_str(),
+                entry.model.as_str(),
+                !entry.running && entry.server_key == "ollama",
+            ),
+            None => ("auto", "", requested, false),
+        };
+        if let Err(err) = crate::config::write_edit(crate::config::ConfigEdit::TermAiModel {
+            enabled: true,
+            server,
+            url,
+            model: model_name,
+        }) {
+            eprintln!("✗ No se pudo guardar el modelo seleccionado: {err}");
+            return Ok(1);
+        }
+        if need_start_ollama {
+            let _ = crate::client::inline_ai::try_spawn_background_ollama();
+        }
+        println!("✓ Modelo local activo guardado: {model_name} ({server})");
+        return Ok(0);
+    }
+
+    println!("velm model · Modelos locales detectados (100% loopback)");
+    println!();
+    if !catalog.probed_summary.is_empty() {
+        println!(
+            "  Servidores activos: {}",
+            catalog.probed_summary.join(" · ")
+        );
+    }
+    if catalog.models.is_empty() {
+        println!("  No se detectó ningún modelo local en Ollama (:11434), LM Studio (:1234) ni llama.cpp (:8080).");
+        println!("  Instala un modelo en Ollama con: ollama pull llama3.2");
+        return Ok(0);
+    }
+
+    let active_model = catalog
+        .active
+        .as_ref()
+        .map(|ep| ep.model.as_str())
+        .unwrap_or("");
+    for (idx, entry) in catalog.models.iter().enumerate() {
+        let mark = if !active_model.is_empty() && entry.model.eq_ignore_ascii_case(active_model) {
+            "● activo"
+        } else if entry.running {
+            "✓ listo"
+        } else {
+            "○ en disco (Ollama apagado)"
+        };
+        println!(
+            "  [{}] {:<28} {:<11} {}",
+            idx + 1,
+            entry.model,
+            entry.server_label,
+            mark
+        );
+    }
+    println!();
+
+    if !io::stdin().is_terminal() {
+        return Ok(0);
+    }
+
+    let mut stdout = io::stdout();
+    let mut stdin = io::stdin().lock();
+    write!(
+        stdout,
+        "Elige un número [1-{}] para activar (Enter para salir): ",
+        catalog.models.len()
+    )?;
+    stdout.flush()?;
+    let mut line = String::new();
+    stdin.read_line(&mut line)?;
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return Ok(0);
+    }
+    let Some(entry) = trimmed
+        .parse::<usize>()
+        .ok()
+        .and_then(|n| n.checked_sub(1))
+        .and_then(|i| catalog.models.get(i))
+    else {
+        eprintln!("Opción inválida: {trimmed}");
+        return Ok(0);
+    };
+
+    if let Err(err) = crate::config::write_edit(crate::config::ConfigEdit::TermAiModel {
+        enabled: true,
+        server: &entry.server_key,
+        url: &entry.base_url,
+        model: &entry.model,
+    }) {
+        eprintln!("✗ No se pudo guardar el modelo: {err}");
+        return Ok(1);
+    }
+    if !entry.running && entry.server_key == "ollama" {
+        let _ = crate::client::inline_ai::try_spawn_background_ollama();
+        println!("⟳ Iniciando Ollama en segundo plano…");
+    }
+    println!(
+        "✓ Modelo activo cambiado a `{}` ({}).",
+        entry.model, entry.server_label
+    );
+    Ok(0)
+}
+
 fn print_help() {
     println!("velm connect — Conecta Claude Code, Antigravity, Ollama, Codex u OpenCode en 1 paso");
     println!();
@@ -485,6 +647,7 @@ fn print_help() {
     println!("  velm connect ollama [--startup]      Configura Ollama local ($0 API)");
     println!("  velm connect codex [--startup]       Conecta Codex CLI");
     println!("  velm connect opencode [--startup]    Conecta OpenCode");
+    println!("  velm model [nombre]                  Lista o elige tu modelo local activo");
     println!();
     println!("Opciones:");
     println!("  --launch                             Conecta hooks y abre el agente ahora mismo");

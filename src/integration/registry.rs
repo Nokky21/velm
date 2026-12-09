@@ -209,30 +209,47 @@ pub(crate) fn resolve_agent_executable(commands: &[&str]) -> Option<PathBuf> {
         if let Ok(home) = home_dir() {
             dirs.push(home.join(".local").join("bin"));
             dirs.push(home.join(".cargo").join("bin"));
+            dirs.push(home.join(".bun").join("bin"));
+            dirs.push(home.join(".volta").join("bin"));
+            dirs.push(home.join(".opencode").join("bin"));
+            dirs.push(home.join(".claude").join("local"));
             dirs.push(home.join(".antigravity").join("bin"));
             dirs.push(home.join(".gemini").join("antigravity-cli").join("bin"));
+            dirs.push(home.join("scoop").join("shims"));
         }
         if let Some(appdata) = std::env::var_os("APPDATA") {
             dirs.push(PathBuf::from(appdata).join("npm"));
         }
         if let Some(local) = std::env::var_os("LOCALAPPDATA") {
             let local = PathBuf::from(local);
+            dirs.push(local.join("Microsoft").join("WinGet").join("Links"));
             dirs.push(local.join("Programs").join("claude"));
             dirs.push(local.join("AnthropicClaude"));
-            dirs.push(local.join("Programs").join("Antigravity").join("bin"));
-            dirs.push(
-                local
-                    .join("Programs")
-                    .join("Google")
-                    .join("Antigravity")
-                    .join("bin"),
-            );
             dirs.push(local.join("Programs").join("Ollama"));
+            for base in [
+                local.join("Programs").join("Antigravity"),
+                local.join("Programs").join("Google").join("Antigravity"),
+                local.join("Antigravity"),
+                local.join("Google").join("Antigravity"),
+            ] {
+                dirs.push(base.join("bin"));
+                dirs.push(base.join("resources").join("app").join("bin"));
+            }
+            push_matching_antigravity_bin_dirs(&local.join("Programs"), &mut dirs);
         }
         if let Some(pf) = std::env::var_os("PROGRAMFILES") {
             let pf = PathBuf::from(pf);
-            dirs.push(pf.join("Antigravity").join("bin"));
-            dirs.push(pf.join("Google").join("Antigravity").join("bin"));
+            for base in [
+                pf.join("Antigravity"),
+                pf.join("Google").join("Antigravity"),
+            ] {
+                dirs.push(base.join("bin"));
+                dirs.push(base.join("resources").join("app").join("bin"));
+            }
+            push_matching_antigravity_bin_dirs(&pf, &mut dirs);
+        }
+        if let Some(nvm) = std::env::var_os("NVM_SYMLINK") {
+            dirs.push(PathBuf::from(nvm));
         }
     }
 
@@ -241,8 +258,18 @@ pub(crate) fn resolve_agent_executable(commands: &[&str]) -> Option<PathBuf> {
         if let Ok(home) = home_dir() {
             dirs.push(home.join(".local").join("bin"));
             dirs.push(home.join(".cargo").join("bin"));
+            dirs.push(home.join(".bun").join("bin"));
+            dirs.push(home.join(".volta").join("bin"));
+            dirs.push(home.join(".opencode").join("bin"));
+            dirs.push(home.join(".claude").join("local"));
             dirs.push(home.join(".antigravity").join("bin"));
             dirs.push(home.join(".npm-global").join("bin"));
+        }
+        #[cfg(target_os = "macos")]
+        {
+            dirs.push(PathBuf::from(
+                "/Applications/Antigravity.app/Contents/Resources/app/bin",
+            ));
         }
         dirs.push(PathBuf::from("/opt/homebrew/bin"));
         dirs.push(PathBuf::from("/usr/local/bin"));
@@ -258,6 +285,24 @@ pub(crate) fn resolve_agent_executable(commands: &[&str]) -> Option<PathBuf> {
         }
     }
     None
+}
+
+#[cfg(windows)]
+fn push_matching_antigravity_bin_dirs(root: &Path, dirs: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let lower = name.to_string_lossy().to_ascii_lowercase();
+        if lower.contains("antigravity") {
+            let path = entry.path();
+            if path.is_dir() {
+                dirs.push(path.join("bin"));
+                dirs.push(path.join("resources").join("app").join("bin"));
+            }
+        }
+    }
 }
 
 pub(crate) fn resolve_antigravity_ide_executable() -> Option<PathBuf> {
@@ -283,6 +328,21 @@ pub(crate) fn resolve_antigravity_ide_executable() -> Option<PathBuf> {
                     .join("Antigravity")
                     .join("Antigravity.exe"),
             );
+            candidates.push(local.join("Antigravity").join("Antigravity.exe"));
+            candidates.push(
+                local
+                    .join("Google")
+                    .join("Antigravity")
+                    .join("Antigravity.exe"),
+            );
+            if let Ok(entries) = fs::read_dir(local.join("Programs")) {
+                for entry in entries.flatten() {
+                    let lower = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                    if lower.contains("antigravity") {
+                        candidates.push(entry.path().join("Antigravity.exe"));
+                    }
+                }
+            }
         }
         if let Some(pf) = std::env::var_os("PROGRAMFILES") {
             let pf = PathBuf::from(pf);
@@ -307,9 +367,58 @@ pub(crate) fn resolve_antigravity_ide_executable() -> Option<PathBuf> {
         if executable_file_exists(&app_bin) {
             return Some(app_bin);
         }
+        let macos_bin = PathBuf::from("/Applications/Antigravity.app/Contents/MacOS/Antigravity");
+        if executable_file_exists(&macos_bin) {
+            return Some(macos_bin);
+        }
     }
 
     None
+}
+
+pub(crate) fn shell_quote_command(exe: &Path, args: &[&str]) -> String {
+    #[cfg(windows)]
+    {
+        let escaped_exe = exe.to_string_lossy().replace('\'', "''");
+        let mut out = format!("& '{escaped_exe}'");
+        for arg in args {
+            let needs_quote = arg.is_empty()
+                || arg
+                    .chars()
+                    .any(|c| c.is_whitespace() || matches!(c, '"' | '\'' | '&' | ';' | '|'));
+            out.push(' ');
+            if needs_quote {
+                out.push('\'');
+                out.push_str(&arg.replace('\'', "''"));
+                out.push('\'');
+            } else {
+                out.push_str(arg);
+            }
+        }
+        out
+    }
+
+    #[cfg(not(windows))]
+    {
+        let quote = |value: &str| {
+            let needs_quote = value.is_empty()
+                || value.chars().any(|c| {
+                    c.is_whitespace()
+                        || matches!(c, '"' | '\'' | '\\' | '$' | '`' | '&' | ';' | '|')
+                });
+            if needs_quote {
+                format!("'{}'", value.replace('\'', "'\\''"))
+            } else {
+                value.to_string()
+            }
+        };
+        let mut out = quote(&exe.to_string_lossy());
+        for arg in args {
+            out.push(' ');
+            out.push_str(&quote(arg));
+        }
+        out
+    }
 }
 
 pub(crate) fn command_path_candidates(dir: &Path, command: &str) -> Vec<PathBuf> {

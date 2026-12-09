@@ -226,7 +226,7 @@ impl InlineAiState {
         telemetry: &LiveTelemetrySnapshot,
     ) -> (String, InlineAiPillTone) {
         if !self.enabled {
-            return (" ⏸ IA: pausa ".to_string(), InlineAiPillTone::Muted);
+            return (" ⏸ IA: pausa ▾ ".to_string(), InlineAiPillTone::Muted);
         }
         if self.in_flight.is_some() {
             return (" ⟳ IA pensando… ".to_string(), InlineAiPillTone::Accent);
@@ -239,9 +239,13 @@ impl InlineAiState {
             return (pill, InlineAiPillTone::Online);
         }
         if telemetry.ai_server_up_no_model {
-            return (" ⚠ IA: sin modelo ".to_string(), InlineAiPillTone::Warning);
+            return (
+                " ⚠ IA: sin modelo ▾ ".to_string(),
+                InlineAiPillTone::Warning,
+            );
         }
-        (" ○ IA: off ".to_string(), InlineAiPillTone::Muted)
+        let (pill, _) = telemetry.top_bar_ai_pill();
+        (pill, InlineAiPillTone::Muted)
     }
 
     pub(crate) fn sidebar_line(
@@ -264,16 +268,22 @@ impl InlineAiState {
                 short_model_name(&telemetry.ai_model)
             };
             let line = if model.is_empty() {
-                " ● IA: activa".to_string()
+                " ● modelo: activo ▾".to_string()
             } else {
-                format!(" ● IA: {model}")
+                format!(" ● {model} ▾")
             };
             return (line, InlineAiPillTone::Online);
         }
         if telemetry.ai_server_up_no_model {
             return (" ⚠ IA: sin modelo".to_string(), InlineAiPillTone::Warning);
         }
-        (" ○ IA: sin conectar".to_string(), InlineAiPillTone::Muted)
+        if !telemetry.ai_models.is_empty() {
+            return (
+                format!(" ○ {} modelos ▾", telemetry.ai_models.len()),
+                InlineAiPillTone::Accent,
+            );
+        }
+        (" ○ elegir modelo ▾".to_string(), InlineAiPillTone::Muted)
     }
 
     pub(crate) fn bottom_status_text(

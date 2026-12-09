@@ -740,6 +740,24 @@ fn visual_orchestrator_live_widgets_and_back_button_work_without_extra_tabs() {
         probed: true,
         ai_online: true,
         ai_label: "Ollama".to_string(),
+        ai_model: "llama3.2:latest".to_string(),
+        ai_base_url: "http://127.0.0.1:11434".to_string(),
+        ai_models: vec![
+            crate::client::local_ai_http::LocalAiModelEntry {
+                server_label: "Ollama".to_string(),
+                server_key: "ollama".to_string(),
+                base_url: "http://127.0.0.1:11434".to_string(),
+                model: "llama3.2:latest".to_string(),
+                running: true,
+            },
+            crate::client::local_ai_http::LocalAiModelEntry {
+                server_label: "Ollama".to_string(),
+                server_key: "ollama".to_string(),
+                base_url: "http://127.0.0.1:11434".to_string(),
+                model: "qwen2.5-coder:7b".to_string(),
+                running: true,
+            },
+        ],
         context_pct: Some(58),
         total_cost_usd: Some(0.39),
         active_sessions: 1,
@@ -800,7 +818,6 @@ fn visual_orchestrator_live_widgets_and_back_button_work_without_extra_tabs() {
     ))]);
     assert!(state.overlay.is_none());
 
-    // Clicking LocalAiPrompt never opens a modal screen; it shows inline terminal status
     fn prompt_surface(line: &str, cursor_x: u16, rev: u64) -> PaneSurfaceFrame {
         let mut padded = line.to_string();
         while padded.chars().count() < 80 {
@@ -865,12 +882,64 @@ fn visual_orchestrator_live_widgets_and_back_button_work_without_extra_tabs() {
     prompt_snap.agents.clear();
     state.set_snapshot(Box::new(prompt_snap));
     state.set_pane_surface(prompt_surface("PS C:\\repo> ", 12, 2));
+    // Isolate config writes to a temp file so the test never touches user config.
+    state.config.local_config_path = std::env::temp_dir().join(format!(
+        "velm-model-picker-test-{}.toml",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos()
+    ));
 
+    // Clicking the top-bar AI/model pill opens the OpenCode-style Model & Agent Picker
     let mut ai_outcome = ClientShellInput::default();
     state.activate_top_bar_action(TopBarAction::LocalAiPrompt, &mut ai_outcome);
+    assert!(matches!(
+        state.overlay,
+        Some(ClientShellOverlay::ModelPicker(_))
+    ));
+    let picker_frame = state.compose(128, 28).expect("model picker frame");
+    let picker_text = picker_frame
+        .cells
+        .chunks(picker_frame.width as usize)
+        .map(|row| row.iter().map(|c| c.symbol.as_str()).collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(picker_text.contains("qwen2.5-coder:7b"));
+    assert!(picker_text.contains("Antigravity"));
+
+    // Filter to qwen2.5-coder:7b and press Enter -> selects model, closes overlay, confirms inline
+    for ch in "qwen".chars() {
+        state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+            KeyCode::Char(ch),
+            KeyModifiers::NONE,
+        ))]);
+    }
+    state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Enter,
+        KeyModifiers::NONE,
+    ))]);
+    assert!(state.overlay.is_none());
+    assert_eq!(state.live_telemetry.ai_model, "qwen2.5-coder:7b");
+    assert!(state.inline_ai.enabled);
+    let selected_frame = state.compose(128, 28).expect("selected model frame");
+    let selected_text = selected_frame
+        .cells
+        .chunks(selected_frame.width as usize)
+        .map(|row| row.iter().map(|c| c.symbol.as_str()).collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(selected_text.contains("qwen2.5-coder:7b"));
+    let _ = std::fs::remove_file(&state.config.local_config_path);
+
+    // Ctrl+G on the shell prompt stays 100% inline (no modal) and shows inline status banner
+    state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Char('g'),
+        KeyModifiers::CONTROL,
+    ))]);
     assert!(
         state.overlay.is_none(),
-        "local AI pill must act inline without opening any modal screen"
+        "Ctrl+G must act inline without opening any modal screen"
     );
     let active_frame = state.compose(128, 28).expect("inline status frame");
     let active_text = active_frame
@@ -880,6 +949,21 @@ fn visual_orchestrator_live_widgets_and_back_button_work_without_extra_tabs() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(active_text.contains("IA activa"));
+
+    // Prompt-gated Alt+M opens the ModelPicker and Esc closes it cleanly
+    state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Char('m'),
+        KeyModifiers::ALT,
+    ))]);
+    assert!(matches!(
+        state.overlay,
+        Some(ClientShellOverlay::ModelPicker(_))
+    ));
+    state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Esc,
+        KeyModifiers::NONE,
+    ))]);
+    assert!(state.overlay.is_none());
 
     // Inline Suffix ghost text renders on the cursor row + Tab commits suffix directly to pane
     state.set_pane_surface(prompt_surface("PS C:\\repo> git st", 18, 3));
@@ -981,7 +1065,7 @@ fn visual_orchestrator_live_widgets_and_back_button_work_without_extra_tabs() {
         .collect();
     assert!(paused_top.contains("IA: pausa"));
 
-    // Outside a recognizable shell prompt, Ctrl+G and Alt+I must pass straight to the pane
+    // Outside a recognizable shell prompt, Ctrl+G, Alt+I, and Alt+M must pass straight to the pane
     let mut non_prompt = surface();
     non_prompt.surface_revision = 5;
     state.set_pane_surface(non_prompt);
@@ -1002,6 +1086,15 @@ fn visual_orchestrator_live_widgets_and_back_button_work_without_extra_tabs() {
             if pane_id == "pane_1" && !events.is_empty()
     ));
     assert!(!state.inline_ai.enabled);
+    let forward_alt_m = state.handle_raw_events(vec![RawInputEvent::Key(
+        crate::input::TerminalKey::new(KeyCode::Char('m'), KeyModifiers::ALT),
+    )]);
+    assert!(state.overlay.is_none());
+    assert!(matches!(
+        &forward_alt_m.requests[..],
+        [ClientMessage::ClientShellPaneInput { pane_id, events }]
+            if pane_id == "pane_1" && !events.is_empty()
+    ));
 
     // Back at a clean shell prompt, Alt+I resumes inline AI without forwarding to the pane
     state.set_pane_surface(prompt_surface("PS C:\\repo> ", 12, 6));

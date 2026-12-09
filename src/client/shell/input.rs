@@ -720,6 +720,13 @@ impl ClientShellState {
                         self.toggle_inline_ai_enabled(outcome);
                         return None;
                     }
+                    if key.modifiers == KeyModifiers::ALT
+                        && matches!(key.code, KeyCode::Char('m') | KeyCode::Char('M'))
+                    {
+                        self.open_model_picker_overlay();
+                        outcome.repaint = true;
+                        return None;
+                    }
                 }
                 if self.config.keybinds.matches_prefix(key) {
                     self.mode = ClientShellMode::Prefix;

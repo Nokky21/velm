@@ -2,6 +2,7 @@
 pub(crate) struct LocalSuiteSettings {
     pub(crate) ai_enabled: bool,
     pub(crate) ai_server: String,
+    pub(crate) ai_model: String,
     pub(crate) repos_enabled: bool,
     pub(crate) claude_enabled: bool,
     pub(crate) sql_enabled: bool,
@@ -13,8 +14,9 @@ pub(crate) struct LocalSuiteSettings {
 impl Default for LocalSuiteSettings {
     fn default() -> Self {
         Self {
-            ai_enabled: false,
+            ai_enabled: true,
             ai_server: "auto".to_string(),
+            ai_model: String::new(),
             repos_enabled: true,
             claude_enabled: true,
             sql_enabled: false,
@@ -50,7 +52,7 @@ pub(crate) fn read_local_suite_settings_at(path: &std::path::Path) -> LocalSuite
             .unwrap_or(fallback)
             .to_string()
     };
-    let auto_open_suite = bool_or("startup", "auto_open_suite", true);
+    let auto_open_suite = bool_or("startup", "auto_open_suite", false);
     let default_layout = if auto_open_suite {
         "dashboard"
     } else {
@@ -58,8 +60,9 @@ pub(crate) fn read_local_suite_settings_at(path: &std::path::Path) -> LocalSuite
     };
     let startup_layout = str_at("startup", "layout", default_layout);
     LocalSuiteSettings {
-        ai_enabled: bool_or("ai", "enabled", false),
+        ai_enabled: bool_or("ai", "enabled", true),
         ai_server: str_at("ai", "server", "auto"),
+        ai_model: str_at("ai", "model", ""),
         repos_enabled: bool_or("repos", "enabled", true),
         claude_enabled: bool_or("claude", "enabled", true),
         sql_enabled: bool_or("sql", "enabled", false),
@@ -78,6 +81,12 @@ pub(crate) enum ConfigEdit<'a> {
     TermAi {
         enabled: bool,
         server: &'a str,
+    },
+    TermAiModel {
+        enabled: bool,
+        server: &'a str,
+        url: &'a str,
+        model: &'a str,
     },
     TermTool {
         section: &'a str,
@@ -98,6 +107,7 @@ impl ConfigEdit<'_> {
             Self::Sound(_) => "sound setting",
             Self::ToastDelivery(_) => "toast setting",
             Self::TermAi { .. } => "local AI setting",
+            Self::TermAiModel { .. } => "local AI model selection",
             Self::TermTool { .. } => "local suite setting",
             Self::TermStartup { .. } => "startup auto-launch setting",
         }
@@ -137,6 +147,39 @@ impl ConfigEdit<'_> {
                     "term.ai",
                     "server",
                     &format!("\"{escaped}\""),
+                )
+            }
+            Self::TermAiModel {
+                enabled,
+                server,
+                url,
+                model,
+            } => {
+                let content = super::upsert_section_bool(content, "term.ai", "enabled", enabled);
+                let escaped_server = server.replace('\\', "\\\\").replace('"', "\\\"");
+                let content = super::upsert_section_value(
+                    &content,
+                    "term.ai",
+                    "server",
+                    &format!("\"{escaped_server}\""),
+                );
+                let content = if url.trim().is_empty() {
+                    super::remove_section_key(&content, "term.ai", "url")
+                } else {
+                    let escaped_url = url.trim().replace('\\', "\\\\").replace('"', "\\\"");
+                    super::upsert_section_value(
+                        &content,
+                        "term.ai",
+                        "url",
+                        &format!("\"{escaped_url}\""),
+                    )
+                };
+                let escaped_model = model.trim().replace('\\', "\\\\").replace('"', "\\\"");
+                super::upsert_section_value(
+                    &content,
+                    "term.ai",
+                    "model",
+                    &format!("\"{escaped_model}\""),
                 )
             }
             Self::TermTool { section, enabled } => {

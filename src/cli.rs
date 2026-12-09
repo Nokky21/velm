@@ -120,6 +120,7 @@ pub fn maybe_run(args: &[String]) -> std::io::Result<CommandOutcome> {
         "api" => api::run_api_command(&args[2..])?,
         "overview" | "all" | "guide" => overview::run_overview_command(&args[2..])?,
         "connect" | "agents" => connect::run_connect_command(&args[2..])?,
+        "model" | "models" => connect::run_model_command(&args[2..])?,
         "setup" => setup::run_setup_command(&args[2..])?,
         "swarm" | "orchestrator" => swarm::run_swarm_command(&args[2..])?,
         "update" => update::run_update_command(&args[2..])?,

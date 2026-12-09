@@ -128,6 +128,7 @@ pub(crate) fn detect_hub_agent_states() -> Vec<bool> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PaletteCommandId {
+    OpenModelPicker,
     OpenOrchestrator,
     OpenLocalAiPrompt,
     OpenAgentsHub,
@@ -156,6 +157,13 @@ pub(crate) struct PaletteItem {
 
 pub(crate) const PALETTE_ITEMS: &[PaletteItem] = &[
     PaletteItem {
+        id: PaletteCommandId::OpenModelPicker,
+        label: "✦ Elegir modelo local o agente (Ollama / LM Studio / Antigravity)",
+        hint: "Alt+M",
+        keywords:
+            "modelo model elegir cambiar seleccionar ollama lmstudio llamacpp opencode claude antigravity agy codex",
+    },
+    PaletteItem {
         id: PaletteCommandId::OpenOrchestrator,
         label: "⬡ Orquestador visual · organigrama, actividad y tokens en vivo",
         hint: "Ctrl+O",
@@ -164,7 +172,7 @@ pub(crate) const PALETTE_ITEMS: &[PaletteItem] = &[
     },
     PaletteItem {
         id: PaletteCommandId::OpenLocalAiPrompt,
-        label: "● IA local · estado y autocompletado directo en consola",
+        label: "● IA local · reescribir o completar comando en el prompt",
         hint: "Ctrl+G / Tab",
         keywords:
             "ia ai local ollama lmstudio autocompletar sugerencias comando inline ghost tab ctrl+g",
@@ -280,38 +288,22 @@ pub(crate) fn filtered_palette_indices(query: &str) -> Vec<usize> {
 }
 
 pub(crate) fn detect_local_cli_tools() -> Vec<String> {
-    let candidates = [
-        ("agy", "Antigravity"),
-        ("antigravity", "Antigravity"),
-        ("claude", "Claude"),
-        ("codex", "Codex"),
-        ("opencode", "OpenCode"),
-        ("ollama", "Ollama"),
-        ("lms", "LM Studio"),
-        ("gh", "GitHub CLI"),
+    let candidates: &[(&[&str], &str)] = &[
+        (&["agy", "antigravity-cli", "antigravity"], "Antigravity"),
+        (&["claude"], "Claude"),
+        (&["codex"], "Codex"),
+        (&["opencode"], "OpenCode"),
+        (&["ollama"], "Ollama"),
+        (&["lms"], "LM Studio"),
+        (&["gh"], "GitHub CLI"),
     ];
-    let Some(path_var) = std::env::var_os("PATH") else {
-        return Vec::new();
-    };
-    let dirs: Vec<std::path::PathBuf> = std::env::split_paths(&path_var).collect();
     let mut found = Vec::new();
-    for (bin, label) in candidates {
-        let exists = dirs.iter().any(|dir| {
-            if dir.join(bin).is_file() {
-                return true;
-            }
-            #[cfg(windows)]
-            {
-                for ext in [".exe", ".cmd", ".bat"] {
-                    if dir.join(format!("{bin}{ext}")).is_file() {
-                        return true;
-                    }
-                }
-            }
-            false
-        });
+    for (bins, label) in candidates {
+        let exists = crate::integration::resolve_agent_executable(bins).is_some()
+            || (*label == "Antigravity"
+                && crate::integration::resolve_antigravity_ide_executable().is_some());
         if exists && !found.iter().any(|item| item == label) {
-            found.push(label.to_string());
+            found.push((*label).to_string());
         }
     }
     found
@@ -999,6 +991,304 @@ pub(super) fn render_agents_hub_overlay(
         velm_overlay_rows: rows,
         ..OverlayRender::default()
     })
+}
+
+pub(crate) fn build_model_picker_rows(
+    telemetry: &crate::client::live_telemetry::LiveTelemetrySnapshot,
+) -> Vec<ModelPickerRowKind> {
+    let mut rows = Vec::new();
+    for entry in &telemetry.ai_models {
+        rows.push(ModelPickerRowKind::LocalModel {
+            model: entry.model.clone(),
+            server_label: entry.server_label.clone(),
+            server_key: entry.server_key.clone(),
+            base_url: entry.base_url.clone(),
+            running: entry.running,
+        });
+    }
+    if !telemetry.ai_models.iter().any(|m| m.server_key == "ollama") {
+        rows.push(ModelPickerRowKind::PullLlama32);
+    }
+    for (idx, spec) in HUB_AGENTS.iter().enumerate() {
+        let detected_cli = crate::integration::resolve_agent_executable(spec.detect_cmds).is_some();
+        let detected_ide = spec.key == "antigravity"
+            && crate::integration::resolve_antigravity_ide_executable().is_some();
+        rows.push(ModelPickerRowKind::Agent {
+            hub_index: idx,
+            detected_cli,
+            detected_ide,
+        });
+    }
+    rows.push(ModelPickerRowKind::Rescan);
+    rows
+}
+
+pub(crate) fn filtered_model_picker_indices(
+    rows: &[ModelPickerRowKind],
+    query: &str,
+) -> Vec<usize> {
+    let q = query.trim().to_ascii_lowercase();
+    if q.is_empty() {
+        return (0..rows.len()).collect();
+    }
+    rows.iter()
+        .enumerate()
+        .filter(|(_, row)| match row {
+            ModelPickerRowKind::LocalModel {
+                model,
+                server_label,
+                server_key,
+                ..
+            } => {
+                model.to_ascii_lowercase().contains(&q)
+                    || server_label.to_ascii_lowercase().contains(&q)
+                    || server_key.to_ascii_lowercase().contains(&q)
+                    || "local modelo ia".contains(&q)
+            }
+            ModelPickerRowKind::Agent { hub_index, .. } => {
+                HUB_AGENTS.get(*hub_index).is_some_and(|spec| {
+                    spec.label.to_ascii_lowercase().contains(&q)
+                        || spec.key.to_ascii_lowercase().contains(&q)
+                        || spec.launch_cmd.to_ascii_lowercase().contains(&q)
+                        || "agente cli".contains(&q)
+                })
+            }
+            ModelPickerRowKind::PullLlama32 => {
+                "ollama pull llama3.2 descargar instalar modelo".contains(&q)
+            }
+            ModelPickerRowKind::Rescan => "reescanear rescan actualizar refrescar".contains(&q),
+        })
+        .map(|(i, _)| i)
+        .collect()
+}
+
+pub(super) fn render_model_picker_overlay(
+    buffer: &mut Buffer,
+    picker: &ClientModelPickerOverlay,
+    telemetry: &crate::client::live_telemetry::LiveTelemetrySnapshot,
+    palette: &Palette,
+) -> Option<OverlayRender> {
+    let popup = popup(buffer.area, 82, 24)?;
+    let inner = panel(buffer, popup, palette.accent, palette.panel_bg)?;
+    if inner.width < 34 || inner.height < 13 {
+        return None;
+    }
+
+    put_text(
+        buffer,
+        inner.x,
+        inner.y,
+        inner.width,
+        " ✦ velm · seleccionar modelo local o agente  (Alt+M)",
+        Style::default()
+            .fg(palette.text)
+            .bg(palette.panel_bg)
+            .add_modifier(Modifier::BOLD),
+    );
+    put_text(
+        buffer,
+        inner.x,
+        inner.y + 1,
+        inner.width,
+        &"─".repeat(inner.width as usize),
+        Style::default().fg(palette.surface0).bg(palette.panel_bg),
+    );
+
+    let search_rect = Rect::new(inner.x, inner.y + 2, inner.width, 1);
+    let search_text = if picker.query.is_empty() {
+        " > escribe para filtrar modelos (llama, qwen, deepseek, antigravity, claude)…".to_string()
+    } else {
+        format!(" > {}▏", picker.query)
+    };
+    let search_style = if picker.query.is_empty() {
+        Style::default().fg(palette.overlay0).bg(palette.surface0)
+    } else {
+        Style::default()
+            .fg(palette.text)
+            .bg(palette.surface0)
+            .add_modifier(Modifier::BOLD)
+    };
+    buffer.set_style(search_rect, search_style);
+    put_text(
+        buffer,
+        search_rect.x,
+        search_rect.y,
+        search_rect.width,
+        &search_text,
+        search_style,
+    );
+
+    let summary_line = if let Some(msg) = picker.status_message.as_deref() {
+        format!(" {msg}")
+    } else if !picker.probe_summary.is_empty() {
+        format!(" Servidores: {}", picker.probe_summary.join(" · "))
+    } else if !telemetry.ai_models.is_empty() {
+        format!(
+            " {} modelos encontrados en disco (Enter inicia Ollama y activa el modelo)",
+            telemetry.ai_models.len()
+        )
+    } else {
+        " Escaneado: Ollama :11434 · LM Studio :1234 · llama.cpp :8080 · Jan :1337".to_string()
+    };
+    put_text(
+        buffer,
+        inner.x,
+        inner.y + 4,
+        inner.width,
+        &summary_line,
+        Style::default().fg(palette.accent).bg(palette.panel_bg),
+    );
+
+    let filtered = filtered_model_picker_indices(&picker.rows, &picker.query);
+    let list_y = inner.y + 5;
+    let max_y = inner.bottom().saturating_sub(3);
+    let visible_rows = max_y.saturating_sub(list_y) as usize;
+    let clamped_selected = picker.selected.min(filtered.len().saturating_sub(1));
+    let scroll = if visible_rows == 0 || clamped_selected < visible_rows {
+        0
+    } else {
+        clamped_selected + 1 - visible_rows
+    };
+
+    let mut hit_rows = Vec::new();
+    if filtered.is_empty() {
+        put_text(
+            buffer,
+            inner.x,
+            list_y,
+            inner.width,
+            " Sin coincidencias — borra el filtro o pulsa Re-escanear.",
+            Style::default().fg(palette.overlay1).bg(palette.panel_bg),
+        );
+    } else {
+        for (slot, &row_idx) in filtered.iter().skip(scroll).take(visible_rows).enumerate() {
+            let y = list_y + slot as u16;
+            let rect = Rect::new(inner.x, y, inner.width, 1);
+            let is_selected = scroll + slot == clamped_selected;
+            let (label, is_active) = match &picker.rows[row_idx] {
+                ModelPickerRowKind::LocalModel {
+                    model,
+                    server_label,
+                    running,
+                    ..
+                } => {
+                    let active = telemetry.ai_online
+                        && !telemetry.ai_model.is_empty()
+                        && telemetry.ai_model.eq_ignore_ascii_case(model);
+                    let state = if active {
+                        "● activo"
+                    } else if *running {
+                        "✓ listo · Enter activar"
+                    } else {
+                        "○ en disco · Enter iniciar"
+                    };
+                    (
+                        format!(
+                            "✦ {:<24} [{:<9}] {state}",
+                            truncate_label(model, 24),
+                            server_label
+                        ),
+                        active,
+                    )
+                }
+                ModelPickerRowKind::Agent {
+                    hub_index,
+                    detected_cli,
+                    detected_ide,
+                } => {
+                    let spec = HUB_AGENTS.get(*hub_index);
+                    let name = spec.map(|s| s.label).unwrap_or("Agente");
+                    let state = if *detected_cli {
+                        "✓ CLI listo · Enter abrir"
+                    } else if *detected_ide {
+                        "✓ App IDE · Enter conectar y abrir"
+                    } else {
+                        "○ conectar / instalar CLI"
+                    };
+                    (
+                        format!("🤖 {:<23} [Agente   ] {state}", truncate_label(name, 23)),
+                        false,
+                    )
+                }
+                ModelPickerRowKind::PullLlama32 => (
+                    "⬇ Descargar modelo rápido: `ollama pull llama3.2` (~2 GB, $0 API)".to_string(),
+                    false,
+                ),
+                ModelPickerRowKind::Rescan => (
+                    "⟳ Re-escanear modelos locales y agentes instalados ahora".to_string(),
+                    false,
+                ),
+            };
+            draw_selectable_row(buffer, rect, &label, is_selected, is_active, palette);
+            hit_rows.push((rect, row_idx));
+        }
+    }
+
+    let btn_y = inner.bottom().saturating_sub(2);
+    let primary_label = " ↵ Usar / Abrir ";
+    let primary_w = display_width(primary_label);
+    let primary = Rect::new(
+        inner.right().saturating_sub(primary_w + 1),
+        btn_y,
+        primary_w,
+        1,
+    );
+    button(
+        buffer,
+        primary,
+        primary_label,
+        Style::default()
+            .fg(contrast(palette))
+            .bg(palette.accent)
+            .add_modifier(Modifier::BOLD),
+    );
+
+    let rescan_label = " ⟳ Re-escanear ";
+    let rescan_w = display_width(rescan_label);
+    let clear = Rect::new(primary.x.saturating_sub(rescan_w + 2), btn_y, rescan_w, 1);
+    button(
+        buffer,
+        clear,
+        rescan_label,
+        Style::default().fg(palette.text).bg(palette.surface0),
+    );
+
+    let cancel_label = " Cerrar ";
+    let cancel_w = display_width(cancel_label);
+    let cancel = Rect::new(clear.x.saturating_sub(cancel_w + 2), btn_y, cancel_w, 1);
+    button(
+        buffer,
+        cancel,
+        cancel_label,
+        Style::default().fg(palette.text).bg(palette.surface0),
+    );
+
+    put_text(
+        buffer,
+        inner.x,
+        inner.bottom().saturating_sub(1),
+        inner.width,
+        " ↑/↓ elegir · Enter usar modelo o abrir agente · escribe para filtrar · Esc volver",
+        Style::default().fg(palette.overlay0).bg(palette.panel_bg),
+    );
+
+    Some(OverlayRender {
+        area: popup,
+        primary,
+        clear,
+        cancel,
+        velm_overlay_rows: hit_rows,
+        ..OverlayRender::default()
+    })
+}
+
+fn truncate_label(text: &str, max_chars: usize) -> String {
+    if text.chars().count() <= max_chars {
+        return text.to_string();
+    }
+    let mut out: String = text.chars().take(max_chars.saturating_sub(1)).collect();
+    out.push('…');
+    out
 }
 
 fn draw_selectable_row(

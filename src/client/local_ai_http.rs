@@ -1,13 +1,14 @@
+use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr, TcpStream, ToSocketAddrs};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-const PROBE_CONNECT_TIMEOUT: Duration = Duration::from_millis(140);
-const PROBE_READ_TIMEOUT: Duration = Duration::from_millis(350);
-const COMPLETE_CONNECT_TIMEOUT: Duration = Duration::from_millis(600);
-const COMPLETE_READ_TIMEOUT: Duration = Duration::from_secs(8);
-const MAX_HTTP_RESPONSE_BYTES: usize = 256 * 1024;
+const PROBE_CONNECT_TIMEOUT: Duration = Duration::from_millis(450);
+const PROBE_READ_TIMEOUT: Duration = Duration::from_millis(1500);
+const COMPLETE_CONNECT_TIMEOUT: Duration = Duration::from_millis(900);
+const COMPLETE_READ_TIMEOUT: Duration = Duration::from_secs(12);
+const MAX_HTTP_RESPONSE_BYTES: usize = 512 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LocalAiEndpoint {
@@ -15,6 +16,23 @@ pub(crate) struct LocalAiEndpoint {
     pub base_url: String,
     pub addr: SocketAddr,
     pub model: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LocalAiModelEntry {
+    pub model: String,
+    pub server_label: String,
+    pub server_key: String,
+    pub base_url: String,
+    pub running: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct LocalAiCatalog {
+    pub models: Vec<LocalAiModelEntry>,
+    pub active: Option<LocalAiEndpoint>,
+    pub server_without_models: Option<(String, String)>,
+    pub probed_summary: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,10 +58,43 @@ pub(crate) struct ProbeCandidateSpec {
 }
 
 pub(crate) fn default_candidates() -> Vec<ProbeCandidateSpec> {
-    vec![
+    let mut specs = Vec::new();
+    if let Ok(raw_ollama) = std::env::var("OLLAMA_HOST") {
+        if let Some(url) = normalize_loopback_env_url(&raw_ollama, 11434) {
+            specs.push(ProbeCandidateSpec {
+                label: "Ollama".to_string(),
+                base_url: url,
+                default_port: 11434,
+            });
+        }
+    }
+    if let Ok(raw_lms) = std::env::var("LM_STUDIO_URL") {
+        if let Some(url) = normalize_loopback_env_url(&raw_lms, 1234) {
+            specs.push(ProbeCandidateSpec {
+                label: "LM Studio".to_string(),
+                base_url: url,
+                default_port: 1234,
+            });
+        }
+    }
+    if let Ok(raw_oai) = std::env::var("OPENAI_BASE_URL") {
+        if let Some(url) = normalize_loopback_env_url(&raw_oai, 1234) {
+            specs.push(ProbeCandidateSpec {
+                label: "Local AI".to_string(),
+                base_url: url,
+                default_port: 1234,
+            });
+        }
+    }
+    specs.extend([
         ProbeCandidateSpec {
             label: "Ollama".to_string(),
             base_url: "http://127.0.0.1:11434/v1".to_string(),
+            default_port: 11434,
+        },
+        ProbeCandidateSpec {
+            label: "Ollama".to_string(),
+            base_url: "http://[::1]:11434/v1".to_string(),
             default_port: 11434,
         },
         ProbeCandidateSpec {
@@ -52,11 +103,63 @@ pub(crate) fn default_candidates() -> Vec<ProbeCandidateSpec> {
             default_port: 1234,
         },
         ProbeCandidateSpec {
+            label: "LM Studio".to_string(),
+            base_url: "http://[::1]:1234/v1".to_string(),
+            default_port: 1234,
+        },
+        ProbeCandidateSpec {
             label: "llama.cpp".to_string(),
             base_url: "http://127.0.0.1:8080/v1".to_string(),
             default_port: 8080,
         },
-    ]
+        ProbeCandidateSpec {
+            label: "llama.cpp".to_string(),
+            base_url: "http://[::1]:8080/v1".to_string(),
+            default_port: 8080,
+        },
+        ProbeCandidateSpec {
+            label: "Jan".to_string(),
+            base_url: "http://127.0.0.1:1337/v1".to_string(),
+            default_port: 1337,
+        },
+    ]);
+    specs
+}
+
+pub(crate) fn normalize_loopback_env_url(raw: &str, default_port: u16) -> Option<String> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return None;
+    }
+    let with_scheme = if trimmed.starts_with("http://") {
+        trimmed.to_string()
+    } else if trimmed.starts_with("https://") {
+        return None;
+    } else if let Some(port_only) = trimmed.strip_prefix(':') {
+        format!("http://127.0.0.1:{port_only}")
+    } else if let Some(rest) = trimmed.strip_prefix("0.0.0.0") {
+        if rest.is_empty() {
+            format!("http://127.0.0.1:{default_port}")
+        } else {
+            format!("http://127.0.0.1{rest}")
+        }
+    } else if let Some(rest) = trimmed.strip_prefix("[::]") {
+        if rest.is_empty() {
+            format!("http://[::1]:{default_port}")
+        } else {
+            format!("http://[::1]{rest}")
+        }
+    } else if !trimmed.contains(':') {
+        format!("http://{trimmed}:{default_port}")
+    } else {
+        format!("http://{trimmed}")
+    };
+    let normalized_bind = with_scheme
+        .replace("http://0.0.0.0:", "http://127.0.0.1:")
+        .replace("http://[::]:", "http://[::1]:");
+    resolve_loopback_http_url(&normalized_bind)
+        .ok()
+        .map(|(_, _, normalized)| normalized)
 }
 
 fn candidate_config_paths() -> Vec<PathBuf> {
@@ -169,7 +272,11 @@ pub(crate) fn resolve_loopback_http_url(
         if resolved.is_empty() || !resolved.iter().all(|a| a.ip().is_loopback()) {
             return Err("localhost resolvió fuera de loopback".to_string());
         }
-        resolved[0]
+        resolved
+            .iter()
+            .copied()
+            .find(|a| a.is_ipv4())
+            .unwrap_or(resolved[0])
     } else if host.starts_with('[') && host.ends_with(']') {
         let inner = &host[1..host.len() - 1];
         let ip: Ipv6Addr = inner
@@ -244,45 +351,48 @@ fn infer_server_label(
     base_url: &str,
     default_label: &str,
 ) -> String {
+    if base_url.contains(":11434") {
+        return "Ollama".to_string();
+    }
+    if base_url.contains(":1234") {
+        return "LM Studio".to_string();
+    }
+    if base_url.contains(":8080") {
+        return "llama.cpp".to_string();
+    }
+    if base_url.contains(":1337") {
+        return "Jan".to_string();
+    }
     match configured_server.map(|s| s.to_ascii_lowercase()).as_deref() {
         Some("ollama") => "Ollama".to_string(),
         Some("lmstudio") => "LM Studio".to_string(),
         Some("llamacpp") => "llama.cpp".to_string(),
         Some("openai-compatible") => "Local AI".to_string(),
-        _ => {
-            if base_url.contains(":11434") {
-                "Ollama".to_string()
-            } else if base_url.contains(":1234") {
-                "LM Studio".to_string()
-            } else if base_url.contains(":8080") {
-                "llama.cpp".to_string()
-            } else {
-                default_label.to_string()
-            }
-        }
+        _ => default_label.to_string(),
     }
 }
 
-pub(crate) fn probe_local_ai() -> LocalAiProbeOutcome {
-    let cfg = read_local_ai_file_config();
-    if cfg.enabled == Some(false) {
-        return LocalAiProbeOutcome::Offline;
+pub(crate) fn server_key_for_label(label: &str) -> String {
+    match label.to_ascii_lowercase().as_str() {
+        "ollama" => "ollama".to_string(),
+        "lm studio" | "lmstudio" => "lmstudio".to_string(),
+        "llama.cpp" | "llamacpp" => "llamacpp".to_string(),
+        _ => "openai-compatible".to_string(),
     }
+}
 
+pub(crate) fn discover_local_ai_catalog() -> LocalAiCatalog {
+    let cfg = read_local_ai_file_config();
+    let mut candidates = Vec::new();
     if let Some(url) = cfg.url.as_deref() {
-        let candidates = vec![ProbeCandidateSpec {
+        candidates.push(ProbeCandidateSpec {
             label: infer_server_label(cfg.server.as_deref(), url, "Local AI"),
             base_url: url.to_string(),
             default_port: 11434,
-        }];
-        return probe_local_ai_with_candidates(
-            &candidates,
-            cfg.model.as_deref(),
-            cfg.server.as_deref(),
-        );
+        });
     }
+    candidates.extend(default_candidates());
 
-    let mut candidates = default_candidates();
     match cfg
         .server
         .as_deref()
@@ -295,65 +405,86 @@ pub(crate) fn probe_local_ai() -> LocalAiProbeOutcome {
         Some("llamacpp") => {
             candidates.sort_by_key(|c| u8::from(c.default_port != 8080));
         }
-        Some("ollama") | Some("auto") | None => {}
-        Some(_) => {}
+        Some("ollama") => {
+            candidates.sort_by_key(|c| u8::from(c.default_port != 11434));
+        }
+        _ => {}
     }
 
-    probe_local_ai_with_candidates(&candidates, cfg.model.as_deref(), cfg.server.as_deref())
+    let mut catalog = discover_local_ai_catalog_with_candidates(
+        &candidates,
+        cfg.model.as_deref(),
+        cfg.server.as_deref(),
+    );
+
+    // Also include Ollama models pulled on disk even if `ollama serve` is not running yet.
+    let disk_models = discover_ollama_disk_models();
+    for model in disk_models {
+        let already_listed = catalog
+            .models
+            .iter()
+            .any(|m| m.server_key == "ollama" && m.model.eq_ignore_ascii_case(&model));
+        if !already_listed {
+            catalog.models.push(LocalAiModelEntry {
+                model,
+                server_label: "Ollama".to_string(),
+                server_key: "ollama".to_string(),
+                base_url: "http://127.0.0.1:11434/v1".to_string(),
+                running: false,
+            });
+        }
+    }
+
+    catalog
 }
 
-pub(crate) fn probe_local_ai_with_candidates(
-    candidates: &[ProbeCandidateSpec],
-    preferred_model: Option<&str>,
+pub(crate) fn probe_local_ai() -> LocalAiProbeOutcome {
+    let catalog = discover_local_ai_catalog();
+    if let Some(ep) = catalog.active {
+        return LocalAiProbeOutcome::Ready(ep);
+    }
+    if let Some((label, base_url)) = catalog.server_without_models {
+        return LocalAiProbeOutcome::ServerWithoutModels { label, base_url };
+    }
+    LocalAiProbeOutcome::Offline
+}
+
+struct SingleCandidateProbe {
+    label: String,
+    server_key: String,
+    base_url: String,
+    addr: SocketAddr,
+    responded: bool,
+    models: Vec<String>,
+}
+
+fn probe_single_candidate(
+    candidate: &ProbeCandidateSpec,
     configured_server: Option<&str>,
-) -> LocalAiProbeOutcome {
-    let mut server_without_models: Option<(String, String)> = None;
+) -> Option<SingleCandidateProbe> {
+    let (addr, host_header, normalized_url) =
+        resolve_loopback_http_url(&candidate.base_url).ok()?;
+    let label = infer_server_label(configured_server, &normalized_url, &candidate.label);
+    let server_key = server_key_for_label(&label);
+    let base_path = base_path_from_url(&normalized_url);
+    let models_path = format!("{base_path}/models");
+    let is_ollama_port = addr.port() == 11434 || server_key == "ollama";
+    let is_lmstudio_port = addr.port() == 1234 || server_key == "lmstudio";
 
-    for candidate in candidates {
-        let Ok((addr, host_header, normalized_url)) =
-            resolve_loopback_http_url(&candidate.base_url)
-        else {
-            continue;
-        };
-        let label = infer_server_label(configured_server, &normalized_url, &candidate.label);
-        let base_path = base_path_from_url(&normalized_url);
-        let models_path = format!("{base_path}/models");
+    let mut responded = false;
+    let mut models = Vec::new();
 
-        match http_get_json(
-            &addr,
-            &host_header,
-            &models_path,
-            PROBE_CONNECT_TIMEOUT,
-            PROBE_READ_TIMEOUT,
-        ) {
-            Ok((status, body)) if (200..300).contains(&status) => {
-                let mut models = parse_v1_models_list(&body);
-                if models.is_empty() && addr.port() == 11434 {
-                    if let Ok((tag_status, tag_body)) = http_get_json(
-                        &addr,
-                        &host_header,
-                        "/api/tags",
-                        PROBE_CONNECT_TIMEOUT,
-                        PROBE_READ_TIMEOUT,
-                    ) {
-                        if (200..300).contains(&tag_status) {
-                            models = parse_ollama_tags_list(&tag_body);
-                        }
-                    }
-                }
-                if let Some(model) = pick_best_model(&models, preferred_model) {
-                    return LocalAiProbeOutcome::Ready(LocalAiEndpoint {
-                        label,
-                        base_url: normalized_url,
-                        addr,
-                        model,
-                    });
-                }
-                if server_without_models.is_none() {
-                    server_without_models = Some((label, normalized_url));
-                }
-            }
-            Ok((status, _)) if status >= 400 && addr.port() == 11434 => {
+    match http_get_json(
+        &addr,
+        &host_header,
+        &models_path,
+        PROBE_CONNECT_TIMEOUT,
+        PROBE_READ_TIMEOUT,
+    ) {
+        Ok((status, body)) if (200..300).contains(&status) => {
+            responded = true;
+            models = parse_v1_models_list(&body);
+            if models.is_empty() && is_ollama_port {
                 if let Ok((tag_status, tag_body)) = http_get_json(
                     &addr,
                     &host_header,
@@ -362,29 +493,255 @@ pub(crate) fn probe_local_ai_with_candidates(
                     PROBE_READ_TIMEOUT,
                 ) {
                     if (200..300).contains(&tag_status) {
-                        let models = parse_ollama_tags_list(&tag_body);
-                        if let Some(model) = pick_best_model(&models, preferred_model) {
-                            return LocalAiProbeOutcome::Ready(LocalAiEndpoint {
-                                label,
-                                base_url: normalized_url,
-                                addr,
-                                model,
-                            });
-                        }
-                        if server_without_models.is_none() {
-                            server_without_models = Some((label, normalized_url));
+                        models = parse_ollama_tags_list(&tag_body);
+                    }
+                }
+            }
+            if is_lmstudio_port {
+                if let Ok((v0_status, v0_body)) = http_get_json(
+                    &addr,
+                    &host_header,
+                    "/api/v0/models",
+                    PROBE_CONNECT_TIMEOUT,
+                    PROBE_READ_TIMEOUT,
+                ) {
+                    if (200..300).contains(&v0_status) {
+                        let prioritized = parse_lmstudio_v0_models(&v0_body);
+                        if !prioritized.is_empty() {
+                            let mut merged = prioritized;
+                            for m in models {
+                                if !merged.iter().any(|p| p.eq_ignore_ascii_case(&m)) {
+                                    merged.push(m);
+                                }
+                            }
+                            models = merged;
                         }
                     }
                 }
             }
-            _ => {}
+        }
+        Ok((status, _)) if status >= 400 && is_ollama_port => {
+            if let Ok((tag_status, tag_body)) = http_get_json(
+                &addr,
+                &host_header,
+                "/api/tags",
+                PROBE_CONNECT_TIMEOUT,
+                PROBE_READ_TIMEOUT,
+            ) {
+                if (200..300).contains(&tag_status) {
+                    responded = true;
+                    models = parse_ollama_tags_list(&tag_body);
+                }
+            }
+        }
+        _ => {}
+    }
+
+    Some(SingleCandidateProbe {
+        label,
+        server_key,
+        base_url: normalized_url,
+        addr,
+        responded,
+        models,
+    })
+}
+
+pub(crate) fn discover_local_ai_catalog_with_candidates(
+    candidates: &[ProbeCandidateSpec],
+    preferred_model: Option<&str>,
+    configured_server: Option<&str>,
+) -> LocalAiCatalog {
+    // Deduplicate by resolved (SocketAddr, base_path) preserving priority order.
+    let mut seen_addrs: HashSet<(SocketAddr, String)> = HashSet::new();
+    let mut unique_candidates: Vec<&ProbeCandidateSpec> = Vec::new();
+    for candidate in candidates {
+        let Ok((addr, _, normalized)) = resolve_loopback_http_url(&candidate.base_url) else {
+            continue;
+        };
+        let key = (addr, base_path_from_url(&normalized));
+        if seen_addrs.insert(key) {
+            unique_candidates.push(candidate);
         }
     }
 
-    match server_without_models {
-        Some((label, base_url)) => LocalAiProbeOutcome::ServerWithoutModels { label, base_url },
-        None => LocalAiProbeOutcome::Offline,
+    // Probe all local loopback endpoints in parallel so closed Windows ports never block live ones.
+    let probes: Vec<Option<SingleCandidateProbe>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = unique_candidates
+            .iter()
+            .map(|candidate| {
+                scope.spawn(move || probe_single_candidate(candidate, configured_server))
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().ok().flatten())
+            .collect()
+    });
+
+    let mut catalog = LocalAiCatalog::default();
+    let mut seen_models: HashSet<(String, String)> = HashSet::new();
+    let mut seen_summary_ports: HashSet<(String, u16)> = HashSet::new();
+    let mut ready_endpoints: Vec<(SingleCandidateProbe, String)> = Vec::new();
+
+    for probe in probes.into_iter().flatten() {
+        if probe.responded {
+            let port_key = (probe.server_key.clone(), probe.addr.port());
+            if seen_summary_ports.insert(port_key) {
+                catalog.probed_summary.push(format!(
+                    "{} :{} ({} modelo{})",
+                    probe.label,
+                    probe.addr.port(),
+                    probe.models.len(),
+                    if probe.models.len() == 1 { "" } else { "s" }
+                ));
+            }
+            if let Some(best) = pick_best_model(&probe.models, preferred_model) {
+                for model in &probe.models {
+                    let dedup_key = (probe.server_key.clone(), model.to_ascii_lowercase());
+                    if seen_models.insert(dedup_key) {
+                        catalog.models.push(LocalAiModelEntry {
+                            model: model.clone(),
+                            server_label: probe.label.clone(),
+                            server_key: probe.server_key.clone(),
+                            base_url: probe.base_url.clone(),
+                            running: true,
+                        });
+                    }
+                }
+                ready_endpoints.push((probe, best));
+            } else if catalog.server_without_models.is_none() {
+                catalog.server_without_models = Some((probe.label, probe.base_url));
+            }
+        }
     }
+
+    // Prefer an endpoint that directly hosts the user's preferred_model if specified.
+    let chosen = if let Some(pref) = preferred_model.map(str::trim).filter(|s| !s.is_empty()) {
+        ready_endpoints
+            .iter()
+            .position(|(p, _)| p.models.iter().any(|m| m.eq_ignore_ascii_case(pref)))
+            .map(|idx| ready_endpoints.remove(idx))
+            .or_else(|| {
+                if !ready_endpoints.is_empty() {
+                    Some(ready_endpoints.remove(0))
+                } else {
+                    None
+                }
+            })
+    } else if !ready_endpoints.is_empty() {
+        Some(ready_endpoints.remove(0))
+    } else {
+        None
+    };
+
+    if let Some((probe, model)) = chosen {
+        catalog.active = Some(LocalAiEndpoint {
+            label: probe.label,
+            base_url: probe.base_url,
+            addr: probe.addr,
+            model,
+        });
+    }
+
+    catalog
+}
+
+#[cfg(test)]
+pub(crate) fn probe_local_ai_with_candidates(
+    candidates: &[ProbeCandidateSpec],
+    preferred_model: Option<&str>,
+    configured_server: Option<&str>,
+) -> LocalAiProbeOutcome {
+    let catalog =
+        discover_local_ai_catalog_with_candidates(candidates, preferred_model, configured_server);
+    if let Some(ep) = catalog.active {
+        return LocalAiProbeOutcome::Ready(ep);
+    }
+    if let Some((label, base_url)) = catalog.server_without_models {
+        return LocalAiProbeOutcome::ServerWithoutModels { label, base_url };
+    }
+    LocalAiProbeOutcome::Offline
+}
+
+pub(crate) fn discover_ollama_disk_models() -> Vec<String> {
+    let mut roots = Vec::new();
+    if let Some(custom) = std::env::var_os("OLLAMA_MODELS").filter(|v| !v.is_empty()) {
+        roots.push(PathBuf::from(custom).join("manifests"));
+    }
+    if let Some(home) = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .filter(|v| !v.is_empty())
+    {
+        roots.push(
+            PathBuf::from(home)
+                .join(".ollama")
+                .join("models")
+                .join("manifests"),
+        );
+    }
+    let mut models = Vec::new();
+    for root in roots {
+        for model in discover_ollama_disk_models_in(&root) {
+            if !models
+                .iter()
+                .any(|m: &String| m.eq_ignore_ascii_case(&model))
+            {
+                models.push(model);
+            }
+        }
+    }
+    models
+}
+
+pub(crate) fn discover_ollama_disk_models_in(manifests_root: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let Ok(registries) = std::fs::read_dir(manifests_root) else {
+        return out;
+    };
+    for reg in registries.flatten() {
+        let reg_path = reg.path();
+        if !reg_path.is_dir() {
+            continue;
+        }
+        let Ok(namespaces) = std::fs::read_dir(&reg_path) else {
+            continue;
+        };
+        for ns in namespaces.flatten() {
+            let ns_path = ns.path();
+            if !ns_path.is_dir() {
+                continue;
+            }
+            let ns_name = ns.file_name().to_string_lossy().into_owned();
+            let Ok(repos) = std::fs::read_dir(&ns_path) else {
+                continue;
+            };
+            for repo in repos.flatten() {
+                let repo_path = repo.path();
+                if !repo_path.is_dir() {
+                    continue;
+                }
+                let repo_name = repo.file_name().to_string_lossy().into_owned();
+                let Ok(tags) = std::fs::read_dir(&repo_path) else {
+                    continue;
+                };
+                for tag in tags.flatten() {
+                    if !tag.path().is_file() {
+                        continue;
+                    }
+                    let tag_name = tag.file_name().to_string_lossy().into_owned();
+                    let full = if ns_name == "library" {
+                        format!("{repo_name}:{tag_name}")
+                    } else {
+                        format!("{ns_name}/{repo_name}:{tag_name}")
+                    };
+                    out.push(full);
+                }
+            }
+        }
+    }
+    out.sort();
+    out
 }
 
 pub(crate) fn pick_best_model(models: &[String], preferred: Option<&str>) -> Option<String> {
@@ -393,6 +750,13 @@ pub(crate) fn pick_best_model(models: &[String], preferred: Option<&str>) -> Opt
     }
     if let Some(pref) = preferred.map(str::trim).filter(|s| !s.is_empty()) {
         if let Some(found) = models.iter().find(|m| m.eq_ignore_ascii_case(pref)) {
+            return Some(found.clone());
+        }
+        let pref_base = pref.strip_suffix(":latest").unwrap_or(pref);
+        if let Some(found) = models.iter().find(|m| {
+            let m_base = m.strip_suffix(":latest").unwrap_or(m.as_str());
+            m_base.eq_ignore_ascii_case(pref_base)
+        }) {
             return Some(found.clone());
         }
     }
@@ -409,19 +773,58 @@ fn parse_v1_models_list(body: &[u8]) -> Vec<String> {
     let Ok(json) = serde_json::from_slice::<serde_json::Value>(body) else {
         return Vec::new();
     };
-    let Some(items) = json.get("data").and_then(|d| d.as_array()) else {
+    let items = json
+        .get("data")
+        .and_then(|d| d.as_array())
+        .or_else(|| json.get("models").and_then(|d| d.as_array()))
+        .or_else(|| json.as_array());
+    let Some(items) = items else {
         return Vec::new();
     };
     items
         .iter()
         .filter_map(|item| {
             item.get("id")
+                .or_else(|| item.get("name"))
+                .or_else(|| item.get("model"))
                 .and_then(|v| v.as_str())
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .map(ToOwned::to_owned)
         })
         .collect()
+}
+
+fn parse_lmstudio_v0_models(body: &[u8]) -> Vec<String> {
+    let Ok(json) = serde_json::from_slice::<serde_json::Value>(body) else {
+        return Vec::new();
+    };
+    let Some(items) = json.get("data").and_then(|d| d.as_array()) else {
+        return Vec::new();
+    };
+    let mut loaded = Vec::new();
+    let mut others = Vec::new();
+    for item in items {
+        let Some(id) = item
+            .get("id")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        let is_loaded = item
+            .get("state")
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| s.eq_ignore_ascii_case("loaded"));
+        if is_loaded {
+            loaded.push(id.to_string());
+        } else {
+            others.push(id.to_string());
+        }
+    }
+    loaded.extend(others);
+    loaded
 }
 
 fn parse_ollama_tags_list(body: &[u8]) -> Vec<String> {
@@ -435,6 +838,7 @@ fn parse_ollama_tags_list(body: &[u8]) -> Vec<String> {
         .iter()
         .filter_map(|item| {
             item.get("name")
+                .or_else(|| item.get("model"))
                 .and_then(|v| v.as_str())
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
@@ -657,6 +1061,9 @@ fn http_exchange(
             Ok(n) => {
                 let remaining = MAX_HTTP_RESPONSE_BYTES - raw.len();
                 raw.extend_from_slice(&buf[..n.min(remaining)]);
+                if http_response_is_complete(&raw) {
+                    break;
+                }
             }
             Err(err)
                 if matches!(
@@ -674,6 +1081,31 @@ fn http_exchange(
     }
 
     decode_http_response(&raw)
+}
+
+fn http_response_is_complete(raw: &[u8]) -> bool {
+    let Some(header_end) = raw.windows(4).position(|w| w == b"\r\n\r\n") else {
+        return false;
+    };
+    let headers_str = String::from_utf8_lossy(&raw[..header_end]);
+    let body = &raw[header_end + 4..];
+    let mut is_chunked = false;
+    let mut content_length: Option<usize> = None;
+    for line in headers_str.lines().skip(1) {
+        let lower = line.to_ascii_lowercase();
+        if lower.starts_with("transfer-encoding:") && lower.contains("chunked") {
+            is_chunked = true;
+        } else if let Some(val) = lower.strip_prefix("content-length:") {
+            content_length = val.trim().parse::<usize>().ok();
+        }
+    }
+    if is_chunked {
+        return body.starts_with(b"0\r\n\r\n") || body.windows(7).any(|w| w == b"\r\n0\r\n\r\n");
+    }
+    if let Some(len) = content_length {
+        return body.len() >= len;
+    }
+    false
 }
 
 pub(crate) fn decode_http_response(raw: &[u8]) -> Result<(u16, Vec<u8>), String> {
@@ -782,11 +1214,18 @@ mod tests {
 
     #[test]
     fn probes_empty_vs_populated_servers_and_skips_embedding_models() {
-        let (empty_addr, h_empty) = spawn_mock_http(vec![(
-            "200 OK",
-            vec![("Content-Type", "application/json")],
-            r#"{"data":[]}"#.to_string(),
-        )]);
+        let (empty_addr, h_empty) = spawn_mock_http(vec![
+            (
+                "200 OK",
+                vec![("Content-Type", "application/json")],
+                r#"{"data":[]}"#.to_string(),
+            ),
+            (
+                "200 OK",
+                vec![("Content-Type", "application/json")],
+                r#"{"models":[]}"#.to_string(),
+            ),
+        ]);
         let only_empty = vec![ProbeCandidateSpec {
             label: "Ollama".to_string(),
             base_url: format!("http://{empty_addr}/v1"),
@@ -799,16 +1238,31 @@ mod tests {
         ));
         h_empty.join().unwrap();
 
-        let (empty2_addr, h_e2) = spawn_mock_http(vec![(
-            "200 OK",
-            vec![("Content-Type", "application/json")],
-            r#"{"data":[]}"#.to_string(),
-        )]);
-        let (pop_addr, h_pop) = spawn_mock_http(vec![(
-            "200 OK",
-            vec![("Content-Type", "application/json")],
-            r#"{"data":[{"id":"nomic-embed-text:latest"},{"id":"qwen2.5-coder:7b"}]}"#.to_string(),
-        )]);
+        let (empty2_addr, h_e2) = spawn_mock_http(vec![
+            (
+                "200 OK",
+                vec![("Content-Type", "application/json")],
+                r#"{"data":[]}"#.to_string(),
+            ),
+            (
+                "200 OK",
+                vec![("Content-Type", "application/json")],
+                r#"{"models":[]}"#.to_string(),
+            ),
+        ]);
+        let (pop_addr, h_pop) = spawn_mock_http(vec![
+            (
+                "200 OK",
+                vec![("Content-Type", "application/json")],
+                r#"{"data":[{"id":"nomic-embed-text:latest"},{"id":"qwen2.5-coder:7b"}]}"#
+                    .to_string(),
+            ),
+            (
+                "404 Not Found",
+                vec![("Content-Type", "application/json")],
+                r#"{"error":"not found"}"#.to_string(),
+            ),
+        ]);
         let candidates = vec![
             ProbeCandidateSpec {
                 label: "Ollama".to_string(),
@@ -821,14 +1275,74 @@ mod tests {
                 default_port: pop_addr.port(),
             },
         ];
-        match probe_local_ai_with_candidates(&candidates, None, None) {
-            LocalAiProbeOutcome::Ready(ep) => {
-                assert_eq!(ep.model, "qwen2.5-coder:7b");
-            }
-            other => panic!("expected Ready endpoint, got {other:?}"),
-        }
+        let catalog = discover_local_ai_catalog_with_candidates(&candidates, None, None);
+        assert_eq!(catalog.models.len(), 2);
+        assert_eq!(
+            catalog.active.as_ref().map(|ep| ep.model.as_str()),
+            Some("qwen2.5-coder:7b")
+        );
         h_e2.join().unwrap();
         h_pop.join().unwrap();
+    }
+
+    #[test]
+    fn normalizes_loopback_env_urls_and_rejects_remote_hosts() {
+        assert_eq!(
+            normalize_loopback_env_url("0.0.0.0:11434", 11434).as_deref(),
+            Some("http://127.0.0.1:11434/v1")
+        );
+        assert_eq!(
+            normalize_loopback_env_url(":11435", 11434).as_deref(),
+            Some("http://127.0.0.1:11435/v1")
+        );
+        assert_eq!(
+            normalize_loopback_env_url("http://127.0.0.1:1234", 1234).as_deref(),
+            Some("http://127.0.0.1:1234/v1")
+        );
+        assert!(normalize_loopback_env_url("http://192.168.1.20:11434", 11434).is_none());
+        assert!(normalize_loopback_env_url("https://api.openai.com/v1", 1234).is_none());
+    }
+
+    #[test]
+    fn detects_complete_http_responses_without_waiting_for_eof() {
+        assert!(http_response_is_complete(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\n{\"a\""
+        ));
+        assert!(!http_response_is_complete(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n{\"a\""
+        ));
+        assert!(http_response_is_complete(
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n\r\n"
+        ));
+    }
+
+    #[test]
+    fn discovers_ollama_models_from_disk_manifests() {
+        let base =
+            std::env::temp_dir().join(format!("velm-ollama-manifests-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let llama_dir = base
+            .join("registry.ollama.ai")
+            .join("library")
+            .join("llama3.2");
+        let qwen_dir = base
+            .join("registry.ollama.ai")
+            .join("library")
+            .join("qwen2.5-coder");
+        std::fs::create_dir_all(&llama_dir).unwrap();
+        std::fs::create_dir_all(&qwen_dir).unwrap();
+        std::fs::write(llama_dir.join("latest"), "{}").unwrap();
+        std::fs::write(qwen_dir.join("7b"), "{}").unwrap();
+
+        let models = discover_ollama_disk_models_in(&base);
+        let _ = std::fs::remove_dir_all(&base);
+        assert_eq!(
+            models,
+            vec![
+                "llama3.2:latest".to_string(),
+                "qwen2.5-coder:7b".to_string()
+            ]
+        );
     }
 
     #[test]

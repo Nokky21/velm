@@ -122,8 +122,11 @@ pub(super) fn run_swarm_command(args: &[String]) -> io::Result<i32> {
         }
     };
 
-    let resolved_cli = resolve_agent_cli(&plan.cli);
-    print_consumption_warning(&plan, resolved_cli.as_deref());
+    let resolved = resolve_agent_cli(&plan.cli);
+    print_consumption_warning(&plan, resolved.command.as_deref());
+    if let Some(note) = resolved.note.as_deref() {
+        println!("ℹ {note}\n");
+    }
 
     if !plan.assume_yes {
         let mut stdin = io::stdin().lock();
@@ -142,7 +145,7 @@ pub(super) fn run_swarm_command(args: &[String]) -> io::Result<i32> {
         }
     }
 
-    launch_swarm(&plan, resolved_cli.as_deref())
+    launch_swarm(&plan, resolved.command.as_deref())
 }
 
 pub(crate) fn parse_swarm_args(args: &[String]) -> Result<SwarmPlan, String> {
@@ -232,8 +235,8 @@ pub(crate) fn parse_swarm_args(args: &[String]) -> Result<SwarmPlan, String> {
 }
 
 pub(crate) fn format_consumption_summary(plan: &SwarmPlan, resolved_cli: Option<&str>) -> String {
-    let cli_label = resolved_cli.unwrap_or("shell manual (sin CLI de agente en PATH)");
-    let is_local_free = cli_label.starts_with("ollama") || cli_label.starts_with("lms");
+    let cli_label = resolved_cli.unwrap_or("shell listo (sin CLI de agente instalado)");
+    let is_local_free = cli_label.contains("ollama") || cli_label.starts_with("lms");
     let cost_note = if is_local_free {
         "Modelo local ($0 API, pero mayor uso de RAM/GPU/CPU en paralelo)"
     } else {
@@ -278,7 +281,7 @@ fn launch_swarm(plan: &SwarmPlan, resolved_cli: Option<&str>) -> io::Result<i32>
     let short_goal: String = plan.goal.chars().take(24).collect();
     let ws_label = format!("{SWARM_PREFIX}: {short_goal}");
 
-    let created = super::send_request(&Request {
+    let created = match super::send_request(&Request {
         id: "cli:swarm:workspace-create".into(),
         method: Method::WorkspaceCreate(WorkspaceCreateParams {
             source_workspace_id: None,
@@ -287,7 +290,17 @@ fn launch_swarm(plan: &SwarmPlan, resolved_cli: Option<&str>) -> io::Result<i32>
             label: Some(ws_label.clone()),
             env: HashMap::new(),
         }),
-    })?;
+    }) {
+        Ok(resp) => resp,
+        Err(err) => {
+            if !super::server_not_running_was_reported(&err) {
+                eprintln!(
+                    "No se pudo conectar al servidor de velm ({err}). Abre primero `velm` y lanza el enjambre con Ctrl+O → [s] o Ctrl+K → enjambre."
+                );
+            }
+            return Ok(1);
+        }
+    };
 
     if created.get("error").is_some() {
         eprintln!("No se pudo crear el workspace de enjambre (¿está velm abierto?): {created}");
@@ -362,6 +375,9 @@ fn launch_swarm(plan: &SwarmPlan, resolved_cli: Option<&str>) -> io::Result<i32>
                 }),
             });
 
+            #[cfg(windows)]
+            std::thread::sleep(std::time::Duration::from_millis(220));
+
             let worker_cmd =
                 build_worker_launch_command(role_name, role_desc, &plan.goal, resolved_cli);
             let _ = super::send_request(&Request {
@@ -378,6 +394,9 @@ fn launch_swarm(plan: &SwarmPlan, resolved_cli: Option<&str>) -> io::Result<i32>
         }
     }
 
+    #[cfg(windows)]
+    std::thread::sleep(std::time::Duration::from_millis(180));
+
     let orch_cmd = build_orchestrator_launch_command(&plan.goal, &worker_panes, resolved_cli);
     let _ = super::send_request(&Request {
         id: "cli:swarm:start-orch".into(),
@@ -388,7 +407,8 @@ fn launch_swarm(plan: &SwarmPlan, resolved_cli: Option<&str>) -> io::Result<i32>
         }),
     });
 
-    if plan.open_tokens && binary_in_path("term-claude") {
+    if plan.open_tokens && crate::integration::resolve_agent_executable(&["term-claude"]).is_some()
+    {
         if let Ok(tab_res) = super::send_request(&Request {
             id: "cli:swarm:tokens-tab".into(),
             method: Method::TabCreate(TabCreateParams {
@@ -502,23 +522,24 @@ fn run_swarm_stop() -> io::Result<i32> {
     Ok(0)
 }
 
-fn build_worker_launch_command(
+pub(crate) fn build_worker_launch_command(
     role_name: &str,
     role_desc: &str,
     goal: &str,
     resolved_cli: Option<&str>,
 ) -> String {
+    // Use `;` instead of `&&` so the command runs cleanly in Windows PowerShell 5.1, pwsh 7, bash, and zsh.
     let banner = format!(
         "echo \"[velm swarm · worker: {role_name}] {role_desc} | Objetivo: {}\"",
         sanitize_for_echo(goal)
     );
     match resolved_cli {
-        Some(cli) => format!("{banner} && {cli}"),
+        Some(cli) => format!("{banner} ; {cli}"),
         None => banner,
     }
 }
 
-fn build_orchestrator_launch_command(
+pub(crate) fn build_orchestrator_launch_command(
     goal: &str,
     workers: &[(String, String, PathBuf)],
     resolved_cli: Option<&str>,
@@ -533,7 +554,7 @@ fn build_orchestrator_launch_command(
         sanitize_for_echo(goal)
     );
     match resolved_cli {
-        Some(cli) => format!("{banner} && {cli}"),
+        Some(cli) => format!("{banner} ; {cli}"),
         None => banner,
     }
 }
@@ -575,50 +596,137 @@ fn create_swarm_worktree(repo_dir: &Path, role: &str, stamp: u64) -> Option<Path
     status.success().then_some(dest)
 }
 
-fn resolve_agent_cli(requested: &str) -> Option<String> {
-    let trimmed = requested.trim();
-    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("auto") {
-        for (bin, cmd) in [
-            ("agy", "agy"),
-            ("antigravity", "antigravity"),
-            ("claude", "claude"),
-            ("codex", "codex"),
-            ("opencode", "opencode"),
-            ("ollama", "ollama run llama3.2"),
-        ] {
-            if binary_in_path(bin) {
-                return Some(cmd.to_string());
-            }
-        }
-        return None;
-    }
-    if trimmed.eq_ignore_ascii_case("none") || trimmed.eq_ignore_ascii_case("shell") {
-        return None;
-    }
-    if trimmed.eq_ignore_ascii_case("ollama") {
-        return Some("ollama run llama3.2".to_string());
-    }
-    Some(trimmed.to_string())
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ResolvedSwarmCli {
+    command: Option<String>,
+    note: Option<String>,
 }
 
-fn binary_in_path(name: &str) -> bool {
-    let Some(path_var) = std::env::var_os("PATH") else {
-        return false;
-    };
-    for dir in std::env::split_paths(&path_var) {
-        if dir.join(name).is_file() {
-            return true;
-        }
-        #[cfg(windows)]
-        {
-            for ext in [".exe", ".cmd", ".bat"] {
-                if dir.join(format!("{name}{ext}")).is_file() {
-                    return true;
-                }
-            }
+fn resolve_ollama_run_command() -> Option<String> {
+    let exe = crate::integration::resolve_agent_executable(&["ollama"])?;
+    let cfg = crate::client::local_ai_http::read_local_ai_file_config();
+    let catalog = crate::client::local_ai_http::discover_local_ai_catalog();
+    let ollama_models: Vec<String> = catalog
+        .models
+        .iter()
+        .filter(|m| m.server_key == "ollama")
+        .map(|m| m.model.clone())
+        .collect();
+    if ollama_models.is_empty() {
+        return None;
+    }
+    let chosen =
+        crate::client::local_ai_http::pick_best_model(&ollama_models, cfg.model.as_deref())
+            .unwrap_or_else(|| ollama_models[0].clone());
+    if !catalog
+        .models
+        .iter()
+        .any(|m| m.server_key == "ollama" && m.running)
+    {
+        let _ = crate::client::inline_ai::try_spawn_background_ollama();
+    }
+    Some(crate::integration::shell_quote_command(
+        &exe,
+        &["run", &chosen],
+    ))
+}
+
+fn resolve_any_available_cli() -> Option<(String, &'static str)> {
+    for (cmds, label) in [
+        (&["agy", "antigravity-cli"][..], "Antigravity (agy)"),
+        (&["claude"][..], "Claude Code"),
+        (&["opencode"][..], "OpenCode"),
+        (&["codex"][..], "Codex CLI"),
+    ] {
+        if let Some(exe) = crate::integration::resolve_agent_executable(cmds) {
+            return Some((crate::integration::shell_quote_command(&exe, &[]), label));
         }
     }
-    false
+    if let Some(ollama_cmd) = resolve_ollama_run_command() {
+        return Some((ollama_cmd, "Ollama local"));
+    }
+    None
+}
+
+fn resolve_agent_cli(requested: &str) -> ResolvedSwarmCli {
+    let trimmed = requested.trim();
+    if trimmed.eq_ignore_ascii_case("none") || trimmed.eq_ignore_ascii_case("shell") {
+        return ResolvedSwarmCli {
+            command: None,
+            note: None,
+        };
+    }
+
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("auto") {
+        if let Some((cmd, _)) = resolve_any_available_cli() {
+            return ResolvedSwarmCli {
+                command: Some(cmd),
+                note: None,
+            };
+        }
+        return ResolvedSwarmCli {
+            command: None,
+            note: Some(
+                "No se encontró ningún CLI de agente (agy, claude, opencode, codex ni modelos en ollama). Se abrirán paneles listos para lanzar tu agente manualmente."
+                    .to_string(),
+            ),
+        };
+    }
+
+    let lower = trimmed.to_ascii_lowercase();
+    if lower == "ollama" {
+        if let Some(cmd) = resolve_ollama_run_command() {
+            return ResolvedSwarmCli {
+                command: Some(cmd),
+                note: None,
+            };
+        }
+        return ResolvedSwarmCli {
+            command: None,
+            note: Some(
+                "Ollama no tiene modelos descargados o no está instalado (`ollama pull llama3.2`). Se abrirán paneles listos."
+                    .to_string(),
+            ),
+        };
+    }
+
+    let lookup: Option<(&[&str], &str)> = match lower.as_str() {
+        "agy" | "antigravity" | "antigravity-cli" => {
+            Some((&["agy", "antigravity-cli"], "Antigravity (agy)"))
+        }
+        "claude" | "claude-code" => Some((&["claude"], "Claude Code")),
+        "codex" => Some((&["codex"], "Codex CLI")),
+        "opencode" => Some((&["opencode"], "OpenCode")),
+        _ => None,
+    };
+
+    if let Some((cmds, label)) = lookup {
+        if let Some(exe) = crate::integration::resolve_agent_executable(cmds) {
+            return ResolvedSwarmCli {
+                command: Some(crate::integration::shell_quote_command(&exe, &[])),
+                note: None,
+            };
+        }
+        if let Some((fallback_cmd, fallback_label)) = resolve_any_available_cli() {
+            return ResolvedSwarmCli {
+                command: Some(fallback_cmd),
+                note: Some(format!(
+                    "No se encontró el CLI `{trimmed}` ({label}) instalado en este equipo; usando {fallback_label} en su lugar."
+                )),
+            };
+        }
+        return ResolvedSwarmCli {
+            command: None,
+            note: Some(format!(
+                "No se encontró el CLI `{trimmed}` ({label}) en este equipo. Se abrirán los paneles del enjambre listos para que ejecutes tu agente o `velm connect {trimmed}`."
+            )),
+        };
+    }
+
+    ResolvedSwarmCli {
+        command: Some(trimmed.to_string()),
+        note: None,
+    }
 }
 
 fn print_help() {
@@ -635,7 +743,9 @@ fn print_help() {
     println!(
         "  --agents, -n <2|3|4>                  Total de agentes en paralelo (por defecto: 2)"
     );
-    println!("  --cli <auto|agy|claude|codex|ollama>  Agente CLI a usar (por defecto: auto)");
+    println!(
+        "  --cli <auto|agy|claude|codex|opencode|ollama>  Agente CLI a usar (por defecto: auto)"
+    );
     println!(
         "  --worktrees / --no-worktrees          Aislar workers en Git worktrees (por defecto: ON)"
     );
@@ -674,6 +784,26 @@ mod tests {
     fn parse_swarm_args_rejects_out_of_range_agents() {
         let err = parse_swarm_args(&["--agents".into(), "9".into()]).unwrap_err();
         assert!(err.contains("entre 2 y 4"));
+    }
+
+    #[test]
+    fn launch_commands_use_powershell_51_compatible_separator() {
+        let worker = build_worker_launch_command(
+            "implementador",
+            "Implementa cambios",
+            "Añadir tests",
+            Some("claude"),
+        );
+        assert!(worker.contains(" ; claude"));
+        assert!(!worker.contains("&&"));
+
+        let orch = build_orchestrator_launch_command(
+            "Añadir tests",
+            &[("implementador".into(), "pane_2".into(), PathBuf::from("."))],
+            Some("ollama run qwen2.5-coder:7b"),
+        );
+        assert!(orch.contains(" ; ollama run qwen2.5-coder:7b"));
+        assert!(!orch.contains("&&"));
     }
 
     #[test]

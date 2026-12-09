@@ -270,17 +270,33 @@ fn render_top_bar_actions(
 ) {
     use crate::client::inline_ai::InlineAiPillTone;
 
-    let (ai_pill, ai_tone) = inline_ai.top_bar_pill(live_telemetry);
+    let (mut ai_pill, ai_tone) = inline_ai.top_bar_pill(live_telemetry);
     let tokens_pill = live_telemetry.top_bar_tokens_pill();
+    let available = right_edge.saturating_sub(min_x);
+    let guide_label = " ? guía ".to_string();
+    let orch_label = " ⬡ orquestador ".to_string();
+    let core_needed = display_width(&guide_label)
+        .saturating_add(1)
+        .saturating_add(display_width(&orch_label))
+        .saturating_add(1)
+        .saturating_add(display_width(&ai_pill))
+        .saturating_add(1)
+        .saturating_add(display_width(&tokens_pill));
+    if core_needed > available {
+        if let Some((prefix, _)) = ai_pill.split_once(" · ") {
+            let trimmed = prefix.trim_end();
+            ai_pill = format!("{trimmed} ▾ ");
+        }
+    }
     // Ordered right-to-left by priority: guide, visual orchestrator, live local AI status, live tokens/cost, 1-click agents.
     let items: [(String, TopBarAction, InlineAiPillTone); 5] = [
         (
-            " ? guía ".to_string(),
+            guide_label,
             TopBarAction::Tutorial,
             InlineAiPillTone::Accent,
         ),
         (
-            " ⬡ orquestador ".to_string(),
+            orch_label,
             TopBarAction::Orchestrator,
             InlineAiPillTone::Accent,
         ),

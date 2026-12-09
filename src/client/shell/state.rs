@@ -294,6 +294,7 @@ pub(super) enum ClientShellOverlayKind {
     Onboarding,
     Tutorial,
     CommandPalette,
+    ModelPicker,
     Swarm,
     AgentsHub,
     Orchestrator,
@@ -623,6 +624,33 @@ pub(super) struct ClientCommandPaletteOverlay {
     pub(super) selected: usize,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ModelPickerRowKind {
+    LocalModel {
+        model: String,
+        server_label: String,
+        server_key: String,
+        base_url: String,
+        running: bool,
+    },
+    Agent {
+        hub_index: usize,
+        detected_cli: bool,
+        detected_ide: bool,
+    },
+    PullLlama32,
+    Rescan,
+}
+
+#[derive(Debug)]
+pub(super) struct ClientModelPickerOverlay {
+    pub(super) query: String,
+    pub(super) selected: usize,
+    pub(super) rows: Vec<ModelPickerRowKind>,
+    pub(super) probe_summary: Vec<String>,
+    pub(super) status_message: Option<String>,
+}
+
 #[derive(Debug)]
 pub(super) struct ClientSwarmOverlay {
     pub(super) selected: usize,
@@ -652,6 +680,7 @@ pub(super) enum ClientShellOverlay {
     Onboarding,
     Tutorial(ClientTutorialOverlay),
     CommandPalette(ClientCommandPaletteOverlay),
+    ModelPicker(ClientModelPickerOverlay),
     Swarm(ClientSwarmOverlay),
     AgentsHub(ClientAgentsHubOverlay),
     Orchestrator(ClientOrchestratorOverlay),
@@ -675,6 +704,7 @@ impl ClientShellOverlay {
             Self::Onboarding => ClientShellOverlayKind::Onboarding,
             Self::Tutorial(_) => ClientShellOverlayKind::Tutorial,
             Self::CommandPalette(_) => ClientShellOverlayKind::CommandPalette,
+            Self::ModelPicker(_) => ClientShellOverlayKind::ModelPicker,
             Self::Swarm(_) => ClientShellOverlayKind::Swarm,
             Self::AgentsHub(_) => ClientShellOverlayKind::AgentsHub,
             Self::Orchestrator(_) => ClientShellOverlayKind::Orchestrator,
@@ -1049,6 +1079,7 @@ pub(crate) struct ClientShellState {
     pub(super) endpoint_error_deadline: Option<std::time::Instant>,
     pub(super) dismissed_product_announcement: Option<(String, String)>,
     pub(super) live_telemetry: crate::client::live_telemetry::LiveTelemetrySnapshot,
+    pub(super) telemetry_refresh_requested: bool,
     pub(super) inline_ai: crate::client::inline_ai::InlineAiState,
 }
 
@@ -1220,8 +1251,13 @@ impl ClientShellState {
             endpoint_error_deadline: None,
             dismissed_product_announcement: None,
             live_telemetry: crate::client::live_telemetry::LiveTelemetrySnapshot::default(),
+            telemetry_refresh_requested: false,
             inline_ai: crate::client::inline_ai::InlineAiState::default(),
         }
+    }
+
+    pub(crate) fn take_telemetry_refresh_requested(&mut self) -> bool {
+        std::mem::take(&mut self.telemetry_refresh_requested)
     }
 
     pub(crate) fn set_live_telemetry(

@@ -81,10 +81,10 @@ cargo install --path crates/term-sql --locked
 
 ## Key Features
 
-- **Calm Default Terminal & Live Top-Bar Widgets:** Opens cleanly without forced split panes. The top bar and sidebar show live **Local AI status** (`● IA: Ollama` / `○ IA: off`), **live context window & cost** (`◈ 58% · $0.39`), 1-click **Visual Orchestrator** (`⬡ orquestador`), **1-click Agents Hub** (`🤖 agentes`), and an explicit **`← volver`** button whenever you switch to a secondary tab so you never get lost.
-- **Visual Orchestrator (`Ctrl+O`) & Swarm Mode (`velm swarm`):** Press `Ctrl+O` (or click `⬡ orquestador`) to open a unified Mission Control view with a live **org chart of all agents/workspaces**, selected agent **conversation/activity**, live token/cost meter, and explicit `← Esc · Volver` navigation — plus multi-agent Swarm launch (`dev`, `audit`, `research`) with isolated Git worktrees, a **mandatory high-consumption warning** (`2×–4×` tokens / API quota), and 1-command stop (`velm swarm stop`).
-- **Live Local AI & Inline Ghost Autocomplete:** Click `● IA: Ollama · modelo` (or type normally / press `Ctrl+G` in the terminal) to inspect Ollama (`11434`) / LM Studio (`1234`) model status, get dimmed ghost completions right on your prompt line (`Tab`/`→` to accept, `Ctrl+G` to convert Spanish/English into commands directly on the line, `Alt+I` to pause), with zero popups or extra tabs.
-- **1-Click Agent Hub (`velm connect --launch`) & Interactive Guide:** Auto-creates hook directories, resolves Windows Antigravity IDE / non-PATH CLI paths, starts Ollama when stopped, and launches Claude Code, Antigravity (`agy`), Ollama, Codex, or OpenCode from `🤖 agentes` or `velm connect`. Search any action with `Ctrl+K`, or revisit the guide via `? guía`.
+- **Zero-Friction Direct Launch & OpenCode-Style Model Picker (`Alt+M` / top bar pill):** `velm` opens straight into your terminal with no blocking setup modal. Click the top-bar model pill (`● IA: Ollama · model ▾` or `○ elegir modelo ▾`), press `Alt+M`, or run `velm model` to search and pick from all detected local models (Ollama, LM Studio, llama.cpp, Jan) and installed coding agents in one click.
+- **Parallel Local Model Discovery & Inline Ghost Autocomplete:** Probes IPv4/IPv6, `OLLAMA_HOST`, `LM_STUDIO_URL`, `OPENAI_BASE_URL` (strictly loopback), LM Studio `/api/v0/models`, and on-disk Ollama manifests in parallel. Type normally to receive dimmed ghost completions right on your prompt line (`Tab`/`→` accept, `Ctrl+G` convert text to command inline, `Alt+I` pause) with zero popups or extra tabs.
+- **1-Click Agent Hub (`velm connect --launch`) & Expanded Windows Detection:** Automatically finds Antigravity (`agy`/`antigravity` CLI and Desktop IDE under `AppData`/`Programs`/`resources/app/bin`), Claude Code, Ollama, Codex, and OpenCode even outside `PATH`, handles Windows `.cmd`/`.bat` shims, and creates missing hook directories without hand-editing JSON.
+- **Visual Orchestrator (`Ctrl+O`) & PowerShell 5.1-Safe Swarm (`velm swarm`):** Unified org chart, selected-agent activity, live context/cost meter (`◈ 58% · $0.39`), explicit `← volver` navigation, and multi-agent Swarm worktrees (`dev`, `audit`, `research`) using resolved binary paths, your active local model, an upfront consumption warning, and 1-command stop (`velm swarm stop`).
 - **OSC 133 Semantic Blocks (zsh & PowerShell) & Isolated State:** [`shell/term.zsh`](shell/term.zsh) and [`shell/term.ps1`](shell/term.ps1) emit `A/B/C/D` prompt marks (`Ctrl+G`, `Ctrl+B y`, `Ctrl+B Alt+E`), while `velm` uses its own config (`~/.config/velm/config.toml` / `%APPDATA%\velm\config.toml`) and sockets (`velm.sock`, `velm-client.sock`).
 
 ---
@@ -95,7 +95,7 @@ All companion binaries share strict validation via [`crates/term-config`](crates
 
 | Binary | Purpose | Network / Safety Policy | Output | Guide |
 |---|---|---|---|---|
-| **`velm`** | Core terminal multiplexer, split dashboard, `velm swarm` orchestrator, `Ctrl+K` palette, `velm overview`, `velm setup`, `velm update` | Zero telemetry, no background update pings, no remote plugin downloads | TUI / CLI / `--json` | [README.md](README.md) |
+| **`velm`** | Core terminal multiplexer, Model & Agent Picker (`Alt+M` / `velm model`), Visual Orchestrator (`Ctrl+O`), `velm swarm`, `velm connect`, `Ctrl+K` palette, `velm overview`, `velm setup`, `velm update` | Zero telemetry, no background update pings, no remote plugin downloads | TUI / CLI / `--json` | [README.md](README.md) |
 | **`term-ai`** | Shell command suggestions (`Ctrl+G` in zsh & PowerShell), last-output explanation, `doctor`, `bench` | **Loopback HTTP only** (`127.0.0.1`, `::1`, `localhost`), `ureq` built **without TLS**, redirects disabled. Destructive commands are commented with `#` (exit 4) | CLI / stream | [docs/asistente.md](docs/asistente.md) |
 | **`term-repos`** | Parallel TUI radar of local Git repositories + `2:GitHub` tab via local `gh` CLI (clone/open with `Enter`) | **Read-only local scan** (`GIT_OPTIONAL_LOCKS=0`, `GIT_TERMINAL_PROMPT=0`). Never reads GitHub tokens directly; delegates to your local `gh` | TUI / `--json` | [docs/repos.md](docs/repos.md) |
 | **`term-claude`** | Live local monitor for Claude sessions, context window bars, costs, detected agent CLIs, and local Ollama models | **Local read-only**, zero cloud calls. Deduplicates by `message.id` and highlights high-context sessions | TUI / `--json` | [docs/claude.md](docs/claude.md) |
@@ -122,7 +122,8 @@ flowchart LR
 
 | Command / Shortcut | Action |
 |---|---|
-| `velm` | Launch or attach to your persistent visual workspace |
+| `velm` | Launch straight into your persistent terminal with live model selector & widgets |
+| `Alt+M` / click `IA: model ▾` / `velm model` | Open the searchable Model & Agent Picker (Ollama, LM Studio, llama.cpp, Jan + agents) |
 | `velm connect [claude\|antigravity\|ollama]` | 1-step connector for Claude Code, Antigravity, Ollama, Codex, or OpenCode |
 | `velm swarm "<goal>"` | Launch Orchestrator / Swarm multi-agent mode (with consumption warning & confirmation) |
 | `velm swarm status` / `velm swarm stop` | Inspect or stop all active swarm workspaces immediately |
@@ -130,7 +131,7 @@ flowchart LR
 | `velm setup` | 20-second interactive wizard for theme, local AI, suite, and auto-start agent |
 | `velm update` | Upgrade to the latest SHA-256 verified release (`--print` to inspect first) |
 | `velm completion zsh\|bash\|fish\|powershell` | Generate shell completions |
-| `Ctrl+K` | Quick searchable Command Palette (agents, repos, tokens, swarm, themes, settings, tour) |
+| `Ctrl+K` | Quick searchable Command Palette (pick model, orchestrator, agents, repos, tokens, swarm, themes, tour) |
 | `Ctrl+B ?` | Open keybinds & Settings (`theme`, `integrations`, `local ai`) |
 | `Ctrl+B c` / `Ctrl+B %` / `Ctrl+B "` | New tab / split pane vertically or horizontally |
 | `Ctrl+B y` / `Ctrl+B Alt+E` | Copy last command output / explain last error with local LLM (`OSC 133`) |
