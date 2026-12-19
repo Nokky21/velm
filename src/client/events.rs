@@ -32,5 +32,7 @@ pub(in crate::client) enum ClientLoopEvent {
         /// latest target have the same identity after restoration.
         force: bool,
     },
+    TelemetryReady,
+    ChatUpdate,
     Timer,
 }

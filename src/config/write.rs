@@ -21,7 +21,7 @@ impl Default for LocalSuiteSettings {
             claude_enabled: true,
             sql_enabled: false,
             auto_open_suite: false,
-            startup_layout: "minimal".to_string(),
+            startup_layout: "chat".to_string(),
             local_agent: String::new(),
         }
     }
@@ -53,11 +53,7 @@ pub(crate) fn read_local_suite_settings_at(path: &std::path::Path) -> LocalSuite
             .to_string()
     };
     let auto_open_suite = bool_or("startup", "auto_open_suite", false);
-    let default_layout = if auto_open_suite {
-        "dashboard"
-    } else {
-        "minimal"
-    };
+    let default_layout = if auto_open_suite { "dashboard" } else { "chat" };
     let startup_layout = str_at("startup", "layout", default_layout);
     LocalSuiteSettings {
         ai_enabled: bool_or("ai", "enabled", true),
@@ -233,8 +229,38 @@ pub(crate) fn update_file_at(
             ));
         }
     };
-    std::fs::write(path, update(&content))
-        .map_err(|error| format!("failed to save {description}: {error}"))
+    let updated = update(&content);
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("config.toml");
+    let tmp_path = path.with_file_name(format!("{file_name}.tmp.{}", std::process::id()));
+    let mut write_opts = std::fs::OpenOptions::new();
+    write_opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        write_opts.mode(0o600);
+    }
+    let write_res = (|| -> std::io::Result<()> {
+        use std::io::Write;
+        let mut file = write_opts.open(&tmp_path)?;
+        file.write_all(updated.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&tmp_path, path)?;
+        Ok(())
+    })();
+    if let Err(error) = write_res {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(format!("failed to save {description}: {error}"));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
 }
 
 pub(crate) fn write_edit(edit: ConfigEdit<'_>) -> Result<(), String> {

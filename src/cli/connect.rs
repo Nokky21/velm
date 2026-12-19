@@ -271,7 +271,7 @@ fn connect_agent(agent: &ConnectAgent, set_startup: bool, launch: bool) -> io::R
         println!();
         if agent_detected(agent) {
             println!(
-                "Listo: {} ya está conectado y detectado. Abre `velm` -> [🤖 agentes] o ejecuta `velm connect {} --launch`.",
+                "Listo: {} ya esta conectado y detectado. Abre `velm` -> Alt+M o ejecuta `velm connect {} --launch`.",
                 agent.name, agent.key
             );
         } else {
@@ -501,19 +501,86 @@ pub(super) fn run_model_command(args: &[String]) -> io::Result<i32> {
         Some("-h" | "--help" | "help")
     ) {
         println!(
-            "velm model — Ver y elegir el modelo local activo (Ollama / LM Studio / llama.cpp)"
+            "velm model - Ver y elegir el modelo local activo (Ollama / LM Studio / llama.cpp / Jan)"
         );
         println!();
         println!("Uso:");
-        println!("  velm model                 Lista modelos detectados y te deja elegir uno");
+        println!("  velm model                 Lista modelos detectados y permite elegir uno");
         println!("  velm model <nombre>        Fija el modelo activo en config.toml");
+        println!("  velm model --url <url>     Guarda URL loopback personalizada (ej: http://127.0.0.1:1234/v1)");
+        println!("  velm model --debug         Muestra diagnostico por puerto y rutas escaneadas");
         println!();
-        println!("Consejo: dentro de velm también puedes pulsar Alt+M o hacer clic en la píldora superior.");
+        println!("Dentro de velm tambien puedes pulsar Alt+M o hacer clic en el pill de modelo.");
+        return Ok(0);
+    }
+
+    let mut debug_mode = false;
+    let mut explicit_url: Option<String> = None;
+    let mut requested_model: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--debug" | "-d" => {
+                debug_mode = true;
+                i += 1;
+            }
+            "--url" => {
+                let Some(val) = args.get(i + 1) else {
+                    eprintln!("[error] falta URL tras --url (ej: http://127.0.0.1:11434/v1)");
+                    return Ok(2);
+                };
+                explicit_url = Some(val.trim().to_string());
+                i += 2;
+            }
+            other if other.starts_with('-') => {
+                eprintln!("[error] opcion desconocida para velm model: {other}");
+                return Ok(2);
+            }
+            val => {
+                requested_model = Some(val.trim().to_string());
+                i += 1;
+            }
+        }
+    }
+
+    if let Some(raw_url) = explicit_url.as_deref() {
+        let (_, _, normalized) =
+            match crate::client::local_ai_http::resolve_loopback_http_url(raw_url) {
+                Ok(parsed) => parsed,
+                Err(err) => {
+                    eprintln!("[error] URL invalida (solo http:// loopback permitido): {err}");
+                    return Ok(2);
+                }
+            };
+        let cfg = crate::client::local_ai_http::read_local_ai_file_config();
+        let server = if normalized.contains(":11434") {
+            "ollama"
+        } else if normalized.contains(":1234") {
+            "lmstudio"
+        } else if normalized.contains(":8080") || normalized.contains(":8081") {
+            "llamacpp"
+        } else {
+            "openai-compatible"
+        };
+        let model = requested_model
+            .as_deref()
+            .or(cfg.model.as_deref())
+            .unwrap_or("");
+        if let Err(err) = crate::config::write_edit(crate::config::ConfigEdit::TermAiModel {
+            enabled: true,
+            server,
+            url: &normalized,
+            model,
+        }) {
+            eprintln!("[error] no se pudo guardar la URL: {err}");
+            return Ok(1);
+        }
+        println!("[ok] URL loopback guardada: {normalized} ({server})");
         return Ok(0);
     }
 
     let catalog = crate::client::local_ai_http::discover_local_ai_catalog();
-    if let Some(requested) = args.first().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+    if let Some(requested) = requested_model.as_deref().filter(|s| !s.is_empty()) {
         let matched = catalog
             .models
             .iter()
@@ -540,17 +607,17 @@ pub(super) fn run_model_command(args: &[String]) -> io::Result<i32> {
             url,
             model: model_name,
         }) {
-            eprintln!("✗ No se pudo guardar el modelo seleccionado: {err}");
+            eprintln!("[error] no se pudo guardar el modelo seleccionado: {err}");
             return Ok(1);
         }
         if need_start_ollama {
             let _ = crate::client::inline_ai::try_spawn_background_ollama();
         }
-        println!("✓ Modelo local activo guardado: {model_name} ({server})");
+        println!("[ok] Modelo local activo guardado: {model_name} ({server})");
         return Ok(0);
     }
 
-    println!("velm model · Modelos locales detectados (100% loopback)");
+    println!("velm model - Modelos locales detectados (100% loopback)");
     println!();
     if !catalog.probed_summary.is_empty() {
         println!(
@@ -559,35 +626,42 @@ pub(super) fn run_model_command(args: &[String]) -> io::Result<i32> {
         );
     }
     if catalog.models.is_empty() {
-        println!("  No se detectó ningún modelo local en Ollama (:11434), LM Studio (:1234) ni llama.cpp (:8080).");
+        println!("  No se detecto ningun modelo local en Ollama (:11434), LM Studio (:1234), llama.cpp (:8080/:8081) ni Jan (:1337).");
         println!("  Instala un modelo en Ollama con: ollama pull llama3.2");
-        return Ok(0);
+    } else {
+        let active_model = catalog
+            .active
+            .as_ref()
+            .map(|ep| ep.model.as_str())
+            .unwrap_or("");
+        for (idx, entry) in catalog.models.iter().enumerate() {
+            let mark = if !active_model.is_empty() && entry.model.eq_ignore_ascii_case(active_model)
+            {
+                "[activo]"
+            } else if entry.running {
+                "[listo]"
+            } else {
+                "[en disco]"
+            };
+            println!(
+                "  [{}] {:<28} {:<11} {}",
+                idx + 1,
+                entry.model,
+                entry.server_label,
+                mark
+            );
+        }
     }
-
-    let active_model = catalog
-        .active
-        .as_ref()
-        .map(|ep| ep.model.as_str())
-        .unwrap_or("");
-    for (idx, entry) in catalog.models.iter().enumerate() {
-        let mark = if !active_model.is_empty() && entry.model.eq_ignore_ascii_case(active_model) {
-            "● activo"
-        } else if entry.running {
-            "✓ listo"
-        } else {
-            "○ en disco (Ollama apagado)"
-        };
-        println!(
-            "  [{}] {:<28} {:<11} {}",
-            idx + 1,
-            entry.model,
-            entry.server_label,
-            mark
-        );
+    if debug_mode {
+        println!();
+        println!("  Diagnostico de puertos y fuentes:");
+        for line in &catalog.probe_diagnostics {
+            println!("    - {line}");
+        }
     }
     println!();
 
-    if !io::stdin().is_terminal() {
+    if catalog.models.is_empty() || !io::stdin().is_terminal() {
         return Ok(0);
     }
 
@@ -595,7 +669,7 @@ pub(super) fn run_model_command(args: &[String]) -> io::Result<i32> {
     let mut stdin = io::stdin().lock();
     write!(
         stdout,
-        "Elige un número [1-{}] para activar (Enter para salir): ",
+        "Elige un numero [1-{}] para activar (Enter para salir): ",
         catalog.models.len()
     )?;
     stdout.flush()?;
@@ -611,7 +685,7 @@ pub(super) fn run_model_command(args: &[String]) -> io::Result<i32> {
         .and_then(|n| n.checked_sub(1))
         .and_then(|i| catalog.models.get(i))
     else {
-        eprintln!("Opción inválida: {trimmed}");
+        eprintln!("Opcion invalida: {trimmed}");
         return Ok(0);
     };
 
@@ -621,25 +695,25 @@ pub(super) fn run_model_command(args: &[String]) -> io::Result<i32> {
         url: &entry.base_url,
         model: &entry.model,
     }) {
-        eprintln!("✗ No se pudo guardar el modelo: {err}");
+        eprintln!("[error] no se pudo guardar el modelo: {err}");
         return Ok(1);
     }
     if !entry.running && entry.server_key == "ollama" {
         let _ = crate::client::inline_ai::try_spawn_background_ollama();
-        println!("⟳ Iniciando Ollama en segundo plano…");
+        println!("[info] Iniciando Ollama en segundo plano...");
     }
     println!(
-        "✓ Modelo activo cambiado a `{}` ({}).",
+        "[ok] Modelo activo cambiado a `{}` ({}).",
         entry.model, entry.server_label
     );
     Ok(0)
 }
 
 fn print_help() {
-    println!("velm connect — Conecta Claude Code, Antigravity, Ollama, Codex u OpenCode en 1 paso");
+    println!("velm connect - Conecta Claude Code, Antigravity, Ollama, Codex u OpenCode en 1 paso");
     println!();
     println!("Uso:");
-    println!("  velm connect                         Menú interactivo simple");
+    println!("  velm connect                         Menu interactivo simple");
     println!(
         "  velm connect claude [--startup]      Conecta Claude Code (hooks + inicio opcional)"
     );
@@ -647,7 +721,7 @@ fn print_help() {
     println!("  velm connect ollama [--startup]      Configura Ollama local ($0 API)");
     println!("  velm connect codex [--startup]       Conecta Codex CLI");
     println!("  velm connect opencode [--startup]    Conecta OpenCode");
-    println!("  velm model [nombre]                  Lista o elige tu modelo local activo");
+    println!("  velm model [nombre] [--url] [--debug] Lista o elige tu modelo local activo");
     println!();
     println!("Opciones:");
     println!("  --launch                             Conecta hooks y abre el agente ahora mismo");

@@ -21,6 +21,7 @@ pub(crate) struct LiveTelemetrySnapshot {
     pub(crate) ai_base_url: String,
     pub(crate) ai_models: Vec<LocalAiModelEntry>,
     pub(crate) ai_probe_summary: Vec<String>,
+    pub(crate) ai_probe_diagnostics: Vec<String>,
     pub(crate) context_pct: Option<u8>,
     pub(crate) total_cost_usd: Option<f64>,
     pub(crate) active_sessions: usize,
@@ -31,7 +32,7 @@ pub(crate) fn short_model_name(model: &str) -> String {
     let no_latest = trimmed.strip_suffix(":latest").unwrap_or(trimmed);
     let mut out = String::new();
     for ch in no_latest.chars() {
-        if out.chars().count() >= 15 {
+        if out.chars().count() >= 18 {
             out.push('…');
             break;
         }
@@ -50,7 +51,7 @@ impl LiveTelemetrySnapshot {
         if self.ai_model.is_empty() {
             base.to_string()
         } else {
-            format!("{base} · {}", short_model_name(&self.ai_model))
+            format!("{base} / {}", short_model_name(&self.ai_model))
         }
     }
 
@@ -62,37 +63,27 @@ impl LiveTelemetrySnapshot {
                 &self.ai_label
             };
             if self.ai_model.is_empty() {
-                (format!(" ● IA: {label} ▾ "), true)
+                (format!(" • {label} "), true)
             } else {
                 (
-                    format!(" ● IA: {label} · {} ▾ ", short_model_name(&self.ai_model)),
+                    format!(" • {label} / {} ", short_model_name(&self.ai_model)),
                     true,
                 )
             }
         } else if self.ai_server_up_no_model {
-            (" ⚠ IA: sin modelo ▾ ".to_string(), false)
+            (" ! Sin modelos ".to_string(), false)
         } else if !self.ai_models.is_empty() {
-            (format!(" ○ {} modelos ▾ ", self.ai_models.len()), false)
+            (format!(" o {} en disco ", self.ai_models.len()), false)
         } else {
-            (" ○ elegir modelo ▾ ".to_string(), false)
+            (" o Elegir modelo ".to_string(), false)
         }
     }
 
-    pub(crate) fn top_bar_tokens_pill(&self) -> String {
+    pub(crate) fn top_bar_tokens_pill(&self) -> Option<String> {
         match (self.context_pct, self.total_cost_usd) {
-            (Some(pct), Some(cost)) if cost >= 0.005 => format!(" ◈ {pct}% · ${cost:.2} "),
-            (Some(pct), _) => format!(" ◈ ctx {pct}% "),
-            _ => " ◈ tokens ".to_string(),
-        }
-    }
-
-    pub(crate) fn sidebar_tokens_line(&self) -> String {
-        match (self.context_pct, self.total_cost_usd) {
-            (Some(pct), Some(cost)) if cost >= 0.005 => {
-                format!(" ◈ ctx {pct}% · ${cost:.2}")
-            }
-            (Some(pct), _) => format!(" ◈ ctx {pct}%"),
-            _ => " ◈ tokens · en vivo".to_string(),
+            (Some(pct), Some(cost)) if cost >= 0.005 => Some(format!(" ctx {pct}% · ${cost:.2} ")),
+            (Some(pct), _) => Some(format!(" ctx {pct}% ")),
+            _ => None,
         }
     }
 }
@@ -104,7 +95,21 @@ pub(crate) struct LiveTelemetryPoller {
 }
 
 impl LiveTelemetryPoller {
+    #[cfg(test)]
+    #[allow(dead_code)]
     pub(crate) fn spawn() -> Self {
+        Self::spawn_inner(None)
+    }
+
+    pub(in crate::client) fn spawn_with_wakeup(
+        event_tx: tokio::sync::mpsc::Sender<crate::client::events::ClientLoopEvent>,
+    ) -> Self {
+        Self::spawn_inner(Some(event_tx))
+    }
+
+    fn spawn_inner(
+        event_tx: Option<tokio::sync::mpsc::Sender<crate::client::events::ClientLoopEvent>>,
+    ) -> Self {
         let latest = Arc::new(Mutex::new(LiveTelemetrySnapshot::default()));
         let stop = Arc::new(AtomicBool::new(false));
         let force_refresh = Arc::new(AtomicBool::new(false));
@@ -120,6 +125,9 @@ impl LiveTelemetryPoller {
                     let snapshot = probe_once();
                     if let Ok(mut guard) = latest_bg.lock() {
                         *guard = snapshot;
+                    }
+                    if let Some(tx) = event_tx.as_ref() {
+                        let _ = tx.try_send(crate::client::events::ClientLoopEvent::TelemetryReady);
                     }
                     let mut slept = Duration::ZERO;
                     while slept < POLL_INTERVAL
@@ -174,6 +182,7 @@ pub(crate) fn probe_once() -> LiveTelemetrySnapshot {
         ai_base_url,
         ai_models: catalog.models,
         ai_probe_summary: catalog.probed_summary,
+        ai_probe_diagnostics: catalog.probe_diagnostics,
         context_pct,
         total_cost_usd,
         active_sessions,
@@ -320,9 +329,9 @@ mod tests {
         let offline = LiveTelemetrySnapshot::default();
         assert_eq!(
             offline.top_bar_ai_pill(),
-            (" ○ elegir modelo ▾ ".to_string(), false)
+            (" o Elegir modelo ".to_string(), false)
         );
-        assert_eq!(offline.top_bar_tokens_pill(), " ◈ tokens ");
+        assert_eq!(offline.top_bar_tokens_pill(), None);
 
         let online = LiveTelemetrySnapshot {
             probed: true,
@@ -333,11 +342,11 @@ mod tests {
             active_sessions: 2,
             ..Default::default()
         };
+        assert_eq!(online.top_bar_ai_pill(), (" • Ollama ".to_string(), true));
         assert_eq!(
-            online.top_bar_ai_pill(),
-            (" ● IA: Ollama ▾ ".to_string(), true)
+            online.top_bar_tokens_pill().as_deref(),
+            Some(" ctx 64% · $0.42 ")
         );
-        assert_eq!(online.top_bar_tokens_pill(), " ◈ 64% · $0.42 ");
 
         let with_model = LiveTelemetrySnapshot {
             ai_model: "qwen2.5-coder:latest".into(),
@@ -345,7 +354,7 @@ mod tests {
         };
         assert_eq!(
             with_model.top_bar_ai_pill(),
-            (" ● IA: Ollama · qwen2.5-coder ▾ ".to_string(), true)
+            (" • Ollama / qwen2.5-coder ".to_string(), true)
         );
 
         let no_model = LiveTelemetrySnapshot {
@@ -356,7 +365,7 @@ mod tests {
         };
         assert_eq!(
             no_model.top_bar_ai_pill(),
-            (" ⚠ IA: sin modelo ▾ ".to_string(), false)
+            (" ! Sin modelos ".to_string(), false)
         );
     }
 }

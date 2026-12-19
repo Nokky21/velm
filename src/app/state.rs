@@ -499,28 +499,28 @@ impl Palette {
         }
     }
 
-    /// Vesper — minimal high-contrast monochrome with peach and mint accents.
+    /// Vesper — refined dark-slate palette with soft cyan and mint accents.
     pub fn vesper() -> Self {
         Self {
-            accent: Color::Rgb(255, 199, 153),
-            panel_bg: Color::Rgb(26, 26, 26),
+            accent: Color::Rgb(124, 196, 250),
+            panel_bg: Color::Rgb(16, 18, 23),
             sidebar_bg: Color::Reset,
-            active_row_bg: Color::Rgb(16, 16, 16),
-            selection_bg: Color::Rgb(35, 35, 35),
-            surface0: Color::Rgb(35, 35, 35),
-            surface1: Color::Rgb(40, 40, 40),
-            surface_dim: Color::Rgb(16, 16, 16),
-            overlay0: Color::Rgb(92, 92, 92),
-            overlay1: Color::Rgb(126, 126, 126),
-            text: Color::Rgb(255, 255, 255),
-            subtext0: Color::Rgb(160, 160, 160),
-            mauve: Color::Rgb(255, 209, 168),
-            green: Color::Rgb(153, 255, 228),
-            yellow: Color::Rgb(255, 199, 153),
-            red: Color::Rgb(255, 128, 128),
-            blue: Color::Rgb(176, 176, 176),
-            teal: Color::Rgb(102, 221, 204),
-            peach: Color::Rgb(255, 199, 153),
+            active_row_bg: Color::Rgb(28, 32, 41),
+            selection_bg: Color::Rgb(34, 39, 51),
+            surface0: Color::Rgb(27, 31, 40),
+            surface1: Color::Rgb(36, 41, 52),
+            surface_dim: Color::Rgb(46, 52, 66),
+            overlay0: Color::Rgb(108, 117, 134),
+            overlay1: Color::Rgb(152, 162, 179),
+            text: Color::Rgb(232, 236, 242),
+            subtext0: Color::Rgb(176, 184, 198),
+            mauve: Color::Rgb(174, 168, 255),
+            green: Color::Rgb(110, 231, 183),
+            yellow: Color::Rgb(246, 193, 119),
+            red: Color::Rgb(243, 139, 168),
+            blue: Color::Rgb(124, 196, 250),
+            teal: Color::Rgb(115, 218, 202),
+            peach: Color::Rgb(246, 193, 119),
         }
     }
 

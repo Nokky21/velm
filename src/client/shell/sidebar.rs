@@ -430,101 +430,14 @@ pub(crate) fn render_sidebar(
         }
     }
 
-    hits.suite_dock.clear();
-    let (ai_line, ai_tone) = state.inline_ai.sidebar_line(state.live_telemetry);
-    let tokens_line = state.live_telemetry.sidebar_tokens_line();
-    let dock_items: [(
-        String,
-        SuiteDockAction,
-        Option<crate::client::inline_ai::InlineAiPillTone>,
-    ); 5] = [
-        (ai_line, SuiteDockAction::LocalAiPrompt, Some(ai_tone)),
-        (tokens_line, SuiteDockAction::Orchestrator, None),
-        (
-            " ⬡ orquestador".to_string(),
-            SuiteDockAction::Orchestrator,
-            Some(crate::client::inline_ai::InlineAiPillTone::Accent),
-        ),
-        (
-            " 🤖 conectar agente".to_string(),
-            SuiteDockAction::AgentsHub,
-            None,
-        ),
-        (
-            " ? guía y volver".to_string(),
-            SuiteDockAction::Tutorial,
-            None,
-        ),
-    ];
-    let dock_height: u16 = 8; // divider + header + 5 rows + 1 bottom row for toggle
-    let (agent_area, dock_area) =
-        if detail_area.height >= dock_height.saturating_add(5) && detail_area.width >= 10 {
-            let agent_h = detail_area.height.saturating_sub(dock_height);
-            (
-                Rect::new(detail_area.x, detail_area.y, detail_area.width, agent_h),
-                Some(Rect::new(
-                    detail_area.x,
-                    detail_area.y.saturating_add(agent_h),
-                    detail_area.width,
-                    dock_height,
-                )),
-            )
-        } else {
-            (detail_area, None)
-        };
-
     super::render_agent_panel(
         buffer,
-        agent_area,
+        detail_area,
         snapshot,
         config,
         state.agent_scroll,
         hits,
     );
-
-    if let Some(dock) = dock_area {
-        put_text(
-            buffer,
-            dock.x,
-            dock.y,
-            dock.width,
-            &"─".repeat(dock.width as usize),
-            Style::default().fg(palette.surface_dim),
-        );
-        put_text(
-            buffer,
-            dock.x,
-            dock.y.saturating_add(1),
-            dock.width,
-            " panel en vivo",
-            Style::default()
-                .fg(palette.accent)
-                .add_modifier(Modifier::BOLD),
-        );
-        for (idx, (label, action, tone)) in dock_items.iter().enumerate() {
-            let row_y = dock.y.saturating_add(2).saturating_add(idx as u16);
-            if row_y >= dock.bottom().saturating_sub(1) {
-                break;
-            }
-            let row_rect = Rect::new(dock.x, row_y, dock.width, 1);
-            let style = match tone {
-                Some(crate::client::inline_ai::InlineAiPillTone::Online) => Style::default()
-                    .fg(palette.green)
-                    .add_modifier(Modifier::BOLD),
-                Some(crate::client::inline_ai::InlineAiPillTone::Accent) => Style::default()
-                    .fg(palette.accent)
-                    .add_modifier(Modifier::BOLD),
-                Some(crate::client::inline_ai::InlineAiPillTone::Warning) => Style::default()
-                    .fg(palette.yellow)
-                    .add_modifier(Modifier::BOLD),
-                Some(crate::client::inline_ai::InlineAiPillTone::Muted) | None => {
-                    Style::default().fg(palette.subtext0)
-                }
-            };
-            put_text(buffer, row_rect.x, row_rect.y, row_rect.width, label, style);
-            hits.suite_dock.push((row_rect, *action));
-        }
-    }
 
     hits.sidebar_toggle = Rect::new(
         area.right().saturating_sub(2),

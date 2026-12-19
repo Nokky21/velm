@@ -81,21 +81,23 @@ cargo install --path crates/term-sql --locked
 
 ## Qué ofrece
 
-- **Arranque directo tipo OpenCode y selector rápido de modelos (`Alt+M` / clic en la barra):** Al abrir `velm` entras directo a tu terminal sin pantallas previas ni pasos extra. Haz clic en el pill de modelo (`● IA: Ollama · modelo ▾` o `○ elegir modelo ▾`), pulsa `Alt+M` o ejecuta `velm model` para ver y elegir en 1 clic entre todos tus modelos locales (Ollama, LM Studio, llama.cpp, Jan) y tus agentes instalados.
-- **Detección robusta de modelos locales y autocompletar inline:** Explora en paralelo IPv4/IPv6, `OLLAMA_HOST`, `LM_STUDIO_URL`, `OPENAI_BASE_URL` (solo loopback), API `/api/v0/models` de LM Studio y modelos de Ollama ya descargados en disco. Al escribir en tu consola recibes sugerencias fantasma directo junto al cursor (`Tab`/`→` aceptar, `Ctrl+G` transformar texto a comando, `Alt+I` pausar), sin ventanas aparte.
-- **Hub de agentes en 1 clic (`velm connect --launch`) y detección ampliada en Windows:** Encuentra automáticamente Antigravity (CLI `agy`/`antigravity` y desktop IDE en `AppData`/`Programs`/`resources/app/bin`), Claude Code, Ollama, Codex y OpenCode aunque no estén en el `PATH`, maneja wrappers `.cmd`/`.bat` en Windows y crea los directorios/hooks faltantes sin editar JSON.
-- **Orquestador visual (`Ctrl+O`) y modo Enjambre (`velm swarm`) compatible con PowerShell 5.1:** Vista unificada con organigrama en vivo, actividad y consumo en vivo (`◈ 58% · $0.39`), botón `← volver`, y enjambres multi-agente (`dev`, `audit`, `research`) en Git worktrees aislados con rutas resueltas, tu modelo local activo, **aviso obligatorio de consumo elevado** y parada con `velm swarm stop`.
+- **Chat IA nativo al abrir `velm` (estilo OpenCode):** Al ejecutar `velm` entras directo a un chat limpio y centrado (`v e l m`) con streaming SSE/NDJSON, Markdown, bloques de codigo, filtrado de `<think>` y comandos slash (`/help`, `/model`, `/terminal`, `/run`, `/agents`, `/swarm`, `/doctor`, `/clear`, `/theme`). Usa `velm --terminal` (`-t`), `[ Terminal ]` o `Alt+C` para pasar al instante a la consola.
+- **Insercion segura de comandos (`Ctrl+R`, sin auto-ejecutar):** Los comandos de terminal sugeridos por el modelo aparecen como `[ Insertar en terminal (Ctrl+R) ]`. Al pulsarlo cambia a la terminal y pega el texto sin enviar Enter (prefijando comandos peligrosos con `# [revisar] `).
+- **Deteccion multi-servidor de modelos locales (`Alt+M` / `velm model --debug`):** Explora en paralelo IPv4/IPv6 loopback, `OLLAMA_HOST`, `LM_STUDIO_URL`, `OPENAI_BASE_URL`, Ollama (`/api/tags`, `/api/ps`, `/v1/models`, manifests en disco y `ollama list` con timeout), LM Studio (`/api/v0/models`, `/api/v1/models`, `/v1/models` y `.gguf` en disco), llama.cpp (`/props`), Jan (`:1337`), GPT4All (`:4891`), KoboldCpp (`:5001`), vLLM (`:8000`) y Docker Model Runner (`:12434`). Pulsa `r` en `Alt+M` para re-escanear o usa `velm model --url http://127.0.0.1:PUERTO`.
+- **Seguridad reforzada:** Cero crates `yanked` (`serde` `1.0.230`, `pin-project-lite` `0.2.19`), GitHub Actions fijadas por SHA, instaladores con regex estricta, TLS 1.2 y proteccion zip-slip, escritura atomica `0o600` en `config.toml`, `shell_quote_command` endurecido, allowlist `ALLOWED_SWARM_CLIS` + saneamiento en `swarm`, y limpieza de escapes ANSI/OSC 52/C0/C1/bidi en toda salida local.
+- **Rediseño visual sin emojis ni duplicados:** Barra superior minimalista (`[ Chat ] [ Terminal ]`, pill de modelo, `Comandos` y `ctx %` opcional), sidebar limpia sin panel duplicado, paleta `Ctrl+K` de 10 acciones unicas, bordes redondeados y paleta `vesper` dark-slate por defecto.
+- **Orquestador visual (`Ctrl+O`) y modo Enjambre (`velm swarm`):** Organigrama en vivo, actividad y consumo, boton `← volver`, y enjambres multi-agente (`dev`, `audit`, `research`) en Git worktrees aislados con aviso obligatorio de consumo elevado y parada con `velm swarm stop`.
 - **Bloques semánticos `OSC 133` (zsh y PowerShell) y aislamiento:** [`shell/term.zsh`](shell/term.zsh) y [`shell/term.ps1`](shell/term.ps1) activan `Ctrl+G`, `Ctrl+B y` y `Ctrl+B Alt+E`, mientras `velm` usa su propia configuración (`~/.config/velm/config.toml` / `%APPDATA%\velm\config.toml`) y sockets propios (`velm.sock`, `velm-client.sock`).
 
 ---
 
 ## Suite local
 
-Todos los binarios comparten validación en [`crates/term-config`](crates/term-config) y se abren desde la barra superior, `Ctrl+K` o directamente en cualquier consola.
+Todos los binarios comparten validación en [`crates/term-config`](crates/term-config) y se abren desde `Ctrl+K` o directamente en cualquier consola.
 
 | Binario | Qué hace | Política de red / seguridad | Salida | Guía |
 |---|---|---|---|---|
-| **`velm`** | Multiplexor principal, selector de modelos/agentes (`Alt+M` / `velm model`), widgets en vivo, orquestador visual `Ctrl+O`, `velm swarm`, `velm connect`, paleta `Ctrl+K`, `velm overview`, `velm setup`, `velm update` | Cero telemetría, sin pings de actualización ni descarga remota de plugins | TUI / CLI / `--json` | [README.es.md](README.es.md) |
+| **`velm`** | Chat local estilo OpenCode + multiplexor de terminal, selector de modelos/agentes (`Alt+M` / `velm model`), orquestador visual `Ctrl+O`, `velm swarm`, `velm connect`, paleta `Ctrl+K` de 10 acciones, `velm overview`, `velm setup`, `velm update` | Cero telemetría, IA local estrictamente loopback, saneamiento ANSI/OSC 52 y config atómica `0o600` | TUI / CLI / `--json` | [README.es.md](README.es.md) |
 | **`term-ai`** | Sugiere comandos en `zsh` y `PowerShell` (`Ctrl+G`), explica la última salida, `doctor`, `bench` | **Solo HTTP en loopback** (`127.0.0.1`, `::1`, `localhost`), `ureq` compilado **sin TLS**, sin redirecciones. Comandos destructivos salen comentados con `#` (código 4) | CLI / stream | [docs/asistente.md](docs/asistente.md) |
 | **`term-repos`** | Radar TUI paralelo de repos Git locales + pestaña `2:GitHub` vía tu `gh` CLI local (clonar/abrir con `Enter`) | **Solo lectura local** (`GIT_OPTIONAL_LOCKS=0`, `GIT_TERMINAL_PROMPT=0`). Nunca lee tokens de GitHub; delega en tu `gh` | TUI / `--json` | [docs/repos.md](docs/repos.md) |
 | **`term-claude`** | Monitor local de sesiones Claude, barras de contexto, costes, CLIs de agentes detectados y modelos Ollama locales | **Solo lectura local**, cero nube. Deduplica por `message.id` y alerta de contexto alto | TUI / `--json` | [docs/claude.md](docs/claude.md) |
@@ -107,16 +109,19 @@ Todos los binarios comparten validación en [`crates/term-config`](crates/term-c
 
 | Comando / Atajo | Acción |
 |---|---|
-| `velm` | Abre directo tu terminal limpia con selector de modelos y widgets en vivo |
-| `Alt+M` / clic en `IA: modelo ▾` / `velm model` | Abre el selector de modelos locales (Ollama, LM Studio, llama.cpp, Jan) y agentes instalados |
-| `Ctrl+O` (o `[⬡ orquestador]`) | Abre el Orquestador visual (organigrama + actividad + tokens); pulsa `Esc` para volver siempre |
+| `velm` | Abre directo en el chat IA local (streaming + comandos slash) |
+| `velm --terminal` (`-t`) | Abre directo en la terminal persistente |
+| `Alt+C` / `[ Chat ]` `[ Terminal ]` | Cambia entre Chat y Terminal al instante |
+| `Ctrl+R` (en Chat) | Cambia a la terminal y pega el último comando sugerido sin ejecutarlo |
+| `Alt+M` / `velm model --debug` | Selector de modelos locales y agentes (`r` re-escanea; `--url` fija endpoint loopback) |
+| `Ctrl+O` | Abre el Orquestador visual (organigrama + actividad + tokens); `Esc` vuelve siempre |
 | `velm connect [claude\|antigravity\|ollama]` | Conecta Claude Code, Antigravity, Ollama, Codex u OpenCode en 1 paso |
-| `velm swarm "<objetivo>"` | Lanza el modo Enjambre multi-agente (con aviso de consumo y confirmación) |
+| `velm swarm "<objetivo>"` | Lanza el modo Enjambre multi-agente (allowlist de CLIs + aviso de consumo) |
 | `velm swarm status` / `velm swarm stop` | Consulta o detiene al instante todos los workspaces de enjambre activos |
 | `velm overview` (alias `velm all`, `velm guide`) | Mapa visual de herramientas instaladas, estado local, comandos y atajos (`--plain`, `--json`) |
 | `velm setup` | Asistente interactivo de 20s para tema, IA local, suite y agente al inicio |
 | `velm update` | Actualiza a la última release verificada con SHA-256 (`--print` para inspeccionar antes) |
-| `Ctrl+K` | Paleta rápida de comandos (elegir modelo, orquestador, agentes, repos, tokens, enjambre, temas, tutorial) |
+| `Ctrl+K` | Paleta rápida limpia de 10 acciones |
 | `Ctrl+G` / `Tab` / `Alt+I` | Convierte texto en comando inline / acepta sugerencia fantasma / pausa IA inline |
 | `Ctrl+B y` / `Ctrl+B Alt+E` | Copia la salida del último comando / explica el último error con tu LLM local (`OSC 133`) |
 | `Ctrl+B d` | Desconecta dejando sesiones y agentes corriendo en segundo plano |

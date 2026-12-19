@@ -9,7 +9,31 @@ use crate::api::schema::{
     SplitDirection, TabCreateParams, WorkspaceCloseParams, WorkspaceCreateParams,
 };
 
-const SWARM_PREFIX: &str = "⚡ swarm";
+const SWARM_PREFIX: &str = "swarm";
+const ALLOWED_SWARM_CLIS: &[&str] = &[
+    "auto",
+    "agy",
+    "antigravity",
+    "antigravity-cli",
+    "claude",
+    "claude-code",
+    "codex",
+    "opencode",
+    "ollama",
+    "none",
+    "shell",
+];
+
+fn validate_swarm_cli(raw: &str) -> Result<String, String> {
+    let normalized = raw.trim().to_ascii_lowercase();
+    if ALLOWED_SWARM_CLIS.contains(&normalized.as_str()) {
+        Ok(normalized)
+    } else {
+        Err(format!(
+            "CLI desconocido '{raw}'. Usa: auto, agy, claude, codex, opencode, ollama o shell"
+        ))
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SwarmPreset {
@@ -125,7 +149,7 @@ pub(super) fn run_swarm_command(args: &[String]) -> io::Result<i32> {
     let resolved = resolve_agent_cli(&plan.cli);
     print_consumption_warning(&plan, resolved.command.as_deref());
     if let Some(note) = resolved.note.as_deref() {
-        println!("ℹ {note}\n");
+        println!("[info] {note}\n");
     }
 
     if !plan.assume_yes {
@@ -185,10 +209,11 @@ pub(crate) fn parse_swarm_args(args: &[String]) -> Result<SwarmPlan, String> {
             "--cli" | "--agent" => {
                 let Some(val) = args.get(i + 1) else {
                     return Err(
-                        "falta valor tras --cli (auto|claude|agy|codex|opencode|ollama)".into(),
+                        "falta valor tras --cli (auto|claude|agy|codex|opencode|ollama|shell)"
+                            .into(),
                     );
                 };
-                cli = val.trim().to_string();
+                cli = validate_swarm_cli(val)?;
                 i += 2;
             }
             "--worktrees" => {
@@ -248,16 +273,16 @@ pub(crate) fn format_consumption_summary(plan: &SwarmPlan, resolved_cli: Option<
         .collect();
 
     format!(
-        "⚠ AVISO DE CONSUMO — MODO ENJAMBRE (ORQUESTADOR)\n\
-         ──────────────────────────────────────────────────────────────────\n\
-         Objetivo:    {}\n\
-         Preset:      {}\n\
-         Agentes:     {} en paralelo ({})\n\
-         Motor CLI:   {}\n\
-         Worktrees:   {}\n\
-         Impacto:     {}\n\
-         Freno rápido: velm swarm stop\n\
-         ──────────────────────────────────────────────────────────────────",
+        "[AVISO] CONSUMO ELEVADO - MODO ENJAMBRE (ORQUESTADOR)\n\
+         ------------------------------------------------------------------\n\
+         Objetivo:     {}\n\
+         Preset:       {}\n\
+         Agentes:      {} en paralelo ({})\n\
+         Motor CLI:    {}\n\
+         Worktrees:    {}\n\
+         Impacto:      {}\n\
+         Freno rapido: velm swarm stop\n\
+         ------------------------------------------------------------------",
         plan.goal,
         plan.preset.as_str(),
         plan.agents,
@@ -432,12 +457,12 @@ fn launch_swarm(plan: &SwarmPlan, resolved_cli: Option<&str>) -> io::Result<i32>
         }
     }
 
-    println!("✓ Enjambre lanzado en workspace '{ws_label}' ({workspace_id})");
+    println!("[ok] Enjambre lanzado en workspace '{ws_label}' ({workspace_id})");
     println!("  Orquestador: {orchestrator_pane_id}");
     for (role, pid, path) in &worker_panes {
         println!("  Worker [{role}]: {pid}  ({})", path.display());
     }
-    println!("  Monitor de consumo: pestaña 'tokens-swarm' (o Ctrl+K → tokens)");
+    println!("  Monitor de consumo: pestaña 'tokens-swarm' (o Ctrl+K -> tokens)");
     println!("  Detener todo el enjambre: velm swarm stop");
     Ok(0)
 }
@@ -467,7 +492,7 @@ fn run_swarm_status() -> io::Result<i32> {
 
     if swarms.is_empty() {
         println!("No hay ningún enjambre activo ahora mismo.");
-        println!("Lanza uno con: velm swarm \"tu objetivo\"  (o Ctrl+K → enjambre)");
+        println!("Lanza uno con: velm swarm \"tu objetivo\"  (o Ctrl+K -> enjambre)");
         return Ok(0);
     }
 
@@ -475,7 +500,7 @@ fn run_swarm_status() -> io::Result<i32> {
     for ws in swarms {
         let id = ws["workspace_id"].as_str().unwrap_or("?");
         let label = ws["label"].as_str().unwrap_or("swarm");
-        println!("  ● {label}  ({id})");
+        println!("  - {label}  ({id})");
     }
     println!("Para detener todos los enjambres: velm swarm stop");
     Ok(0)
@@ -510,7 +535,7 @@ fn run_swarm_stop() -> io::Result<i32> {
                 })?;
                 if res.get("error").is_none() {
                     closed += 1;
-                    println!("■ Enjambre detenido: {label} ({ws_id})");
+                    println!("[ok] Enjambre detenido: {label} ({ws_id})");
                 }
             }
         }
@@ -530,7 +555,9 @@ pub(crate) fn build_worker_launch_command(
 ) -> String {
     // Use `;` instead of `&&` so the command runs cleanly in Windows PowerShell 5.1, pwsh 7, bash, and zsh.
     let banner = format!(
-        "echo \"[velm swarm · worker: {role_name}] {role_desc} | Objetivo: {}\"",
+        "echo \"[velm swarm - worker: {}] {} | Objetivo: {}\"",
+        sanitize_for_echo(role_name),
+        sanitize_for_echo(role_desc),
         sanitize_for_echo(goal)
     );
     match resolved_cli {
@@ -546,11 +573,11 @@ pub(crate) fn build_orchestrator_launch_command(
 ) -> String {
     let worker_summary = workers
         .iter()
-        .map(|(role, pid, _)| format!("{role}={pid}"))
+        .map(|(role, pid, _)| format!("{}={}", sanitize_for_echo(role), sanitize_for_echo(pid)))
         .collect::<Vec<_>>()
         .join(", ");
     let banner = format!(
-        "echo \"[velm swarm · ORQUESTADOR] Objetivo: {} | Workers: {worker_summary} | Usa: velm agent prompt <pane_id> <mensaje> · velm agent read <pane_id> · velm swarm stop\"",
+        "echo \"[velm swarm - ORQUESTADOR] Objetivo: {} | Workers: {worker_summary} | Usa: velm agent prompt <pane_id> <mensaje> | velm agent read <pane_id> | velm swarm stop\"",
         sanitize_for_echo(goal)
     );
     match resolved_cli {
@@ -559,13 +586,49 @@ pub(crate) fn build_orchestrator_launch_command(
     }
 }
 
-fn sanitize_for_echo(raw: &str) -> String {
-    raw.chars()
-        .map(|c| match c {
-            '"' | '`' | '$' | '\\' | '\n' | '\r' => ' ',
-            other => other,
-        })
-        .collect()
+pub(crate) fn sanitize_for_echo(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut chars = raw.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            // Skip ANSI CSI / OSC escape sequences completely.
+            match chars.peek().copied() {
+                Some('[') => {
+                    chars.next();
+                    for nc in chars.by_ref() {
+                        if ('@'..='~').contains(&nc) {
+                            break;
+                        }
+                    }
+                }
+                Some(']') => {
+                    chars.next();
+                    let mut prev_esc = false;
+                    for nc in chars.by_ref() {
+                        if nc == '\x07' || (prev_esc && nc == '\\') {
+                            break;
+                        }
+                        prev_esc = nc == '\x1b';
+                    }
+                }
+                Some(_) => {
+                    chars.next();
+                }
+                None => {}
+            }
+            continue;
+        }
+        if c.is_control() {
+            continue;
+        }
+        match c {
+            '"' | '\'' | '`' | '$' | '\\' | ';' | '|' | '&' | '<' | '>' | '(' | ')' | '%' => {
+                out.push(' ');
+            }
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 fn is_git_repo(dir: &Path) -> bool {
@@ -724,14 +787,16 @@ fn resolve_agent_cli(requested: &str) -> ResolvedSwarmCli {
     }
 
     ResolvedSwarmCli {
-        command: Some(trimmed.to_string()),
-        note: None,
+        command: None,
+        note: Some(format!(
+            "CLI no permitido `{trimmed}`. Se abrirán paneles shell sin ejecutar comandos externos."
+        )),
     }
 }
 
 fn print_help() {
     println!("Modo Orquestador / Enjambre multi-agente en velm");
-    println!("⚠ AVISO: ejecutar varios agentes en paralelo multiplica el consumo de tokens/API o RAM local.");
+    println!("[AVISO] ejecutar varios agentes en paralelo multiplica el consumo de tokens/API o RAM local.");
     println!();
     println!("Uso:");
     println!("  velm swarm \"<objetivo>\" [opciones]");
@@ -744,7 +809,7 @@ fn print_help() {
         "  --agents, -n <2|3|4>                  Total de agentes en paralelo (por defecto: 2)"
     );
     println!(
-        "  --cli <auto|agy|claude|codex|opencode|ollama>  Agente CLI a usar (por defecto: auto)"
+        "  --cli <auto|agy|claude|codex|opencode|ollama|shell>  Agente CLI a usar (por defecto: auto)"
     );
     println!(
         "  --worktrees / --no-worktrees          Aislar workers en Git worktrees (por defecto: ON)"
@@ -787,6 +852,35 @@ mod tests {
     }
 
     #[test]
+    fn parse_swarm_args_rejects_arbitrary_cli_injection() {
+        let err = parse_swarm_args(&["--cli".into(), "claude; calc.exe".into()]).unwrap_err();
+        assert!(err.contains("CLI desconocido"));
+
+        let resolved = resolve_agent_cli("sh -c id");
+        assert!(resolved.command.is_none());
+    }
+
+    #[test]
+    fn sanitize_for_echo_strips_metacharacters_and_ansi() {
+        let dirty = "hola; $(whoami) | `id` & 'test' \"x\" %PATH% <a >b \x1b]52;c;ZGF0YQ==\x07\x1b[31mrojo\x1b[0m\n";
+        let clean = sanitize_for_echo(dirty);
+        assert!(!clean.contains(';'));
+        assert!(!clean.contains('|'));
+        assert!(!clean.contains('&'));
+        assert!(!clean.contains('$'));
+        assert!(!clean.contains('`'));
+        assert!(!clean.contains('\''));
+        assert!(!clean.contains('"'));
+        assert!(!clean.contains('%'));
+        assert!(!clean.contains('<'));
+        assert!(!clean.contains('>'));
+        assert!(!clean.contains('\x1b'));
+        assert!(!clean.contains('\x07'));
+        assert!(!clean.contains('\n'));
+        assert!(clean.contains("rojo"));
+    }
+
+    #[test]
     fn launch_commands_use_powershell_51_compatible_separator() {
         let worker = build_worker_launch_command(
             "implementador",
@@ -811,7 +905,8 @@ mod tests {
         let plan = parse_swarm_args(&["Build feature".into(), "--agents".into(), "4".into()])
             .expect("valid plan");
         let summary = format_consumption_summary(&plan, Some("claude"));
-        assert!(summary.contains("AVISO DE CONSUMO"));
+        assert!(summary.contains("[AVISO]"));
+        assert!(summary.contains("CONSUMO ELEVADO"));
         assert!(summary.contains("4 en paralelo"));
         assert!(summary.contains("2×–4×"));
         assert!(summary.contains("velm swarm stop"));

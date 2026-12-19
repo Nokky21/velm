@@ -54,7 +54,7 @@ resolve_version() {
 
     log "checking latest GitHub release..."
     api_url="https://api.github.com/repos/${REPO}/releases/latest"
-    tag="$(curl -fsSL --retry 3 --connect-timeout 10 --max-time 20 "$api_url" \
+    tag="$(curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --connect-timeout 10 --max-time 20 "$api_url" \
         | sed -n 's/^[[:space:]]*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
         | head -n 1)"
 
@@ -62,6 +62,18 @@ resolve_version() {
         err "no published GitHub release found yet for ${REPO}. Build from source with: cargo install --path . --locked"
     fi
     VERSION="$tag"
+}
+
+validate_version() {
+    case "$VERSION" in
+        v[0-9]*)
+            printf '%s\n' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z._-]+)?$' \
+                || err "invalid version tag: ${VERSION}"
+            ;;
+        *)
+            err "invalid version tag: ${VERSION}"
+            ;;
+    esac
 }
 
 verify_sha256() {
@@ -122,6 +134,7 @@ EOF
 
     detect_platform
     resolve_version
+    validate_version
 
     archive_name="velm-${VERSION}-${TARGET}.tar.gz"
     base_url="https://github.com/${REPO}/releases/download/${VERSION}"
@@ -129,9 +142,9 @@ EOF
     trap 'rm -rf "$tmp_dir"' EXIT INT TERM
 
     log "downloading ${archive_name} (${TARGET})..."
-    curl -fsSL --retry 3 --connect-timeout 15 -o "${tmp_dir}/${archive_name}" "${base_url}/${archive_name}" \
+    curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --connect-timeout 15 -o "${tmp_dir}/${archive_name}" "${base_url}/${archive_name}" \
         || err "failed to download ${base_url}/${archive_name}"
-    curl -fsSL --retry 3 --connect-timeout 15 -o "${tmp_dir}/${archive_name}.sha256" "${base_url}/${archive_name}.sha256" \
+    curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --connect-timeout 15 -o "${tmp_dir}/${archive_name}.sha256" "${base_url}/${archive_name}.sha256" \
         || err "failed to download ${base_url}/${archive_name}.sha256"
 
     log "verifying SHA-256 checksum..."

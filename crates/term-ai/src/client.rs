@@ -31,7 +31,7 @@ impl Default for ClientTimeouts {
     fn default() -> Self {
         Self {
             connect: Duration::from_secs(2),
-            detect_connect: Duration::from_millis(300),
+            detect_connect: Duration::from_millis(600),
             first_token: Duration::from_secs(90),
             total: Duration::from_secs(180),
             loading_notice_after: Duration::from_secs(3),

@@ -665,7 +665,16 @@ impl ClientShellState {
                     if !key.modifiers.contains(KeyModifiers::CONTROL)
                         && !key.modifiers.contains(KeyModifiers::ALT) =>
                 {
-                    if let Some(ClientShellOverlay::ModelPicker(picker)) = self.overlay.as_mut() {
+                    let trigger_rescan = matches!(ch, 'r' | 'R')
+                        && matches!(
+                            self.overlay.as_ref(),
+                            Some(ClientShellOverlay::ModelPicker(picker)) if picker.query.is_empty()
+                        );
+                    if trigger_rescan {
+                        self.refresh_model_picker_overlay();
+                    } else if let Some(ClientShellOverlay::ModelPicker(picker)) =
+                        self.overlay.as_mut()
+                    {
                         picker.query.push(ch);
                         picker.selected = 0;
                     }

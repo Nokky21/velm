@@ -1224,41 +1224,23 @@ impl ClientShellState {
         outcome.repaint = true;
     }
 
-    pub(super) fn activate_suite_dock_action(
-        &mut self,
-        action: SuiteDockAction,
-        outcome: &mut ClientShellInput,
-    ) {
-        match action {
-            SuiteDockAction::Orchestrator => {
-                self.open_orchestrator_overlay();
-                outcome.repaint = true;
-            }
-            SuiteDockAction::LocalAiPrompt => {
-                self.open_model_picker_overlay();
-                outcome.repaint = true;
-            }
-            SuiteDockAction::AgentsHub => {
-                self.open_agents_hub_overlay();
-                outcome.repaint = true;
-            }
-            SuiteDockAction::Tutorial => {
-                self.open_tutorial_overlay();
-                outcome.repaint = true;
-            }
-        }
-    }
-
     pub(super) fn activate_top_bar_action(
         &mut self,
         action: TopBarAction,
         outcome: &mut ClientShellInput,
     ) {
         match action {
+            TopBarAction::SwitchChat => {
+                self.set_chat_active(true, outcome);
+            }
+            TopBarAction::SwitchTerminal => {
+                self.set_chat_active(false, outcome);
+            }
             TopBarAction::BackToTerminal => {
+                self.set_chat_active(false, outcome);
                 self.focus_primary_terminal_tab(outcome);
             }
-            TopBarAction::Tokens | TopBarAction::Orchestrator => {
+            TopBarAction::Tokens => {
                 self.open_orchestrator_overlay();
                 outcome.repaint = true;
             }
@@ -1266,15 +1248,180 @@ impl ClientShellState {
                 self.open_model_picker_overlay();
                 outcome.repaint = true;
             }
-            TopBarAction::AgentsHub => {
-                self.open_agents_hub_overlay();
-                outcome.repaint = true;
-            }
-            TopBarAction::Tutorial => {
-                self.open_tutorial_overlay();
+            TopBarAction::CommandPalette => {
+                self.open_command_palette_overlay();
                 outcome.repaint = true;
             }
         }
+    }
+
+    pub(super) fn submit_chat_input(&mut self, outcome: &mut ClientShellInput) {
+        let text = self.chat.take_input();
+        if text.is_empty() {
+            return;
+        }
+        if let Some(parsed) = crate::client::chat::parse_slash_command(&text) {
+            match parsed {
+                Ok(action) => self.execute_chat_slash_command(action, outcome),
+                Err(err) => {
+                    self.chat.push_error(err);
+                    outcome.repaint = true;
+                }
+            }
+            return;
+        }
+        if self.chat.streaming {
+            self.chat
+                .push_system("Espera a que termine la respuesta actual o pulsa Esc para cancelar.");
+            outcome.repaint = true;
+            return;
+        }
+        if !self.live_telemetry.ai_online || self.live_telemetry.ai_base_url.is_empty() {
+            self.telemetry_refresh_requested = true;
+            self.chat.push_error(
+                "No hay ningun modelo local activo. Inicia Ollama / LM Studio o pulsa Alt+M (/model) para elegir uno.",
+            );
+            outcome.repaint = true;
+            return;
+        }
+        let Ok((addr, _, normalized_url)) = crate::client::local_ai_http::resolve_loopback_http_url(
+            &self.live_telemetry.ai_base_url,
+        ) else {
+            self.chat.push_error(
+                "La URL del modelo local no es loopback valida. Selecciona un modelo con Alt+M (/model).",
+            );
+            outcome.repaint = true;
+            return;
+        };
+        let endpoint = crate::client::local_ai_http::LocalAiEndpoint {
+            label: if self.live_telemetry.ai_label.is_empty() {
+                "Local AI".to_string()
+            } else {
+                self.live_telemetry.ai_label.clone()
+            },
+            base_url: normalized_url,
+            addr,
+            model: self.live_telemetry.ai_model.clone(),
+        };
+        let cwd = self.snapshot.as_deref().and_then(|snap| {
+            let ws_id = snap.focused_workspace_id.as_deref()?;
+            snap.workspaces
+                .iter()
+                .find(|w| w.workspace_id == ws_id)
+                .map(|w| w.label.as_str())
+        });
+        self.chat.queue_prompt(text, endpoint, cwd);
+        outcome.repaint = true;
+    }
+
+    pub(super) fn execute_chat_slash_command(
+        &mut self,
+        action: crate::client::chat::ChatSlashAction,
+        outcome: &mut ClientShellInput,
+    ) {
+        use crate::client::chat::ChatSlashAction;
+
+        match action {
+            ChatSlashAction::Help => {
+                self.chat.push_system(
+                    "Comandos del chat:\n\
+                     /model         Abrir selector de modelos locales y agentes (Alt+M)\n\
+                     /terminal      Cambiar a la terminal (Alt+C)\n\
+                     /run <cmd>     Insertar un comando en la terminal sin ejecutarlo\n\
+                     /agents        Abrir menu de agentes (Claude, Antigravity, Codex)\n\
+                     /swarm         Abrir configurador de enjambre multi-agente\n\
+                     /doctor        Diagnosticar servidores locales detectados\n\
+                     /theme [name]  Cambiar tema visual (vesper, tokyo-night, nord...)\n\
+                     /clear         Limpiar conversacion (Ctrl+L)",
+                );
+            }
+            ChatSlashAction::Model => self.open_model_picker_overlay(),
+            ChatSlashAction::Terminal => self.set_chat_active(false, outcome),
+            ChatSlashAction::Run(cmd) => self.stage_command_to_terminal(&cmd, outcome),
+            ChatSlashAction::Agents => self.open_agents_hub_overlay(),
+            ChatSlashAction::Swarm => self.open_swarm_overlay(),
+            ChatSlashAction::Doctor => {
+                let catalog = crate::client::local_ai_http::discover_local_ai_catalog();
+                let mut report = String::new();
+                if let Some(ep) = catalog.active.as_ref() {
+                    report.push_str(&format!(
+                        "Activo: {} / {} ({})\n",
+                        ep.label, ep.model, ep.base_url
+                    ));
+                } else {
+                    report.push_str("Activo: ninguno\n");
+                }
+                report.push_str(&format!("Modelos encontrados: {}\n", catalog.models.len()));
+                for line in &catalog.probe_diagnostics {
+                    report.push_str("  - ");
+                    report.push_str(line);
+                    report.push('\n');
+                }
+                self.telemetry_refresh_requested = true;
+                self.chat.push_system(report.trim_end().to_string());
+            }
+            ChatSlashAction::Clear => {
+                self.cancel_chat_stream();
+                self.chat.clear();
+            }
+            ChatSlashAction::Theme(maybe_name) => {
+                if let Some(name) = maybe_name {
+                    if let Some(canonical) = crate::config::canonical_theme_name(&name) {
+                        self.save_settings_edit(
+                            crate::config::ConfigEdit::Theme(canonical),
+                            outcome,
+                        );
+                        self.chat
+                            .push_system(format!("Tema cambiado a {canonical}."));
+                    } else {
+                        self.chat.push_error(format!(
+                            "Tema desconocido: {name}. Prueba: vesper, tokyo-night, catppuccin, nord, gruvbox, rose-pine."
+                        ));
+                    }
+                } else {
+                    self.open_settings_overlay();
+                    self.select_settings_section(ClientSettingsSection::Theme, outcome);
+                }
+            }
+        }
+        outcome.repaint = true;
+    }
+
+    pub(super) fn stage_last_chat_command(&mut self, outcome: &mut ClientShellInput) {
+        let Some(extracted) = self.chat.last_command.clone() else {
+            self.chat.push_system(
+                "No hay ningun comando reciente en el chat. Usa /run <cmd> para insertar uno manualmente.",
+            );
+            outcome.repaint = true;
+            return;
+        };
+        self.stage_command_to_terminal(&extracted.command, outcome);
+    }
+
+    pub(super) fn stage_command_to_terminal(
+        &mut self,
+        raw_command: &str,
+        outcome: &mut ClientShellInput,
+    ) {
+        let clean = crate::client::local_ai_http::sanitize_untrusted_text(raw_command, false);
+        if clean.is_empty() {
+            return;
+        }
+        let dangerous = crate::client::inline_ai::is_dangerous_shell_command(&clean);
+        let staged = if dangerous {
+            format!("# [revisar] {clean}")
+        } else {
+            clean
+        };
+        self.set_chat_active(false, outcome);
+        if let Some(pane_id) = self.focused_pane_id() {
+            super::push_target_event(
+                ClientInputTarget::Pane(pane_id),
+                crate::protocol::ClientPaneInputEvent::TextCommit(staged),
+                outcome,
+            );
+        }
+        outcome.repaint = true;
     }
 
     pub(super) fn focus_primary_terminal_tab(&mut self, outcome: &mut ClientShellInput) {
@@ -1489,11 +1636,11 @@ impl ClientShellState {
         if self.inline_ai.enabled {
             let msg = if self.live_telemetry.ai_online {
                 format!(
-                    " ● IA inline activada ({}) — escribe en tu consola y acepta con Tab ",
+                    " • IA inline activada ({}) — escribe en tu consola y acepta con Tab ",
                     self.live_telemetry.ai_source_badge()
                 )
             } else {
-                " ● IA inline activada (pulsa Ctrl+G para conectar Ollama / ver estado) "
+                " • IA inline activada (pulsa Ctrl+G para conectar Ollama / ver estado) "
                     .to_string()
             };
             self.inline_ai
@@ -1503,7 +1650,7 @@ impl ClientShellState {
             self.inline_ai.active_ghost = None;
             self.inline_ai.cancel_requests();
             self.inline_ai.set_banner(
-                " ⏸ IA inline en pausa — pulsa Alt+I para reactivarla ",
+                " o IA inline en pausa — pulsa Alt+I para reactivarla ",
                 InlineAiPillTone::Muted,
                 BANNER_SHORT_TTL,
             );
@@ -1582,7 +1729,7 @@ impl ClientShellState {
                 });
             }
             self.inline_ai.set_banner(
-                " ⚠ Ollama encendido sin modelos — pulsa Tab para insertar `ollama pull llama3.2` y Enter ",
+                " ! Ollama encendido sin modelos — pulsa Tab para insertar `ollama pull llama3.2` y Enter ",
                 InlineAiPillTone::Warning,
                 BANNER_LONG_TTL,
             );
@@ -1592,13 +1739,13 @@ impl ClientShellState {
 
         if try_spawn_background_ollama() {
             self.inline_ai.set_banner(
-                " ⟳ Iniciando Ollama en segundo plano (127.0.0.1:11434)… escribe en el prompt en unos segundos ",
+                " ... Iniciando Ollama en segundo plano (127.0.0.1:11434)... escribe en unos segundos ",
                 InlineAiPillTone::Accent,
                 BANNER_LONG_TTL,
             );
         } else {
             self.inline_ai.set_banner(
-                " ○ IA local apagada (127.0.0.1:11434 / 1234) — inicia Ollama o LM Studio, o abre [🤖 agentes] ",
+                " o IA local apagada (127.0.0.1:11434 / 1234) — inicia Ollama o LM Studio, o pulsa Alt+M ",
                 InlineAiPillTone::Muted,
                 BANNER_LONG_TTL,
             );
@@ -1676,7 +1823,7 @@ impl ClientShellState {
                             self.apply_ghost_kind_to_pane(ctx.pane_id, &kind, outcome);
                             self.inline_ai.set_banner(
                                 format!(
-                                    " ✓ Comando sugerido ({badge}) — revísalo en tu prompt y pulsa Enter "
+                                    " [ok] Comando sugerido ({badge}) — revísalo en tu prompt y pulsa Enter "
                                 ),
                                 InlineAiPillTone::Online,
                                 BANNER_SHORT_TTL,
@@ -1695,7 +1842,7 @@ impl ClientShellState {
                     Ok(None) => {
                         if res.force_transform {
                             self.inline_ai.set_banner(
-                                " ⚠ El modelo local no devolvió un comando ejecutable para ese texto ",
+                                " ! El modelo local no devolvió un comando ejecutable para ese texto ",
                                 InlineAiPillTone::Warning,
                                 BANNER_LONG_TTL,
                             );
@@ -1704,7 +1851,7 @@ impl ClientShellState {
                     Err(err) => {
                         if res.force_transform {
                             self.inline_ai.set_banner(
-                                format!(" ⚠ IA local: {err} "),
+                                format!(" ! IA local: {err} "),
                                 InlineAiPillTone::Warning,
                                 BANNER_LONG_TTL,
                             );
@@ -1752,10 +1899,10 @@ impl ClientShellState {
             picker.probe_summary = summary;
             picker.selected = picker.selected.min(picker.rows.len().saturating_sub(1));
             picker.status_message = Some(if model_count == 0 {
-                "✓ Escaneo completado · 0 modelos locales activos (Ollama :11434 / LM Studio :1234)"
+                "[ok] Escaneo completado · 0 modelos locales activos (Ollama :11434 / LM Studio :1234)"
                     .to_string()
             } else {
-                format!("✓ Escaneo completado · {model_count} modelo(s) local(es) detectado(s)")
+                format!("[ok] Escaneo completado · {model_count} modelo(s) local(es) detectado(s)")
             });
         }
     }
@@ -1808,7 +1955,7 @@ impl ClientShellState {
                     let started = try_spawn_background_ollama();
                     let msg = if started {
                         format!(
-                            " ⟳ Iniciando Ollama con `{model}`… escribe en tu prompt en unos segundos (Alt+M cambiar) "
+                            " ... Iniciando Ollama con `{model}`... escribe en unos segundos (Alt+M cambiar) "
                         )
                     } else {
                         format!(
@@ -1892,9 +2039,9 @@ impl ClientShellState {
             if let Some(ClientShellOverlay::AgentsHub(hub)) = self.overlay.as_mut() {
                 hub.local_suite = suite;
                 hub.status_message = Some(if next_agent.is_empty() {
-                    format!("✓ {} quitado del inicio automático", spec.label)
+                    format!("[ok] {} quitado del inicio automático", spec.label)
                 } else {
-                    format!("✓ {} se abrirá al iniciar velm", spec.label)
+                    format!("[ok] {} se abrirá al iniciar velm", spec.label)
                 });
             }
         }
@@ -2159,50 +2306,32 @@ impl ClientShellState {
         self.overlay = None;
         use render::velm_overlays::PaletteCommandId as Cmd;
         match item.id {
-            Cmd::OpenModelPicker => self.open_model_picker_overlay(),
-            Cmd::OpenOrchestrator => self.open_orchestrator_overlay(),
-            Cmd::OpenLocalAiPrompt => self.trigger_inline_ai_action(outcome),
-            Cmd::OpenAgentsHub => self.open_agents_hub_overlay(),
-            Cmd::OpenRepos => self.launch_tool_tab("repos", "term-repos", outcome),
-            Cmd::OpenTokens => self.launch_tool_tab("tokens", "term-claude", outcome),
-            Cmd::OpenSwarm => self.open_swarm_overlay(),
-            Cmd::StopSwarm => {
-                let cmd = velm_self_shell_command(&["swarm", "stop"]);
-                self.launch_tool_tab("swarm-stop", &cmd, outcome);
+            Cmd::ToggleChatTerminal => {
+                self.set_chat_active(!self.chat.active, outcome);
             }
-            Cmd::OpenSql => self.launch_tool_tab("sql", "term-sql", outcome),
-            Cmd::OpenLocalAi => self.launch_tool_tab("ia-local", "term-ai doctor", outcome),
-            Cmd::OpenDashboardNow => self.launch_dashboard_split(true, true, outcome),
+            Cmd::OpenModelPicker => self.open_model_picker_overlay(),
+            Cmd::OpenAgentsHub => self.open_agents_hub_overlay(),
+            Cmd::OpenOrchestrator => self.open_orchestrator_overlay(),
+            Cmd::OpenSwarm => self.open_swarm_overlay(),
+            Cmd::OpenRepos => {
+                self.set_chat_active(false, outcome);
+                self.launch_tool_tab("repos", "term-repos", outcome);
+            }
+            Cmd::OpenTokens => {
+                self.set_chat_active(false, outcome);
+                self.launch_tool_tab("tokens", "term-claude", outcome);
+            }
             Cmd::OpenThemeSettings => {
                 self.open_settings_overlay();
                 self.select_settings_section(ClientSettingsSection::Theme, outcome);
             }
-            Cmd::OpenLocalAiSettings => {
-                self.open_settings_overlay();
-                self.select_settings_section(ClientSettingsSection::LocalSuite, outcome);
-            }
-            Cmd::OpenIntegrations => {
-                self.open_settings_overlay();
-                self.select_settings_section(ClientSettingsSection::Integrations, outcome);
-            }
             Cmd::OpenTutorial => self.open_tutorial_overlay(),
             Cmd::SplitRight => {
+                self.set_chat_active(false, outcome);
                 self.record_binding(
                     crate::input::KeybindMatch::Action(crate::input::KeybindAction::SplitVertical),
                     outcome,
                 );
-            }
-            Cmd::SplitDown => {
-                self.record_binding(
-                    crate::input::KeybindMatch::Action(
-                        crate::input::KeybindAction::SplitHorizontal,
-                    ),
-                    outcome,
-                );
-            }
-            Cmd::OpenOverview => {
-                let cmd = velm_self_shell_command(&["overview"]);
-                self.launch_tool_tab("velm", &cmd, outcome);
             }
         }
         outcome.repaint = true;

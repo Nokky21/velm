@@ -406,7 +406,7 @@ fn render_integrations(
         area.x,
         area.y + 1,
         area.width,
-        "clic o ↑↓ + Enter para conectar (incluso si dice not found) · o usa [🤖 agentes]",
+        "clic o ↑↓ + Enter para conectar (incluso si dice not found) · o usa [Alt+M modelos]",
         Style::default().fg(palette.overlay1).bg(palette.panel_bg),
     );
     if settings.loading_integrations {

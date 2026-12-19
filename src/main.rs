@@ -703,6 +703,7 @@ fn main() -> io::Result<()> {
         println!("  --remote-keybindings <local|server>");
         println!("                      Keybindings for --remote app attach (default: local)");
         println!("  --handoff           Opt into live handoff for remote attach");
+        println!("  --terminal, -t      Start directly in terminal view instead of chat");
         println!("  --default-config    Print default configuration and exit");
         println!("  --skill             Print the agent skill file and exit");
         println!("  --version, -V       Print version and exit");
@@ -741,6 +742,8 @@ fn main() -> io::Result<()> {
         "--machine",
         "--remote",
         "--remote-keybindings",
+        "--terminal",
+        "-t",
         "--version",
         "-V",
         "--default-config",
@@ -754,6 +757,10 @@ fn main() -> io::Result<()> {
             eprintln!("unknown option: {arg}");
             eprintln!("run 'velm --help' for usage");
             std::process::exit(2);
+        }
+        if matches!(arg.as_str(), "--terminal" | "-t") {
+            std::env::set_var("VELM_START_TERMINAL", "1");
+            continue;
         }
         if !arg.starts_with('-')
             && ![

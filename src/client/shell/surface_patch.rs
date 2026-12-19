@@ -74,6 +74,8 @@ fn fast_path_blocker(
         Some("client_surface_patch.fallback.copy_feedback")
     } else if state.link_hover_blocks_patch(patch) {
         Some("client_surface_patch.fallback.link_hover")
+    } else if state.chat.active {
+        Some("client_surface_patch.fallback.chat")
     } else if state.inline_ai.has_visible_chrome() {
         Some("client_surface_patch.fallback.inline_ai")
     } else if state.selection.is_some() {

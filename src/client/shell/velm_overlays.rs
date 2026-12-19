@@ -10,15 +10,12 @@ pub(crate) const TUTORIAL_THEMES: [&str; 6] = [
 ];
 
 pub(crate) const TUTORIAL_LAYOUTS: [(&str, &str); 3] = [
-    (
-        "minimal",
-        "Terminal limpia + barra de widgets en vivo (recomendado)",
-    ),
+    ("chat", "Chat IA + terminal bajo demanda (recomendado)"),
+    ("minimal", "Terminal limpia con sugerencias en linea"),
     (
         "dashboard",
-        "Pantalla dividida · terminal izq + tokens y repos/GitHub der",
+        "Pantalla dividida · terminal izq + tokens y repos der",
     ),
-    ("tabs", "Pestañas separadas · terminal | repos | tokens"),
 ];
 
 pub(crate) const TUTORIAL_AGENTS: [(&str, &str); 6] = [
@@ -128,24 +125,16 @@ pub(crate) fn detect_hub_agent_states() -> Vec<bool> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PaletteCommandId {
+    ToggleChatTerminal,
     OpenModelPicker,
-    OpenOrchestrator,
-    OpenLocalAiPrompt,
     OpenAgentsHub,
+    OpenOrchestrator,
+    OpenSwarm,
     OpenRepos,
     OpenTokens,
-    OpenSwarm,
-    StopSwarm,
-    OpenSql,
-    OpenLocalAi,
-    OpenDashboardNow,
     OpenThemeSettings,
-    OpenLocalAiSettings,
-    OpenIntegrations,
     OpenTutorial,
     SplitRight,
-    SplitDown,
-    OpenOverview,
 }
 
 pub(crate) struct PaletteItem {
@@ -157,116 +146,64 @@ pub(crate) struct PaletteItem {
 
 pub(crate) const PALETTE_ITEMS: &[PaletteItem] = &[
     PaletteItem {
+        id: PaletteCommandId::ToggleChatTerminal,
+        label: "Alternar vista Chat / Terminal",
+        hint: "Alt+C",
+        keywords: "chat terminal cambiar vista consola opencode volver",
+    },
+    PaletteItem {
         id: PaletteCommandId::OpenModelPicker,
-        label: "✦ Elegir modelo local o agente (Ollama / LM Studio / Antigravity)",
+        label: "Seleccionar modelo local o agente",
         hint: "Alt+M",
-        keywords:
-            "modelo model elegir cambiar seleccionar ollama lmstudio llamacpp opencode claude antigravity agy codex",
-    },
-    PaletteItem {
-        id: PaletteCommandId::OpenOrchestrator,
-        label: "⬡ Orquestador visual · organigrama, actividad y tokens en vivo",
-        hint: "Ctrl+O",
-        keywords:
-            "orquestador orchestrator organigrama agentes tokens consumo conversaciones vista",
-    },
-    PaletteItem {
-        id: PaletteCommandId::OpenLocalAiPrompt,
-        label: "● IA local · reescribir o completar comando en el prompt",
-        hint: "Ctrl+G / Tab",
-        keywords:
-            "ia ai local ollama lmstudio autocompletar sugerencias comando inline ghost tab ctrl+g",
+        keywords: "modelo model elegir cambiar ollama lmstudio llamacpp jan qwen llama deepseek",
     },
     PaletteItem {
         id: PaletteCommandId::OpenAgentsHub,
-        label: "🤖 Conectar / abrir agente IA (Claude Code, Antigravity, Ollama)",
+        label: "Conectar agente IA (Claude, Antigravity, Codex)",
         hint: "agentes",
         keywords: "agentes agents conectar connect claude antigravity agy ollama codex opencode",
     },
     PaletteItem {
-        id: PaletteCommandId::OpenSwarm,
-        label: "⚡ Lanzar modo enjambre multi-agente (aviso de consumo)",
-        hint: "swarm",
-        keywords:
-            "swarm enjambre orquestador orchestrator multi agente paralelo antigravity consumo",
+        id: PaletteCommandId::OpenOrchestrator,
+        label: "Orquestador visual (agentes y consumo)",
+        hint: "Ctrl+O",
+        keywords: "orquestador orchestrator organigrama agentes tokens consumo",
     },
     PaletteItem {
-        id: PaletteCommandId::StopSwarm,
-        label: "■ Detener enjambre activo (velm swarm stop)",
-        hint: "swarm stop",
-        keywords: "swarm stop detener cerrar enjambre orquestador",
+        id: PaletteCommandId::OpenSwarm,
+        label: "Lanzar enjambre multi-agente",
+        hint: "swarm",
+        keywords: "swarm enjambre multi agente paralelo consumo",
     },
     PaletteItem {
         id: PaletteCommandId::OpenRepos,
-        label: "⊞ Abrir repos locales y GitHub",
+        label: "Abrir repos locales y GitHub",
         hint: "term-repos",
         keywords: "repos git github gh clone proyectos worktree",
     },
     PaletteItem {
         id: PaletteCommandId::OpenTokens,
-        label: "◈ Abrir monitor completo de tokens (term-claude)",
+        label: "Abrir monitor de tokens y sesiones",
         hint: "term-claude",
-        keywords: "tokens contexto context claude ollama costes consumo agentes",
-    },
-    PaletteItem {
-        id: PaletteCommandId::OpenDashboardNow,
-        label: "◫ Abrir dashboard dividido ahora (tokens + repos)",
-        hint: "split",
-        keywords: "dashboard dividido panel split inicio defecto",
+        keywords: "tokens contexto context claude costes consumo",
     },
     PaletteItem {
         id: PaletteCommandId::OpenThemeSettings,
-        label: "◐ Cambiar tema visual y colores",
+        label: "Ajustes y tema visual",
         hint: "ajustes",
-        keywords: "tema theme color colores apariencia vesper tokyo catppuccin nord",
-    },
-    PaletteItem {
-        id: PaletteCommandId::OpenLocalAiSettings,
-        label: "⚙ Configurar IA local, agente y vista inicial",
-        hint: "ajustes",
-        keywords: "ia local ollama lmstudio antigravity agy inicio startup config",
+        keywords: "tema theme color colores apariencia vesper tokyo catppuccin nord config",
     },
     PaletteItem {
         id: PaletteCommandId::OpenTutorial,
-        label: "? Abrir tutorial guiado de velm (cómo navegar y volver)",
-        hint: "guía",
+        label: "Guia rapida de velm",
+        hint: "guia",
         keywords: "tutorial guia ayuda onboarding empezar primeros pasos help volver",
     },
     PaletteItem {
-        id: PaletteCommandId::OpenSql,
-        label: "⛁ Abrir explorador SQL seguro (solo lectura)",
-        hint: "term-sql",
-        keywords: "sql postgres sqlite base datos db query",
-    },
-    PaletteItem {
-        id: PaletteCommandId::OpenLocalAi,
-        label: "✦ Diagnóstico de IA local (term-ai doctor)",
-        hint: "term-ai",
-        keywords: "ai doctor llm local ollama lmstudio diagnostico",
-    },
-    PaletteItem {
-        id: PaletteCommandId::OpenIntegrations,
-        label: "⬡ Integraciones de agentes detectados",
-        hint: "ajustes",
-        keywords: "integraciones integrations claude codex hermes antigravity",
-    },
-    PaletteItem {
         id: PaletteCommandId::SplitRight,
-        label: "▯ Dividir panel a la derecha",
+        label: "Dividir panel a la derecha",
         hint: "Ctrl+B %",
         keywords: "split dividir derecha vertical panel",
-    },
-    PaletteItem {
-        id: PaletteCommandId::SplitDown,
-        label: "▭ Dividir panel hacia abajo",
-        hint: "Ctrl+B \"",
-        keywords: "split dividir abajo horizontal panel",
-    },
-    PaletteItem {
-        id: PaletteCommandId::OpenOverview,
-        label: "◎ Ver mapa completo y comandos (velm overview)",
-        hint: "overview",
-        keywords: "overview all guide mapa comandos atajos resumen",
     },
 ];
 
@@ -447,11 +384,11 @@ pub(super) fn render_tutorial_overlay(
                 "   [← volver]    aparece arriba si abres una segunda pestaña",
                 "",
                 " widgets en vivo en la barra superior:",
-                "   [⬡ orquestador] organigrama, conversaciones y tokens en vivo",
-                "   [● IA: Ollama]  indica si tu IA local responde + sugerir comandos",
-                "   [🤖 agentes]    conectar Claude Code, Antigravity u Ollama en 1 clic",
+                "   [Chat|Terminal] cambia entre chat local y consola al instante",
+                "   [Ollama / ...]  modelo local activo · pulsa Alt+M para cambiar",
+                "   [Comandos]      paleta rapida con las 10 acciones principales",
                 "",
-                " atajos clave:  Ctrl+K paleta · Ctrl+O orquestador · Ctrl+G IA local",
+                " atajos clave:  Ctrl+K comandos · Alt+M modelos · Alt+C chat/terminal · Ctrl+O orquestador",
             ];
             for (idx, line) in tips.iter().enumerate() {
                 let y = content_y + idx as u16;
@@ -478,7 +415,7 @@ pub(super) fn render_tutorial_overlay(
     let primary_label = if step < 3 {
         " siguiente → "
     } else {
-        " empezar ✓ "
+        " empezar "
     };
     let primary_w = display_width(primary_label);
     let primary_style = Style::default()
@@ -533,7 +470,7 @@ pub(super) fn render_command_palette_overlay(
         inner.x,
         inner.y,
         inner.width,
-        " ⌘ paleta de comandos  (escribe para filtrar)",
+        " paleta de comandos  (escribe para filtrar)",
         Style::default()
             .fg(palette.text)
             .bg(palette.panel_bg)
@@ -657,7 +594,7 @@ pub(super) fn render_swarm_overlay(
         inner.x,
         inner.y,
         inner.width,
-        " ⚡ velm · modo orquestador / enjambre (multi-agente en paralelo)",
+        " velm · modo orquestador / enjambre (multi-agente en paralelo)",
         Style::default()
             .fg(palette.text)
             .bg(palette.panel_bg)
@@ -682,7 +619,7 @@ pub(super) fn render_swarm_overlay(
         inner.y + 2,
         inner.width,
         &format!(
-            " ⚠ AVISO DE CONSUMO ELEVADO: {} agentes activos (~{}× tokens / cuota API / RAM)",
+            " ! AVISO DE CONSUMO ELEVADO: {} agentes activos (~{}x tokens / cuota API / RAM)",
             swarm.agents, swarm.agents
         ),
         Style::default()
@@ -703,7 +640,7 @@ pub(super) fn render_swarm_overlay(
         inner.x,
         inner.y + 4,
         inner.width,
-        "   Puedes detener todo el enjambre al instante con `velm swarm stop` o Ctrl+K.",
+        "   Puedes detener todo el enjambre al instante con `velm swarm stop`.",
         Style::default().fg(palette.overlay1).bg(warn_bg),
     );
 
@@ -798,7 +735,7 @@ pub(super) fn render_swarm_overlay(
     }
 
     let btn_y = inner.bottom().saturating_sub(2);
-    let primary_label = " ⚠ Entiendo el consumo · Lanzar ";
+    let primary_label = " Entiendo el consumo · Lanzar ";
     let primary_w = display_width(primary_label);
     let primary_focused = swarm.selected >= 5;
     let primary_style = if primary_focused {
@@ -860,7 +797,7 @@ pub(super) fn render_agents_hub_overlay(
         inner.x,
         inner.y,
         inner.width,
-        " 🤖 velm · conectar o abrir tu agente de IA en 1 clic",
+        " velm · conectar o abrir agente de IA",
         Style::default()
             .fg(palette.text)
             .bg(palette.panel_bg)
@@ -895,11 +832,11 @@ pub(super) fn render_agents_hub_overlay(
         let detected = hub.detected.get(idx).copied().unwrap_or(false);
         let is_startup = hub.local_suite.local_agent.trim() == spec.launch_cmd;
         let state_txt = if detected {
-            "✓ listo · Enter abrir y conectar"
+            "[listo] Enter abrir y conectar"
         } else {
-            "○ no en PATH · Enter conectar/instalar"
+            "[sin instalar] Enter conectar/instalar"
         };
-        let startup_txt = if is_startup { " [al inicio ✓]" } else { "" };
+        let startup_txt = if is_startup { " [inicio]" } else { "" };
         let label = format!("{:<22} {state_txt}{startup_txt}", spec.label);
         draw_selectable_row(buffer, rect, &label, idx == hub.selected, false, palette);
         rows.push((rect, idx));
@@ -1079,7 +1016,7 @@ pub(super) fn render_model_picker_overlay(
         inner.x,
         inner.y,
         inner.width,
-        " ✦ velm · seleccionar modelo local o agente  (Alt+M)",
+        " velm · seleccionar modelo local o agente  (Alt+M)",
         Style::default()
             .fg(palette.text)
             .bg(palette.panel_bg)
@@ -1124,7 +1061,7 @@ pub(super) fn render_model_picker_overlay(
         format!(" Servidores: {}", picker.probe_summary.join(" · "))
     } else if !telemetry.ai_models.is_empty() {
         format!(
-            " {} modelos encontrados en disco (Enter inicia Ollama y activa el modelo)",
+            " {} modelo(s) en disco (Enter inicia Ollama y activa el modelo)",
             telemetry.ai_models.len()
         )
     } else {
@@ -1176,15 +1113,15 @@ pub(super) fn render_model_picker_overlay(
                         && !telemetry.ai_model.is_empty()
                         && telemetry.ai_model.eq_ignore_ascii_case(model);
                     let state = if active {
-                        "● activo"
+                        "[activo]"
                     } else if *running {
-                        "✓ listo · Enter activar"
+                        "[listo] Enter activar"
                     } else {
-                        "○ en disco · Enter iniciar"
+                        "[en disco] Enter iniciar"
                     };
                     (
                         format!(
-                            "✦ {:<24} [{:<9}] {state}",
+                            "  {:<24} [{:<10}] {state}",
                             truncate_label(model, 24),
                             server_label
                         ),
@@ -1199,33 +1136,34 @@ pub(super) fn render_model_picker_overlay(
                     let spec = HUB_AGENTS.get(*hub_index);
                     let name = spec.map(|s| s.label).unwrap_or("Agente");
                     let state = if *detected_cli {
-                        "✓ CLI listo · Enter abrir"
+                        "[CLI] Enter abrir"
                     } else if *detected_ide {
-                        "✓ App IDE · Enter conectar y abrir"
+                        "[IDE] Enter conectar"
                     } else {
-                        "○ conectar / instalar CLI"
+                        "[sin instalar] Enter ver comando"
                     };
                     (
-                        format!("🤖 {:<23} [Agente   ] {state}", truncate_label(name, 23)),
+                        format!("  {:<24} [Agente    ] {state}", truncate_label(name, 24)),
                         false,
                     )
                 }
                 ModelPickerRowKind::PullLlama32 => (
-                    "⬇ Descargar modelo rápido: `ollama pull llama3.2` (~2 GB, $0 API)".to_string(),
+                    "  [descargar] ollama pull llama3.2 (~2 GB, $0 API)".to_string(),
                     false,
                 ),
                 ModelPickerRowKind::Rescan => (
-                    "⟳ Re-escanear modelos locales y agentes instalados ahora".to_string(),
+                    "  [accion] Re-escanear modelos locales y agentes (r)".to_string(),
                     false,
                 ),
             };
-            draw_selectable_row(buffer, rect, &label, is_selected, is_active, palette);
+            let _ = is_active;
+            draw_selectable_row(buffer, rect, &label, is_selected, false, palette);
             hit_rows.push((rect, row_idx));
         }
     }
 
     let btn_y = inner.bottom().saturating_sub(2);
-    let primary_label = " ↵ Usar / Abrir ";
+    let primary_label = " Usar / Abrir ";
     let primary_w = display_width(primary_label);
     let primary = Rect::new(
         inner.right().saturating_sub(primary_w + 1),
@@ -1243,7 +1181,7 @@ pub(super) fn render_model_picker_overlay(
             .add_modifier(Modifier::BOLD),
     );
 
-    let rescan_label = " ⟳ Re-escanear ";
+    let rescan_label = " Re-escanear (r) ";
     let rescan_w = display_width(rescan_label);
     let clear = Rect::new(primary.x.saturating_sub(rescan_w + 2), btn_y, rescan_w, 1);
     button(
@@ -1268,7 +1206,7 @@ pub(super) fn render_model_picker_overlay(
         inner.x,
         inner.bottom().saturating_sub(1),
         inner.width,
-        " ↑/↓ elegir · Enter usar modelo o abrir agente · escribe para filtrar · Esc volver",
+        " ↑/↓ elegir · Enter usar · r re-escanear · escribe para filtrar · Esc volver",
         Style::default().fg(palette.overlay0).bg(palette.panel_bg),
     );
 
@@ -1309,7 +1247,7 @@ fn draw_selectable_row(
     };
     buffer.set_style(rect, style);
     let marker = if selected { "▸" } else { " " };
-    let check = if active { " ✓" } else { "" };
+    let check = if active { " [activo]" } else { "" };
     put_text(
         buffer,
         rect.x,
@@ -1425,9 +1363,7 @@ pub(crate) fn build_orchestrator_nodes(snapshot: &ClientShellSnapshot) -> Vec<Or
                 workspace_label: ws.label.clone(),
                 branch: ws.branch.clone(),
                 status: ws.agent_status,
-                summary:
-                    "Sin agentes IA activos en este workspace. Pulsa `🤖 Conectar` o `⚡ Enjambre`."
-                        .to_string(),
+                summary: "Sin agentes. Pulsa `a` conectar o `s` enjambre.".to_string(),
                 badges: ws.tokens.iter().map(|(k, v)| format!("{k} {v}")).collect(),
                 is_agent: false,
             });
@@ -1443,7 +1379,7 @@ fn status_badge(
     match status {
         crate::api::schema::AgentStatus::Working => ("● trabajando", palette.green),
         crate::api::schema::AgentStatus::Blocked => ("◐ pide permiso", palette.yellow),
-        crate::api::schema::AgentStatus::Done => ("✓ terminado", palette.accent),
+        crate::api::schema::AgentStatus::Done => ("[ok] terminado", palette.accent),
         _ => ("○ en espera", palette.overlay1),
     }
 }
@@ -1455,7 +1391,7 @@ fn status_dot(
     match status {
         crate::api::schema::AgentStatus::Working => ("●", palette.green),
         crate::api::schema::AgentStatus::Blocked => ("◐", palette.yellow),
-        crate::api::schema::AgentStatus::Done => ("✓", palette.accent),
+        crate::api::schema::AgentStatus::Done => ("*", palette.accent),
         _ => ("○", palette.overlay0),
     }
 }
@@ -1481,7 +1417,7 @@ pub(super) fn render_orchestrator_overlay(
         inner.x,
         inner.y,
         inner.width,
-        " ⬡ velm · orquestador visual (organigrama + actividad + tokens)",
+        " velm · orquestador visual (organigrama + actividad + tokens)",
         Style::default()
             .fg(palette.text)
             .bg(palette.panel_bg)
@@ -1556,7 +1492,7 @@ pub(super) fn render_orchestrator_overlay(
         inner.x,
         body_top + 1,
         left_w,
-        &format!(" ◉ Sesión ({agent_count} agentes · {ws_count} ws)"),
+        &format!(" Sesion ({agent_count} agentes · {ws_count} ws)"),
         Style::default()
             .fg(palette.text)
             .bg(palette.panel_bg)
@@ -1712,16 +1648,16 @@ pub(super) fn render_orchestrator_overlay(
                     let filled = (usize::from(pct) / 10).min(10);
                     let bar = format!("{}{}", "█".repeat(filled), "░".repeat(10 - filled));
                     format!(
-                        " ◈ ctx [{bar}] {pct}%  ·  ~${cost:.2} ({} ses.)",
+                        " ctx [{bar}] {pct}%  ·  ~${cost:.2} ({} ses.)",
                         live_telemetry.active_sessions
                     )
                 }
                 (Some(pct), None) => {
                     let filled = (usize::from(pct) / 10).min(10);
                     let bar = format!("{}{}", "█".repeat(filled), "░".repeat(10 - filled));
-                    format!(" ◈ ctx [{bar}] {pct}%")
+                    format!(" ctx [{bar}] {pct}%")
                 }
-                _ => " ◈ tokens: sin sesiones Claude recientes en ~/.claude".to_string(),
+                _ => " tokens: sin sesiones Claude recientes en ~/.claude".to_string(),
             };
             put_text(
                 buffer,
@@ -1760,14 +1696,13 @@ pub(super) fn render_orchestrator_overlay(
             let (warn_line, warn_color) = if agent_count >= 2 {
                 (
                     format!(
-                        " ⚠ {agent_count} agentes en paralelo (~{agent_count}× consumo tokens/API)"
+                        " ! {agent_count} agentes en paralelo (~{agent_count}x consumo tokens/API)"
                     ),
                     palette.yellow,
                 )
             } else {
                 (
-                    "   Consejo: pulsa `s` para lanzar un enjambre o `a` para conectar un agente."
-                        .to_string(),
+                    "   Pulsa `s` enjambre · `a` conectar agente".to_string(),
                     palette.overlay0,
                 )
             };
@@ -1787,7 +1722,7 @@ pub(super) fn render_orchestrator_overlay(
     let primary_label = if nodes.iter().any(|n| n.is_agent) {
         " → Ir al panel "
     } else {
-        " 🤖 Conectar agente "
+        " Conectar agente "
     };
     let primary_w = display_width(primary_label);
     let primary = Rect::new(
@@ -1806,7 +1741,7 @@ pub(super) fn render_orchestrator_overlay(
             .add_modifier(Modifier::BOLD),
     );
 
-    let swarm_label = " ⚡ Enjambre ";
+    let swarm_label = " Enjambre ";
     let swarm_w = display_width(swarm_label);
     let clear = Rect::new(primary.x.saturating_sub(swarm_w + 2), btn_y, swarm_w, 1);
     button(

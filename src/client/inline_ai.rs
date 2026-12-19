@@ -226,64 +226,23 @@ impl InlineAiState {
         telemetry: &LiveTelemetrySnapshot,
     ) -> (String, InlineAiPillTone) {
         if !self.enabled {
-            return (" ⏸ IA: pausa ▾ ".to_string(), InlineAiPillTone::Muted);
+            return (" o IA: pausa ".to_string(), InlineAiPillTone::Muted);
         }
         if self.in_flight.is_some() {
-            return (" ⟳ IA pensando… ".to_string(), InlineAiPillTone::Accent);
+            return (" ... IA pensando ".to_string(), InlineAiPillTone::Accent);
         }
         if self.active_ghost.is_some() {
-            return (" ✦ IA [Tab] ".to_string(), InlineAiPillTone::Online);
+            return (" • IA [Tab] ".to_string(), InlineAiPillTone::Online);
         }
         if telemetry.ai_online {
             let (pill, _) = telemetry.top_bar_ai_pill();
             return (pill, InlineAiPillTone::Online);
         }
         if telemetry.ai_server_up_no_model {
-            return (
-                " ⚠ IA: sin modelo ▾ ".to_string(),
-                InlineAiPillTone::Warning,
-            );
+            return (" ! Sin modelos ".to_string(), InlineAiPillTone::Warning);
         }
         let (pill, _) = telemetry.top_bar_ai_pill();
         (pill, InlineAiPillTone::Muted)
-    }
-
-    pub(crate) fn sidebar_line(
-        &self,
-        telemetry: &LiveTelemetrySnapshot,
-    ) -> (String, InlineAiPillTone) {
-        if !self.enabled {
-            return (" ⏸ IA: en pausa".to_string(), InlineAiPillTone::Muted);
-        }
-        if self.in_flight.is_some() {
-            return (" ⟳ IA pensando…".to_string(), InlineAiPillTone::Accent);
-        }
-        if self.active_ghost.is_some() {
-            return (" ✦ sugerencia [Tab]".to_string(), InlineAiPillTone::Online);
-        }
-        if telemetry.ai_online {
-            let model = if telemetry.ai_model.is_empty() {
-                telemetry.ai_label.clone()
-            } else {
-                short_model_name(&telemetry.ai_model)
-            };
-            let line = if model.is_empty() {
-                " ● modelo: activo ▾".to_string()
-            } else {
-                format!(" ● {model} ▾")
-            };
-            return (line, InlineAiPillTone::Online);
-        }
-        if telemetry.ai_server_up_no_model {
-            return (" ⚠ IA: sin modelo".to_string(), InlineAiPillTone::Warning);
-        }
-        if !telemetry.ai_models.is_empty() {
-            return (
-                format!(" ○ {} modelos ▾", telemetry.ai_models.len()),
-                InlineAiPillTone::Accent,
-            );
-        }
-        (" ○ elegir modelo ▾".to_string(), InlineAiPillTone::Muted)
     }
 
     pub(crate) fn bottom_status_text(
@@ -294,7 +253,7 @@ impl InlineAiState {
             let source = telemetry.ai_source_badge();
             return Some((
                 format!(
-                    " ⟳ IA local ({source}) generando comando para «{}»…  Esc cancelar",
+                    " ... IA local ({source}) generando comando para «{}»  Esc cancelar",
                     truncate_preview(&req.typed_input, 28)
                 ),
                 InlineAiPillTone::Accent,
@@ -303,18 +262,18 @@ impl InlineAiState {
         if let Some(ghost) = self.active_ghost.as_ref() {
             let text = match &ghost.kind {
                 InlineGhostKind::Suffix { .. } => format!(
-                    " ✦ {} · Tab/→ aceptar · Ctrl+G reescribir · Esc ocultar",
+                    " • {} · Tab/→ aceptar · Ctrl+G reescribir · Esc ocultar",
                     ghost.source_label
                 ),
                 InlineGhostKind::ReplaceLine {
                     commented_danger: true,
                     ..
                 } => format!(
-                    " ⚠ {} (comando peligroso comentado) · Tab insertar · Esc descartar",
+                    " ! {} (comando peligroso comentado) · Tab insertar · Esc descartar",
                     ghost.source_label
                 ),
                 InlineGhostKind::ReplaceLine { .. } => format!(
-                    " ✦ {} · Tab/Ctrl+G reemplazar línea · Esc descartar",
+                    " • {} · Tab/Ctrl+G reemplazar línea · Esc descartar",
                     ghost.source_label
                 ),
             };
@@ -441,7 +400,7 @@ impl InlineAiState {
             if telemetry.ai_server_up_no_model && !self.warned_no_model_once {
                 self.warned_no_model_once = true;
                 self.set_banner(
-                    " ⚠ IA local encendida sin modelos — pulsa Ctrl+G para sugerir `ollama pull llama3.2` ",
+                    " ! IA local encendida sin modelos — pulsa Ctrl+G para sugerir `ollama pull llama3.2` ",
                     InlineAiPillTone::Warning,
                     BANNER_LONG_TTL,
                 );

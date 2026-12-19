@@ -10,11 +10,54 @@ pub struct ProbeCandidate {
     pub default_server: AiServer,
 }
 
-/// Default local server candidates in CONTRATO §C.2 order.
+/// Default local server candidates in CONTRATO §C.2 order plus loopback env vars, IPv6, and Jan.
 pub fn default_candidates() -> Vec<ProbeCandidate> {
-    vec![
+    let mut candidates = Vec::new();
+    let push_env =
+        |var: &str, default_port: u16, server: AiServer, list: &mut Vec<ProbeCandidate>| {
+            if let Ok(raw) = std::env::var(var) {
+                let trimmed = raw.trim().trim_end_matches('/');
+                if trimmed.is_empty() || trimmed.starts_with("https://") {
+                    return;
+                }
+                let with_scheme = if trimmed.starts_with("http://") {
+                    trimmed.to_owned()
+                } else if let Some(port_only) = trimmed.strip_prefix(':') {
+                    format!("http://127.0.0.1:{port_only}")
+                } else if let Some(rest) = trimmed.strip_prefix("0.0.0.0") {
+                    if rest.is_empty() {
+                        format!("http://127.0.0.1:{default_port}")
+                    } else {
+                        format!("http://127.0.0.1{rest}")
+                    }
+                } else if !trimmed.contains(':') {
+                    format!("http://{trimmed}:{default_port}")
+                } else {
+                    format!("http://{trimmed}")
+                };
+                if let Ok(ep) = ValidatedEndpoint::parse_and_resolve(&with_scheme) {
+                    list.push(ProbeCandidate {
+                        url: ep.base_url,
+                        default_server: server,
+                    });
+                }
+            }
+        };
+    push_env("LM_STUDIO_URL", 1234, AiServer::Lmstudio, &mut candidates);
+    push_env("OLLAMA_HOST", 11434, AiServer::Ollama, &mut candidates);
+    push_env(
+        "OPENAI_BASE_URL",
+        1234,
+        AiServer::OpenaiCompatible,
+        &mut candidates,
+    );
+    candidates.extend([
         ProbeCandidate {
             url: String::from("http://127.0.0.1:1234/v1"),
+            default_server: AiServer::Lmstudio,
+        },
+        ProbeCandidate {
+            url: String::from("http://[::1]:1234/v1"),
             default_server: AiServer::Lmstudio,
         },
         ProbeCandidate {
@@ -22,10 +65,23 @@ pub fn default_candidates() -> Vec<ProbeCandidate> {
             default_server: AiServer::Ollama,
         },
         ProbeCandidate {
+            url: String::from("http://[::1]:11434/v1"),
+            default_server: AiServer::Ollama,
+        },
+        ProbeCandidate {
             url: String::from("http://127.0.0.1:8080/v1"),
             default_server: AiServer::Llamacpp,
         },
-    ]
+        ProbeCandidate {
+            url: String::from("http://[::1]:8080/v1"),
+            default_server: AiServer::Llamacpp,
+        },
+        ProbeCandidate {
+            url: String::from("http://127.0.0.1:1337/v1"),
+            default_server: AiServer::OpenaiCompatible,
+        },
+    ]);
+    candidates
 }
 
 /// Result of probing a single candidate port (used by `term-ai doctor`).

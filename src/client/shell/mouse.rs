@@ -2009,6 +2009,14 @@ impl ClientShellState {
                     outcome.repaint = true;
                 }
             }
+            MouseEventKind::ScrollUp if self.overlay.is_none() && self.chat.active => {
+                self.chat.scroll_up(3);
+                outcome.repaint = true;
+            }
+            MouseEventKind::ScrollDown if self.overlay.is_none() && self.chat.active => {
+                self.chat.scroll_down(3);
+                outcome.repaint = true;
+            }
             MouseEventKind::ScrollUp
                 if self
                     .hits
@@ -2084,6 +2092,10 @@ impl ClientShellState {
                 self.workspace_press = None;
                 self.tab_press = None;
                 self.chrome_drag = None;
+                if self.chat.active && super::contains(self.hits.chat_run_command, point) {
+                    self.stage_last_chat_command(outcome);
+                    return;
+                }
                 // The toggle is painted over the agent scrollbar's last cell.
                 if super::contains(self.hits.sidebar_toggle, point) {
                     self.sidebar_collapsed = !self.sidebar_collapsed;
@@ -2092,16 +2104,6 @@ impl ClientShellState {
                     outcome.repaint = true;
                     outcome.resize = true;
                     self.persist_chrome_preferences(outcome);
-                    return;
-                }
-                if let Some((_, action)) = self
-                    .hits
-                    .suite_dock
-                    .iter()
-                    .find(|(rect, _)| super::contains(*rect, point))
-                    .copied()
-                {
-                    self.activate_suite_dock_action(action, outcome);
                     return;
                 }
                 if super::contains(self.hits.sidebar_divider, point) {

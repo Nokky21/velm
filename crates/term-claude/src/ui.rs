@@ -410,7 +410,7 @@ fn render_header(frame: &mut Frame, area: Rect, state: &AppState) {
     if alert_count > 0 {
         spans.push(Span::styled(
             format!(
-                "│ ⚠ {alert_count} alerta(s) contexto ≥ {} ",
+                "│ ! {alert_count} alerta(s) contexto ≥ {} ",
                 state.context_alert_tokens
             ),
             Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
@@ -537,7 +537,7 @@ fn render_table(frame: &mut Frame, area: Rect, state: &AppState) {
 
         let ctx_bar = format_context_bar(s.context_tokens, state.context_alert_tokens);
         let ctx_text = if s.context_alert {
-            format!("⚠ {ctx_bar}")
+            format!("! {ctx_bar}")
         } else {
             ctx_bar
         };
@@ -614,7 +614,7 @@ fn render_detail(frame: &mut Frame, area: Rect, state: &AppState) {
     let alert_badge = if s.context_alert {
         Span::styled(
             format!(
-                "  [⚠ CONTEXTO ALTO ≥ {}]",
+                "  [! CONTEXTO ALTO ≥ {}]",
                 format_tokens(state.context_alert_tokens)
             ),
             Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),

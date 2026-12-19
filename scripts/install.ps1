@@ -21,6 +21,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Repo = "Nokky21/velm"
 
 if ([Environment]::Is64BitOperatingSystem -eq $false) {
@@ -39,6 +40,10 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
 
 if (-not $Version.StartsWith("v")) {
     $Version = "v$Version"
+}
+
+if ($Version -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z._-]+)?$') {
+    throw "Invalid version tag: $Version"
 }
 
 $ArchiveName = "velm-$Version-windows-x86_64.zip"
@@ -60,6 +65,19 @@ try {
     $ActualHash = (Get-FileHash -Path $ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($ExpectedHash -ne $ActualHash) {
         throw "SHA-256 mismatch! expected=$ExpectedHash actual=$ActualHash"
+    }
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($ArchivePath)
+    try {
+        foreach ($entry in $zip.Entries) {
+            $name = $entry.FullName
+            if ($name -match '(^|[\\/])\.\.([\\/]|$)' -or $name -match '^[\\/]' -or $name -match '^[A-Za-z]:') {
+                throw "Unsafe zip entry detected: $name"
+            }
+        }
+    } finally {
+        $zip.Dispose()
     }
 
     $ExtractDir = Join-Path $TmpDir "extracted"

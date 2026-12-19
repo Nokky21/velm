@@ -520,8 +520,24 @@ fn command_palette_and_top_bar_buttons_are_clickable_and_searchable() {
             .hits
             .top_bar_actions
             .iter()
-            .any(|(_, action)| *action == TopBarAction::Tutorial),
-        "top bar should render clickable guide button"
+            .any(|(_, action)| *action == TopBarAction::CommandPalette),
+        "top bar should render clickable Comandos button"
+    );
+    assert!(
+        state
+            .hits
+            .top_bar_actions
+            .iter()
+            .any(|(_, action)| *action == TopBarAction::SwitchChat),
+        "top bar should render clickable Chat mode button"
+    );
+    assert!(
+        state
+            .hits
+            .top_bar_actions
+            .iter()
+            .any(|(_, action)| *action == TopBarAction::SwitchTerminal),
+        "top bar should render clickable Terminal mode button"
     );
 
     // Ctrl+K opens command palette
@@ -567,8 +583,8 @@ fn swarm_overlay_shows_consumption_warning_and_launches_on_confirm() {
             .hits
             .top_bar_actions
             .iter()
-            .any(|(_, action)| *action == TopBarAction::Orchestrator),
-        "top bar should expose clickable orchestrator button"
+            .any(|(_, action)| *action == TopBarAction::CommandPalette),
+        "top bar should expose clickable Comandos button"
     );
 
     // Open Swarm overlay via Ctrl+K search
@@ -641,8 +657,8 @@ fn agents_hub_connects_claude_and_antigravity_in_one_step() {
             .hits
             .top_bar_actions
             .iter()
-            .any(|(_, action)| *action == TopBarAction::AgentsHub),
-        "top bar should expose clickable 🤖 agentes button"
+            .any(|(_, action)| *action == TopBarAction::CommandPalette),
+        "top bar should expose clickable Comandos button"
     );
 
     // Open AgentsHub via Ctrl+K (search "conectar")
@@ -778,8 +794,8 @@ fn visual_orchestrator_live_widgets_and_back_button_work_without_extra_tabs() {
         "secondary tab must show ← volver pill"
     );
     assert!(
-        top_row.contains("IA: Ollama"),
-        "top bar must show live Ollama status"
+        top_row.contains("Ollama / llama3.2"),
+        "top bar must show live Ollama / model status, got: {top_row}"
     );
     assert!(top_row.contains("58%"), "top bar must show live context %");
     assert!(
@@ -1909,4 +1925,112 @@ fn client_settings_preview_restore_and_endpoint_integrations_are_owned_by_overla
             ..
         })) if integration_messages == &["installed codex"]
     ));
+}
+
+#[test]
+fn opencode_style_chat_starts_ready_streams_and_stages_commands_safely() {
+    let config = ClientShellConfig::from_config(&Config::default())
+        .with_default_velm_palette()
+        .with_startup_chat(true);
+    let mut state = ClientShellState::new(config);
+    state.set_snapshot(Box::new(snapshot()));
+    state.set_pane_surface(surface());
+    state.set_live_telemetry(crate::client::live_telemetry::LiveTelemetrySnapshot {
+        probed: true,
+        ai_online: true,
+        ai_label: "Ollama".to_string(),
+        ai_model: "qwen2.5-coder:7b".to_string(),
+        ai_base_url: "http://127.0.0.1:11434/v1".to_string(),
+        ..Default::default()
+    });
+
+    assert!(state.chat.active);
+    assert!(state.sidebar_collapsed);
+    let initial = state.compose(120, 32).expect("chat initial frame");
+    let initial_text = frame_rows(&initial).join("\n");
+    assert!(initial_text.contains("v e l m"));
+    assert!(initial_text.contains("Ollama / qwen2.5-coder:7b"));
+    assert!(initial_text.contains("Chat"));
+    assert!(initial_text.contains("Terminal"));
+    assert!(initial_text.contains("Comandos"));
+    assert!(initial.cursor.is_some());
+
+    // Type a prompt and submit with Enter -> queues ChatWorkerRequest
+    for ch in "ver estado git".chars() {
+        state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+            KeyCode::Char(ch),
+            KeyModifiers::NONE,
+        ))]);
+    }
+    state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Enter,
+        KeyModifiers::NONE,
+    ))]);
+    let req = state
+        .take_pending_chat_request()
+        .expect("prompt should queue a worker request");
+    assert_eq!(req.endpoint.model, "qwen2.5-coder:7b");
+
+    // Simulate streamed chunks and Done
+    let repaint = state.apply_chat_events(vec![
+        crate::client::chat::ChatWorkerEvent {
+            generation: req.generation,
+            kind: crate::client::chat::ChatWorkerEventKind::Delta(
+                "Usa este comando:\n```bash\ngit status -sb\n```".to_string(),
+            ),
+        },
+        crate::client::chat::ChatWorkerEvent {
+            generation: req.generation,
+            kind: crate::client::chat::ChatWorkerEventKind::Done,
+        },
+    ]);
+    assert!(repaint);
+    let reply_frame = state.compose(120, 32).expect("chat reply frame");
+    let reply_text = frame_rows(&reply_frame).join("\n");
+    assert!(reply_text.contains("git status -sb"));
+    assert!(reply_text.contains("Insertar en terminal (Ctrl+R)"));
+    assert!(!state.hits.chat_run_command.is_empty());
+
+    // Ctrl+R switches to Terminal and stages command WITHOUT pressing Enter
+    let stage = state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Char('r'),
+        KeyModifiers::CONTROL,
+    ))]);
+    assert!(!state.chat.active);
+    assert!(matches!(
+        &stage.requests[..],
+        [ClientMessage::ClientShellPaneInput { pane_id, events }]
+            if pane_id == "pane_1"
+                && matches!(&events[..], [ClientPaneInputEvent::TextCommit(cmd)] if cmd == "git status -sb")
+    ));
+
+    // Dangerous command must be prefixed with `# [revisar] ` when staged
+    state.chat.last_command = Some(crate::client::chat::ExtractedChatCommand {
+        command: "rm -rf /tmp/demo".to_string(),
+        dangerous: true,
+    });
+    state.chat.active = true;
+    let danger_stage = state.handle_raw_events(vec![RawInputEvent::Key(
+        crate::input::TerminalKey::new(KeyCode::Char('r'), KeyModifiers::CONTROL),
+    )]);
+    assert!(matches!(
+        &danger_stage.requests[..],
+        [ClientMessage::ClientShellPaneInput { pane_id, events }]
+            if pane_id == "pane_1"
+                && matches!(&events[..], [ClientPaneInputEvent::TextCommit(cmd)] if cmd == "# [revisar] rm -rf /tmp/demo")
+    ));
+
+    // /terminal slash command switches cleanly from Chat back to Terminal
+    state.chat.active = true;
+    for ch in "/terminal".chars() {
+        state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+            KeyCode::Char(ch),
+            KeyModifiers::NONE,
+        ))]);
+    }
+    state.handle_raw_events(vec![RawInputEvent::Key(crate::input::TerminalKey::new(
+        KeyCode::Enter,
+        KeyModifiers::NONE,
+    ))]);
+    assert!(!state.chat.active);
 }

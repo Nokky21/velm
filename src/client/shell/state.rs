@@ -51,6 +51,7 @@ pub(crate) struct ClientShellConfig {
     pub(super) preferences: preferences::ClientChromePreferences,
     pub(super) startup_config_diagnostic: Option<String>,
     pub(super) startup_onboarding: bool,
+    pub(super) startup_chat: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,12 +84,12 @@ pub(super) enum ClientMobileTarget {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum TopBarAction {
+    SwitchChat,
+    SwitchTerminal,
     BackToTerminal,
-    Tokens,
     LocalAiPrompt,
-    Orchestrator,
-    AgentsHub,
-    Tutorial,
+    CommandPalette,
+    Tokens,
 }
 
 #[derive(Default)]
@@ -101,6 +102,7 @@ pub(super) struct ShellHitMap {
     pub(super) workspace_max_scroll: usize,
     pub(super) tabs: Vec<(Rect, String)>,
     pub(super) top_bar_actions: Vec<(Rect, TopBarAction)>,
+    pub(super) chat_run_command: Rect,
     pub(super) panes: Vec<PaneHit>,
     pub(super) popup: Option<PaneHit>,
     pub(super) pane_splits: Vec<PaneSplitHit>,
@@ -114,7 +116,6 @@ pub(super) struct ShellHitMap {
     pub(super) sidebar_divider: Rect,
     pub(super) sidebar_section_divider: Rect,
     pub(super) sidebar_toggle: Rect,
-    pub(super) suite_dock: Vec<(Rect, SuiteDockAction)>,
     pub(super) new_workspace: Rect,
     pub(super) new_tab: Rect,
     pub(super) tab_scroll_left: Rect,
@@ -398,14 +399,6 @@ pub(super) struct ClientHelpOverlay {
 #[derive(Debug)]
 pub(super) struct ClientGlobalMenuOverlay {
     pub(super) highlighted: usize,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum SuiteDockAction {
-    Orchestrator,
-    LocalAiPrompt,
-    AgentsHub,
-    Tutorial,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1081,6 +1074,8 @@ pub(crate) struct ClientShellState {
     pub(super) live_telemetry: crate::client::live_telemetry::LiveTelemetrySnapshot,
     pub(super) telemetry_refresh_requested: bool,
     pub(super) inline_ai: crate::client::inline_ai::InlineAiState,
+    pub(crate) chat: crate::client::chat::ChatState,
+    pub(super) chat_cancel_requested: bool,
 }
 
 pub(super) fn product_announcement_state(
@@ -1121,9 +1116,10 @@ impl ClientShellState {
         let overlay = config
             .startup_onboarding
             .then_some(ClientShellOverlay::Onboarding);
+        let startup_chat = config.startup_chat;
         let sidebar_collapsed = preferences
             .sidebar_collapsed
-            .unwrap_or(config.sidebar_start_collapsed);
+            .unwrap_or(config.sidebar_start_collapsed || startup_chat);
         let (min_width, max_width) = crate::config::validated_sidebar_bounds(
             config.sidebar_min_width,
             config.sidebar_max_width,
@@ -1253,7 +1249,58 @@ impl ClientShellState {
             live_telemetry: crate::client::live_telemetry::LiveTelemetrySnapshot::default(),
             telemetry_refresh_requested: false,
             inline_ai: crate::client::inline_ai::InlineAiState::default(),
+            chat: crate::client::chat::ChatState::new(startup_chat),
+            chat_cancel_requested: false,
         }
+    }
+
+    pub(crate) fn take_pending_chat_request(
+        &mut self,
+    ) -> Option<crate::client::chat::ChatWorkerRequest> {
+        self.chat.pending_request.take()
+    }
+
+    pub(crate) fn take_chat_cancel(&mut self) -> bool {
+        std::mem::take(&mut self.chat_cancel_requested)
+    }
+
+    pub(crate) fn apply_chat_events(
+        &mut self,
+        events: Vec<crate::client::chat::ChatWorkerEvent>,
+    ) -> bool {
+        let mut repaint = false;
+        for event in events {
+            repaint |= self.chat.apply_worker_event(event);
+        }
+        repaint
+    }
+
+    pub(super) fn cancel_chat_stream(&mut self) {
+        if self.chat.streaming {
+            self.chat.streaming = false;
+            self.chat.thinking = false;
+            self.chat.pending_request = None;
+            self.chat_cancel_requested = true;
+            self.chat.push_system("Generacion cancelada.");
+        }
+    }
+
+    pub(super) fn set_chat_active(&mut self, active: bool, outcome: &mut ClientShellInput) {
+        if self.chat.active == active {
+            return;
+        }
+        self.chat.active = active;
+        self.overlay = None;
+        self.clear_link_hover();
+        if !self.sidebar_collapsed_manual {
+            let next_collapsed = active || self.config.sidebar_start_collapsed;
+            if self.sidebar_collapsed != next_collapsed {
+                self.sidebar_collapsed = next_collapsed;
+                self.invalidate_pane_surface();
+                outcome.resize = true;
+            }
+        }
+        outcome.repaint = true;
     }
 
     pub(crate) fn take_telemetry_refresh_requested(&mut self) -> bool {

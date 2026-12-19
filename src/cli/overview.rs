@@ -388,7 +388,7 @@ pub(super) fn render_overview(report: &OverviewReport, use_color: bool) -> Strin
         format!("{dim}○ detenido — arranca ejecutando: velm{reset}")
     };
     let config_label = if report.config_exists {
-        format!("{green}✓ {}{reset}", report.config_path)
+        format!("{green}[ok] {}{reset}", report.config_path)
     } else {
         format!(
             "{yellow}○ usando defaults{reset} {dim}({}){reset}",
@@ -404,7 +404,7 @@ pub(super) fn render_overview(report: &OverviewReport, use_color: bool) -> Strin
     ));
     for tool in &report.tools {
         let badge = if tool.installed {
-            format!("{green}✓ instalado{reset}")
+            format!("{green}[ok] instalado{reset}")
         } else {
             format!("{dim}○ opcional {reset}")
         };

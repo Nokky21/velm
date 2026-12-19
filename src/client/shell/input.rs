@@ -120,6 +120,7 @@ impl ClientShellState {
             || key.kind != KeyEventKind::Press
             || self.mode != ClientShellMode::Terminal
             || self.overlay.is_some()
+            || self.chat.active
         {
             return None;
         }
@@ -272,11 +273,16 @@ impl ClientShellState {
                         if self.insert_overlay_text(&text) {
                             outcome.repaint = true;
                         } else if self.overlay.is_none() && self.mode == ClientShellMode::Terminal {
-                            self.inline_ai.note_text_committed(&text);
-                            self.push_focused_pane_event(
-                                ClientPaneInputEvent::TextCommit(text),
-                                &mut outcome,
-                            );
+                            if self.chat.active {
+                                self.chat.insert_str(&text);
+                                outcome.repaint = true;
+                            } else {
+                                self.inline_ai.note_text_committed(&text);
+                                self.push_focused_pane_event(
+                                    ClientPaneInputEvent::TextCommit(text),
+                                    &mut outcome,
+                                );
+                            }
                         }
                     }
                 }
@@ -306,11 +312,16 @@ impl ClientShellState {
                         if self.insert_overlay_text(&text) {
                             outcome.repaint = true;
                         } else if self.overlay.is_none() && self.mode == ClientShellMode::Terminal {
-                            self.inline_ai.note_text_committed(&text);
-                            self.push_focused_pane_event(
-                                ClientPaneInputEvent::Paste(text),
-                                &mut outcome,
-                            );
+                            if self.chat.active {
+                                self.chat.insert_str(&text);
+                                outcome.repaint = true;
+                            } else {
+                                self.inline_ai.note_text_committed(&text);
+                                self.push_focused_pane_event(
+                                    ClientPaneInputEvent::Paste(text),
+                                    &mut outcome,
+                                );
+                            }
                         }
                     }
                 }
@@ -557,6 +568,9 @@ impl ClientShellState {
         {
             return false;
         }
+        if self.overlay.is_none() && self.mode == ClientShellMode::Terminal && self.chat.active {
+            return true;
+        }
         if self.mode == ClientShellMode::Copy
             && self.overlay.is_none()
             && self
@@ -603,8 +617,15 @@ impl ClientShellState {
             return false;
         }
         if let Some(text) = read_clipboard_text() {
-            let inserted = self.insert_copy_search_text(&text) || self.insert_overlay_text(&text);
-            outcome.repaint |= inserted;
+            if self.overlay.is_none() && self.mode == ClientShellMode::Terminal && self.chat.active
+            {
+                self.chat.insert_str(&text);
+                outcome.repaint = true;
+            } else {
+                let inserted =
+                    self.insert_copy_search_text(&text) || self.insert_overlay_text(&text);
+                outcome.repaint |= inserted;
+            }
         }
         true
     }
@@ -671,6 +692,96 @@ impl ClientShellState {
         }
 
         match self.mode {
+            ClientShellMode::Terminal if self.chat.active => {
+                if self.config.keybinds.matches_prefix(key) {
+                    self.mode = ClientShellMode::Prefix;
+                    outcome.repaint = true;
+                    return None;
+                }
+                if key.modifiers == KeyModifiers::CONTROL {
+                    match key.code {
+                        KeyCode::Char('k') | KeyCode::Char('K') => {
+                            self.open_command_palette_overlay();
+                            outcome.repaint = true;
+                            return None;
+                        }
+                        KeyCode::Char('o') | KeyCode::Char('O') => {
+                            self.open_orchestrator_overlay();
+                            outcome.repaint = true;
+                            return None;
+                        }
+                        KeyCode::Char('r') | KeyCode::Char('R') => {
+                            self.stage_last_chat_command(outcome);
+                            return None;
+                        }
+                        KeyCode::Char('l') | KeyCode::Char('L') => {
+                            self.cancel_chat_stream();
+                            self.chat.clear();
+                            outcome.repaint = true;
+                            return None;
+                        }
+                        KeyCode::Char('c') | KeyCode::Char('C') => {
+                            if self.chat.streaming {
+                                self.cancel_chat_stream();
+                            } else {
+                                self.chat.input.clear();
+                                self.chat.cursor = 0;
+                            }
+                            outcome.repaint = true;
+                            return None;
+                        }
+                        _ => {}
+                    }
+                }
+                if key.modifiers == KeyModifiers::ALT {
+                    match key.code {
+                        KeyCode::Char('m') | KeyCode::Char('M') => {
+                            self.open_model_picker_overlay();
+                            outcome.repaint = true;
+                            return None;
+                        }
+                        KeyCode::Char('c') | KeyCode::Char('C') => {
+                            self.set_chat_active(false, outcome);
+                            return None;
+                        }
+                        _ => {}
+                    }
+                }
+                match key.code {
+                    KeyCode::Esc => {
+                        if self.chat.streaming {
+                            self.cancel_chat_stream();
+                        } else if !self.chat.input.is_empty() {
+                            self.chat.input.clear();
+                            self.chat.cursor = 0;
+                        }
+                    }
+                    KeyCode::Enter => {
+                        self.submit_chat_input(outcome);
+                    }
+                    KeyCode::Backspace => self.chat.backspace(),
+                    KeyCode::Delete => self.chat.delete(),
+                    KeyCode::Left => self.chat.move_left(),
+                    KeyCode::Right => self.chat.move_right(),
+                    KeyCode::Home => self.chat.move_home(),
+                    KeyCode::End => self.chat.move_end(),
+                    KeyCode::Up => self.chat.history_up(),
+                    KeyCode::Down => self.chat.history_down(),
+                    KeyCode::PageUp => self.chat.scroll_up(8),
+                    KeyCode::PageDown => self.chat.scroll_down(8),
+                    KeyCode::Char(ch)
+                        if !key.modifiers.contains(KeyModifiers::CONTROL)
+                            && !key.modifiers.contains(KeyModifiers::ALT)
+                            && !key.modifiers.contains(KeyModifiers::SUPER) =>
+                    {
+                        let mut buf = [0u8; 4];
+                        self.chat.insert_str(ch.encode_utf8(&mut buf));
+                    }
+                    _ => {}
+                }
+                outcome.repaint = true;
+                None
+            }
             ClientShellMode::Terminal => {
                 if let Some(binding) =
                     crate::input::resolve_direct_binding(&self.config.keybinds.keybinds, key)
@@ -725,6 +836,12 @@ impl ClientShellState {
                     {
                         self.open_model_picker_overlay();
                         outcome.repaint = true;
+                        return None;
+                    }
+                    if key.modifiers == KeyModifiers::ALT
+                        && matches!(key.code, KeyCode::Char('c') | KeyCode::Char('C'))
+                    {
+                        self.set_chat_active(true, outcome);
                         return None;
                     }
                 }

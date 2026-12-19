@@ -159,6 +159,7 @@ impl ClientShellConfig {
             preferences: preferences::ClientChromePreferences::default(),
             startup_config_diagnostic: None,
             startup_onboarding: false,
+            startup_chat: false,
         }
     }
 
@@ -169,6 +170,19 @@ impl ClientShellConfig {
 
     pub(crate) fn with_startup_onboarding(mut self, show: bool) -> Self {
         self.startup_onboarding = show;
+        self
+    }
+
+    pub(crate) fn with_startup_chat(mut self, show: bool) -> Self {
+        self.startup_chat = show;
+        self
+    }
+
+    pub(crate) fn with_default_velm_palette(mut self) -> Self {
+        self.theme_name = "vesper".to_string();
+        let mut palette = Palette::vesper();
+        palette.sidebar_bg = ratatui::style::Color::Rgb(21, 24, 31);
+        self.palette = palette;
         self
     }
 
@@ -450,7 +464,7 @@ impl ClientShellConfig {
         let sidebar_collapsed = self
             .preferences
             .sidebar_collapsed
-            .unwrap_or(self.sidebar_start_collapsed);
+            .unwrap_or(self.sidebar_start_collapsed || self.startup_chat);
         let (min_width, max_width) =
             crate::config::validated_sidebar_bounds(self.sidebar_min_width, self.sidebar_max_width)
                 .unwrap_or((18, 36));

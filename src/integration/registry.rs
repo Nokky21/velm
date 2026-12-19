@@ -377,22 +377,33 @@ pub(crate) fn resolve_antigravity_ide_executable() -> Option<PathBuf> {
 }
 
 pub(crate) fn shell_quote_command(exe: &Path, args: &[&str]) -> String {
+    let strip_ctl = |raw: &str| -> String {
+        raw.chars()
+            .filter(|c| !matches!(c, '\0' | '\r' | '\n'))
+            .collect()
+    };
+    let is_safe_bare = |value: &str| {
+        !value.is_empty()
+            && value.chars().all(|c| {
+                c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | ':' | '=' | '+')
+            })
+    };
+
     #[cfg(windows)]
     {
-        let escaped_exe = exe.to_string_lossy().replace('\'', "''");
+        let clean_exe = strip_ctl(&exe.to_string_lossy());
+        let escaped_exe = clean_exe.replace('\'', "''");
         let mut out = format!("& '{escaped_exe}'");
         for arg in args {
-            let needs_quote = arg.is_empty()
-                || arg
-                    .chars()
-                    .any(|c| c.is_whitespace() || matches!(c, '"' | '\'' | '&' | ';' | '|'));
+            let clean = strip_ctl(arg);
             out.push(' ');
-            if needs_quote {
-                out.push('\'');
-                out.push_str(&arg.replace('\'', "''"));
-                out.push('\'');
+            if is_safe_bare(&clean) {
+                out.push_str(&clean);
             } else {
-                out.push_str(arg);
+                // Inside single quotes PowerShell treats $(), backticks, and $env: literally.
+                out.push('\'');
+                out.push_str(&clean.replace('\'', "''"));
+                out.push('\'');
             }
         }
         out
@@ -401,15 +412,11 @@ pub(crate) fn shell_quote_command(exe: &Path, args: &[&str]) -> String {
     #[cfg(not(windows))]
     {
         let quote = |value: &str| {
-            let needs_quote = value.is_empty()
-                || value.chars().any(|c| {
-                    c.is_whitespace()
-                        || matches!(c, '"' | '\'' | '\\' | '$' | '`' | '&' | ';' | '|')
-                });
-            if needs_quote {
-                format!("'{}'", value.replace('\'', "'\\''"))
+            let clean = strip_ctl(value);
+            if is_safe_bare(&clean) {
+                clean
             } else {
-                value.to_string()
+                format!("'{}'", clean.replace('\'', "'\\''"))
             }
         };
         let mut out = quote(&exe.to_string_lossy());
@@ -813,4 +820,46 @@ pub(crate) fn parse_integration_version(content: &str) -> Option<u32> {
             .parse()
             .ok()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shell_quote_command_neutralizes_injection_metacharacters() {
+        let exe = Path::new("/usr/local/bin/velm");
+        let args = [
+            "$(whoami)",
+            "`id`",
+            "$env:SECRET",
+            "; rm -rf /",
+            "a\nb\rc\0d",
+            "o'reilly",
+            "simple-flag=1",
+        ];
+        let quoted = shell_quote_command(exe, &args);
+        assert!(!quoted.contains('\n'));
+        assert!(!quoted.contains('\r'));
+        assert!(!quoted.contains('\0'));
+        assert!(quoted.contains("simple-flag=1"));
+        #[cfg(not(windows))]
+        {
+            assert!(quoted.contains("'$(whoami)'"));
+            assert!(quoted.contains("'`id`'"));
+            assert!(quoted.contains("'$env:SECRET'"));
+            assert!(quoted.contains("'; rm -rf /'"));
+            assert!(quoted.contains("'o'\\''reilly'"));
+            assert!(quoted.contains("abcd"));
+        }
+        #[cfg(windows)]
+        {
+            assert!(quoted.contains("'$(whoami)'"));
+            assert!(quoted.contains("'`id`'"));
+            assert!(quoted.contains("'$env:SECRET'"));
+            assert!(quoted.contains("'; rm -rf /'"));
+            assert!(quoted.contains("'o''reilly'"));
+            assert!(quoted.contains("abcd"));
+        }
+    }
 }

@@ -79,6 +79,7 @@ impl ClientShellState {
             workspace_drop_indicator_row: None,
             live_telemetry: &self.live_telemetry,
             inline_ai: &self.inline_ai,
+            chat_active: self.chat.active,
         };
         if let Some(snapshot) = local_snapshot {
             render::render_sidebar(
@@ -237,6 +238,7 @@ impl ClientShellState {
                 workspace_drop_indicator_row,
                 live_telemetry: &self.live_telemetry,
                 inline_ai: &self.inline_ai,
+                chat_active: self.chat.active,
             },
         );
         self.hits.panes = surface
@@ -347,17 +349,36 @@ impl ClientShellState {
             let start = usize::from(bar.y) * usize::from(frame.width) + usize::from(bar.x);
             frame.cells[start..start + usize::from(bar.width)].to_vec()
         });
-        blit_pane_surface(&mut frame, &surface.frame, layout.pane_surface);
-        restore_mode_bar(&mut frame, mode_bar, mode_bar_cells.as_deref());
         let mut occlusion = crate::kitty_graphics::surface::Occlusion::default();
-        let has_selection = self
-            .selection
-            .as_ref()
-            .is_some_and(|selection| selection.is_visible());
-        let has_search = self
-            .copy_mode
-            .as_ref()
-            .is_some_and(|copy_mode| !copy_mode.search_matches.is_empty());
+        self.hits.chat_run_command = Rect::default();
+        if self.chat.active {
+            let mut composed = frame.to_ratatui_buffer()?;
+            let rendered = chat_view::render_chat_view(
+                &mut composed,
+                layout.pane_surface,
+                &self.chat,
+                &self.live_telemetry,
+                &self.config.palette,
+            );
+            self.hits.chat_run_command = rendered.run_command_rect;
+            self.hits.panes.clear();
+            self.hits.pane_splits.clear();
+            occlusion.cover(layout.pane_surface);
+            frame.replace_from_ratatui_buffer_preserving_effects(&composed, rendered.cursor);
+        } else {
+            blit_pane_surface(&mut frame, &surface.frame, layout.pane_surface);
+        }
+        restore_mode_bar(&mut frame, mode_bar, mode_bar_cells.as_deref());
+        let has_selection = !self.chat.active
+            && self
+                .selection
+                .as_ref()
+                .is_some_and(|selection| selection.is_visible());
+        let has_search = !self.chat.active
+            && self
+                .copy_mode
+                .as_ref()
+                .is_some_and(|copy_mode| !copy_mode.search_matches.is_empty());
         if has_selection || has_search {
             let cursor = frame.cursor.clone();
             let mut composed = frame.to_ratatui_buffer()?;
@@ -416,8 +437,11 @@ impl ClientShellState {
             }
             frame.replace_from_ratatui_buffer_preserving_effects(&composed, cursor);
         }
-        self.render_link_hover(&mut frame, &mut occlusion);
+        if !self.chat.active {
+            self.render_link_hover(&mut frame, &mut occlusion);
+        }
         if self.mode == ClientShellMode::Terminal
+            && !self.chat.active
             && self.overlay.is_none()
             && !has_selection
             && self.popup_terminal_id.is_none()
@@ -901,7 +925,7 @@ impl ClientShellState {
                                 cursor.x,
                                 cursor.y,
                                 hit.inner_rect.right(),
-                                "  ⟳ IA…",
+                                "  ... IA",
                                 Style::default()
                                     .fg(palette.accent)
                                     .bg(cell_bg)

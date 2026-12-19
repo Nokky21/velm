@@ -41,7 +41,7 @@ pub(super) fn run_setup_command(args: &[String]) -> io::Result<i32> {
 
     crate::platform::begin_cli_output();
     println!();
-    println!("✓ Configuración guardada en {}", config_path.display());
+    println!("[ok] Configuración guardada en {}", config_path.display());
     if let Some(theme) = &plan.theme {
         println!("  Tema              : {theme}");
     }

@@ -525,7 +525,7 @@ fn ui_state_cwd_filter_quit_and_render_alert_highlight() {
         .map(|cell| cell.symbol())
         .collect();
     assert!(buffer_text.contains("Filtro CWD: ON"));
-    assert!(buffer_text.contains("⚠"));
+    assert!(buffer_text.contains("alerta(s) contexto") || buffer_text.contains("! CONTEXTO ALTO"));
     assert!(buffer_text.contains("ejemplo-api"));
 
     // Quit with 'q'.

@@ -14,6 +14,7 @@
 
 mod attach;
 mod catalog_reload;
+pub(crate) mod chat;
 mod clipboard_forwarding;
 mod clipboard_images;
 mod config_reload;
@@ -197,12 +198,21 @@ fn run_client_with_mode(
         } else {
             crate::config::config_diagnostic_summary(&loaded_config.diagnostics)
         };
+    let start_in_chat = !is_remote_client_process()
+        && std::env::var_os("VELM_START_TERMINAL").is_none()
+        && crate::config::read_local_suite_settings().startup_layout == "chat";
     let shell_config = client_rendered_shell.then(|| {
-        shell::ClientShellConfig::from_config(&loaded_config.config)
+        let cfg = shell::ClientShellConfig::from_config(&loaded_config.config)
             .with_startup_config_diagnostic(startup_config_diagnostic)
             .with_startup_onboarding(false)
+            .with_startup_chat(start_in_chat)
             .with_keybinding_source(keybinding_source)
-            .with_process_endpoint_preferences(&socket_path)
+            .with_process_endpoint_preferences(&socket_path);
+        if loaded_config.config.theme.name.is_none() {
+            cfg.with_default_velm_palette()
+        } else {
+            cfg
+        }
     });
     let mouse_capture = loaded_config.config.ui.mouse_capture;
     let mouse_scroll_lines = loaded_config.config.ui.mouse_scroll_lines();
@@ -429,6 +439,28 @@ fn graphics_owner_is_active(
             .is_some_and(|shell| shell.endpoint_is_active(owner))
 }
 
+fn flush_shell_background_requests(
+    shell: &mut shell::ClientShellState,
+    live_telemetry_poller: Option<&live_telemetry::LiveTelemetryPoller>,
+    chat_worker: Option<&chat::ChatWorker>,
+) {
+    if shell.take_telemetry_refresh_requested() {
+        if let Some(poller) = live_telemetry_poller {
+            poller.refresh_now();
+        }
+    }
+    if shell.take_chat_cancel() {
+        if let Some(worker) = chat_worker {
+            worker.cancel_current();
+        }
+    }
+    if let Some(req) = shell.take_pending_chat_request() {
+        if let Some(worker) = chat_worker {
+            worker.submit(req);
+        }
+    }
+}
+
 /// The main client event loop.
 ///
 /// Uses a threaded architecture:
@@ -545,7 +577,11 @@ async fn run_client_loop(
     let live_telemetry_poller = state
         .shell
         .is_some()
-        .then(live_telemetry::LiveTelemetryPoller::spawn);
+        .then(|| live_telemetry::LiveTelemetryPoller::spawn_with_wakeup(event_tx.clone()));
+    let chat_worker = state
+        .shell
+        .is_some()
+        .then(|| chat::ChatWorker::spawn(event_tx.clone()));
     let inline_ai_worker = state
         .shell
         .is_some()
@@ -906,6 +942,11 @@ async fn run_client_loop(
                             inline_ai_worker.as_ref(),
                             &mut outcome,
                         );
+                        flush_shell_background_requests(
+                            shell,
+                            live_telemetry_poller.as_ref(),
+                            chat_worker.as_ref(),
+                        );
                         let frame = outcome
                             .repaint
                             .then(|| shell.compose(state.reported_size.0, state.reported_size.1))
@@ -1098,6 +1139,11 @@ async fn run_client_loop(
                     let (outcome, frame) = {
                         let shell = state.shell.as_mut().expect("checked shell mode");
                         let outcome = shell.handle_pixel_mouse(&data, geometry);
+                        flush_shell_background_requests(
+                            shell,
+                            live_telemetry_poller.as_ref(),
+                            chat_worker.as_ref(),
+                        );
                         let frame = outcome
                             .repaint
                             .then(|| shell.compose(state.reported_size.0, state.reported_size.1))
@@ -1211,6 +1257,11 @@ async fn run_client_loop(
                             std::time::Instant::now(),
                             inline_ai_worker.as_ref(),
                             &mut outcome,
+                        );
+                        flush_shell_background_requests(
+                            shell,
+                            live_telemetry_poller.as_ref(),
+                            chat_worker.as_ref(),
                         );
                         let frame = outcome
                             .repaint
@@ -2268,6 +2319,42 @@ async fn run_client_loop(
                     io::Error::new(io::ErrorKind::UnexpectedEof, "connection was lost"),
                 );
             }
+            ClientLoopEvent::TelemetryReady => {
+                if let Some(shell) = state.shell.as_mut() {
+                    let repaint = live_telemetry_poller
+                        .as_ref()
+                        .and_then(live_telemetry::LiveTelemetryPoller::try_snapshot)
+                        .is_some_and(|snap| shell.set_live_telemetry(snap));
+                    if repaint {
+                        if let Some(frame) =
+                            shell.compose(state.reported_size.0, state.reported_size.1)
+                        {
+                            state.present_frame(frame);
+                        }
+                    }
+                }
+            }
+            ClientLoopEvent::ChatUpdate => {
+                if let Some(shell) = state.shell.as_mut() {
+                    let events = chat_worker
+                        .as_ref()
+                        .map(chat::ChatWorker::drain_events)
+                        .unwrap_or_default();
+                    let repaint = shell.apply_chat_events(events);
+                    flush_shell_background_requests(
+                        shell,
+                        live_telemetry_poller.as_ref(),
+                        chat_worker.as_ref(),
+                    );
+                    if repaint {
+                        if let Some(frame) =
+                            shell.compose(state.reported_size.0, state.reported_size.1)
+                        {
+                            state.present_frame(frame);
+                        }
+                    }
+                }
+            }
             ClientLoopEvent::Timer => {
                 client_timer.fired();
                 #[cfg(unix)]
@@ -2360,19 +2447,24 @@ async fn run_client_loop(
                             outcome.actions.extend(actions);
                         }
                         let (effects, notification_repaint) = shell.tick_notifications(now);
-                        if shell.take_telemetry_refresh_requested() {
-                            if let Some(poller) = live_telemetry_poller.as_ref() {
-                                poller.refresh_now();
-                            }
-                        }
+                        flush_shell_background_requests(
+                            shell,
+                            live_telemetry_poller.as_ref(),
+                            chat_worker.as_ref(),
+                        );
                         let telemetry_repaint = live_telemetry_poller
                             .as_ref()
                             .and_then(live_telemetry::LiveTelemetryPoller::try_snapshot)
                             .is_some_and(|snap| shell.set_live_telemetry(snap));
+                        let chat_repaint = chat_worker
+                            .as_ref()
+                            .map(chat::ChatWorker::drain_events)
+                            .is_some_and(|evs| !evs.is_empty() && shell.apply_chat_events(evs));
                         let inline_ai_repaint =
                             shell.tick_inline_ai(now, inline_ai_worker.as_ref(), &mut outcome);
                         outcome.repaint |= notification_repaint
                             | telemetry_repaint
+                            | chat_repaint
                             | inline_ai_repaint
                             | shell.tick_copy_feedback(now)
                             | shell.tick_workspace_highlight(now)

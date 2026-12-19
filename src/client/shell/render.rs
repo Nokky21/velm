@@ -251,6 +251,7 @@ pub(super) struct ShellRenderState<'a> {
     pub(super) workspace_drop_indicator_row: Option<u16>,
     pub(super) live_telemetry: &'a crate::client::live_telemetry::LiveTelemetrySnapshot,
     pub(super) inline_ai: &'a crate::client::inline_ai::InlineAiState,
+    pub(super) chat_active: bool,
 }
 
 pub(super) fn render_shell(
@@ -320,6 +321,7 @@ pub(super) fn render_shell(
             config,
             state.live_telemetry,
             state.inline_ai,
+            state.chat_active,
             state.tab_scroll,
             state.reveal_focused_tab,
             state.tab_drag_insert_index,
