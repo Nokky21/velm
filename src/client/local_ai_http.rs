@@ -2362,9 +2362,40 @@ mod tests {
                 let Ok((mut stream, _)) = listener.accept() else {
                     break;
                 };
-                let mut req_buf = [0u8; 4096];
-                let n = stream.read(&mut req_buf).unwrap_or(0);
-                let req_str = String::from_utf8_lossy(&req_buf[..n]);
+                let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+                let mut req_buf = Vec::new();
+                let mut chunk = [0u8; 2048];
+                let mut header_end = None;
+                let mut expected_body = 0usize;
+                loop {
+                    match stream.read(&mut chunk) {
+                        Ok(0) => break,
+                        Ok(n) => {
+                            req_buf.extend_from_slice(&chunk[..n]);
+                            if header_end.is_none() {
+                                if let Some((pos, sep)) = find_header_end(&req_buf) {
+                                    header_end = Some(pos + sep);
+                                    let head = String::from_utf8_lossy(&req_buf[..pos]);
+                                    for line in head.lines().skip(1) {
+                                        if let Some((k, v)) = line.split_once(':') {
+                                            if k.trim().eq_ignore_ascii_case("content-length") {
+                                                expected_body =
+                                                    v.trim().parse::<usize>().unwrap_or(0);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if let Some(end) = header_end {
+                                if req_buf.len() >= end + expected_body {
+                                    break;
+                                }
+                            }
+                        }
+                        Err(_) => break,
+                    }
+                }
+                let req_str = String::from_utf8_lossy(&req_buf);
                 let path = req_str
                     .lines()
                     .next()
@@ -2379,6 +2410,7 @@ mod tests {
                 let _ = stream.write_all(header_str.as_bytes());
                 let _ = stream.write_all(&body);
                 let _ = stream.flush();
+                let _ = stream.shutdown(std::net::Shutdown::Write);
             }
         });
         (addr, handle)
