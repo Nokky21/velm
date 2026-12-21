@@ -18,6 +18,8 @@ pub(crate) struct LiveTelemetrySnapshot {
     pub(crate) ai_server_up_no_model: bool,
     pub(crate) ai_label: String,
     pub(crate) ai_model: String,
+    pub(crate) ai_recommended_model: String,
+    pub(crate) system_ram_gb: Option<u32>,
     pub(crate) ai_base_url: String,
     pub(crate) ai_models: Vec<LocalAiModelEntry>,
     pub(crate) ai_probe_summary: Vec<String>,
@@ -173,12 +175,16 @@ pub(crate) fn probe_once() -> LiveTelemetrySnapshot {
             (false, false, String::new(), String::new(), String::new())
         };
     let (context_pct, total_cost_usd, active_sessions) = scan_recent_claude_usage();
+    let ai_recommended_model = catalog.recommended_model.unwrap_or_default();
+    let system_ram_gb = catalog.system_ram_gb;
     LiveTelemetrySnapshot {
         probed: true,
         ai_online,
         ai_server_up_no_model,
         ai_label,
         ai_model,
+        ai_recommended_model,
+        system_ram_gb,
         ai_base_url,
         ai_models: catalog.models,
         ai_probe_summary: catalog.probed_summary,

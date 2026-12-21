@@ -2321,10 +2321,13 @@ async fn run_client_loop(
             }
             ClientLoopEvent::TelemetryReady => {
                 if let Some(shell) = state.shell.as_mut() {
-                    let repaint = live_telemetry_poller
+                    let mut repaint = live_telemetry_poller
                         .as_ref()
                         .and_then(live_telemetry::LiveTelemetryPoller::try_snapshot)
                         .is_some_and(|snap| shell.set_live_telemetry(snap));
+                    if !shell.chat.active {
+                        repaint |= shell.sync_inline_ai_from_surface();
+                    }
                     if repaint {
                         if let Some(frame) =
                             shell.compose(state.reported_size.0, state.reported_size.1)

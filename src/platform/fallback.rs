@@ -277,3 +277,8 @@ pub fn read_clipboard_image() -> Option<ClipboardImage> {
 pub fn show_desktop_notification(_title: &str, _body: Option<&str>) -> std::io::Result<bool> {
     Ok(false)
 }
+
+/// Unsupported platform stub.
+pub(crate) fn total_system_memory_gb() -> Option<u32> {
+    None
+}

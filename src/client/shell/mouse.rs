@@ -2009,11 +2009,21 @@ impl ClientShellState {
                     outcome.repaint = true;
                 }
             }
-            MouseEventKind::ScrollUp if self.overlay.is_none() && self.chat.active => {
+            MouseEventKind::ScrollUp
+                if self.overlay.is_none()
+                    && self.chat.active
+                    && !super::contains(self.hits.workspace_body, point)
+                    && !super::contains(self.hits.agent_body, point) =>
+            {
                 self.chat.scroll_up(3);
                 outcome.repaint = true;
             }
-            MouseEventKind::ScrollDown if self.overlay.is_none() && self.chat.active => {
+            MouseEventKind::ScrollDown
+                if self.overlay.is_none()
+                    && self.chat.active
+                    && !super::contains(self.hits.workspace_body, point)
+                    && !super::contains(self.hits.agent_body, point) =>
+            {
                 self.chat.scroll_down(3);
                 outcome.repaint = true;
             }
@@ -2308,6 +2318,9 @@ impl ClientShellState {
                     return;
                 }
                 if self.handle_endpoint_agent_click(point, outcome) {
+                    if self.chat.active {
+                        self.set_chat_active(false, outcome);
+                    }
                     return;
                 }
                 let agent_pane_id = self
@@ -2317,6 +2330,9 @@ impl ClientShellState {
                     .find(|(rect, _)| super::contains(*rect, point))
                     .map(|(_, pane_id)| pane_id.clone());
                 if let Some(pane_id) = agent_pane_id {
+                    if self.chat.active {
+                        self.set_chat_active(false, outcome);
+                    }
                     self.push_endpoint_method(
                         crate::api::schema::Method::PaneFocus(crate::api::schema::PaneTarget {
                             pane_id,

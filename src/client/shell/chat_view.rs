@@ -406,19 +406,21 @@ pub(super) fn render_chat_view(
         );
 
         let status_line = if telemetry.ai_online {
-            format!(
-                "• {} / {} · local loopback ($0 API)",
-                if telemetry.ai_label.is_empty() {
-                    "IA local"
-                } else {
-                    &telemetry.ai_label
-                },
-                if telemetry.ai_model.is_empty() {
-                    "listo"
-                } else {
-                    &telemetry.ai_model
-                }
-            )
+            let label = if telemetry.ai_label.is_empty() {
+                "IA local"
+            } else {
+                &telemetry.ai_label
+            };
+            let model = if telemetry.ai_model.is_empty() {
+                "listo"
+            } else {
+                &telemetry.ai_model
+            };
+            if col_w >= 68 {
+                format!("• {label} / {model} · chat + autocompletado Tab ($0 API)")
+            } else {
+                format!("• {label} / {model} · loopback ($0 API)")
+            }
         } else if !telemetry.ai_models.is_empty() {
             format!(
                 "o {} modelo(s) en disco · pulsa Alt+M o escribe /model",

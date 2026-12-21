@@ -631,7 +631,13 @@ pub(crate) enum ModelPickerRowKind {
         detected_cli: bool,
         detected_ide: bool,
     },
-    PullLlama32,
+    InstallRecommended {
+        ollama_tag: String,
+        lmstudio_slug: String,
+        size_label: String,
+        purpose: String,
+        primary: bool,
+    },
     Rescan,
 }
 
@@ -1119,7 +1125,7 @@ impl ClientShellState {
         let startup_chat = config.startup_chat;
         let sidebar_collapsed = preferences
             .sidebar_collapsed
-            .unwrap_or(config.sidebar_start_collapsed || startup_chat);
+            .unwrap_or(config.sidebar_start_collapsed);
         let (min_width, max_width) = crate::config::validated_sidebar_bounds(
             config.sidebar_min_width,
             config.sidebar_max_width,
@@ -1292,14 +1298,6 @@ impl ClientShellState {
         self.chat.active = active;
         self.overlay = None;
         self.clear_link_hover();
-        if !self.sidebar_collapsed_manual {
-            let next_collapsed = active || self.config.sidebar_start_collapsed;
-            if self.sidebar_collapsed != next_collapsed {
-                self.sidebar_collapsed = next_collapsed;
-                self.invalidate_pane_surface();
-                outcome.resize = true;
-            }
-        }
         outcome.repaint = true;
     }
 

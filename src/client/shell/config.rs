@@ -464,7 +464,7 @@ impl ClientShellConfig {
         let sidebar_collapsed = self
             .preferences
             .sidebar_collapsed
-            .unwrap_or(self.sidebar_start_collapsed || self.startup_chat);
+            .unwrap_or(self.sidebar_start_collapsed);
         let (min_width, max_width) =
             crate::config::validated_sidebar_bounds(self.sidebar_min_width, self.sidebar_max_width)
                 .unwrap_or((18, 36));

@@ -1234,6 +1234,18 @@ fn process_session_id(pid: u32) -> Option<i32> {
     fields.get(3)?.parse().ok()
 }
 
+/// Returns total physical system RAM rounded to the nearest GiB.
+pub(crate) fn total_system_memory_gb() -> Option<u32> {
+    let meminfo = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let line = meminfo.lines().find(|l| l.starts_with("MemTotal:"))?;
+    let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    if kb == 0 {
+        return None;
+    }
+    let gib = (kb.saturating_add(524_288) / 1_048_576).max(1);
+    u32::try_from(gib).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

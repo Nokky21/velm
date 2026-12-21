@@ -400,7 +400,7 @@ impl InlineAiState {
             if telemetry.ai_server_up_no_model && !self.warned_no_model_once {
                 self.warned_no_model_once = true;
                 self.set_banner(
-                    " ! IA local encendida sin modelos — pulsa Ctrl+G para sugerir `ollama pull llama3.2` ",
+                    " ! IA local sin modelos — pulsa Alt+M para ver recomendaciones para tu equipo ",
                     InlineAiPillTone::Warning,
                     BANNER_LONG_TTL,
                 );
@@ -881,7 +881,7 @@ impl InlineAiWorker {
                         None => match probe_local_ai() {
                             LocalAiProbeOutcome::Ready(ep) => Ok(ep),
                             LocalAiProbeOutcome::ServerWithoutModels { label, .. } => Err(format!(
-                                "{label} no tiene modelos instalados (ejecuta `ollama pull llama3.2`)"
+                                "{label} no tiene modelos instalados (pulsa Alt+M para ver recomendaciones)"
                             )),
                             LocalAiProbeOutcome::Offline => {
                                 Err("IA local sin conectar en 127.0.0.1".to_string())
@@ -976,6 +976,24 @@ pub(crate) fn try_spawn_background_ollama() -> bool {
     };
     let mut cmd = Command::new(exe);
     cmd.arg("serve")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd.spawn().is_ok()
+}
+
+pub(crate) fn try_spawn_background_lmstudio() -> bool {
+    let Some(exe) = crate::client::local_ai_http::resolve_lmstudio_cli_executable() else {
+        return false;
+    };
+    let mut cmd = Command::new(exe);
+    cmd.args(["server", "start"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

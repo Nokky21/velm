@@ -1201,6 +1201,28 @@ pub fn process_exists(pid: u32) -> bool {
     }
 }
 
+/// Returns total physical system RAM rounded to the nearest GiB.
+pub(crate) fn total_system_memory_gb() -> Option<u32> {
+    let mut mem_bytes: u64 = 0;
+    let mut len = std::mem::size_of::<u64>();
+    // SAFETY: `mem_bytes` points to valid writable storage of size `len`, and
+    // the C string literal is NUL-terminated.
+    let rc = unsafe {
+        libc::sysctlbyname(
+            c"hw.memsize".as_ptr(),
+            (&raw mut mem_bytes).cast(),
+            &mut len,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    if rc != 0 || len != std::mem::size_of::<u64>() || mem_bytes == 0 {
+        return None;
+    }
+    let gib = (mem_bytes.saturating_add(536_870_912) / 1_073_741_824).max(1);
+    u32::try_from(gib).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

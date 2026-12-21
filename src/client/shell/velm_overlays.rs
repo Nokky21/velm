@@ -943,8 +943,35 @@ pub(crate) fn build_model_picker_rows(
             running: entry.running,
         });
     }
-    if !telemetry.ai_models.iter().any(|m| m.server_key == "ollama") {
-        rows.push(ModelPickerRowKind::PullLlama32);
+    let existing_lower: Vec<String> = telemetry
+        .ai_models
+        .iter()
+        .map(|m| m.model.to_ascii_lowercase())
+        .collect();
+    for rec in crate::client::local_ai_http::recommended_download_models(telemetry.system_ram_gb) {
+        if !telemetry.ai_models.is_empty() && !rec.primary {
+            continue;
+        }
+        let tag_base = rec
+            .ollama_tag
+            .split(':')
+            .next()
+            .unwrap_or(rec.ollama_tag)
+            .to_ascii_lowercase();
+        let already_installed = existing_lower.iter().any(|m| {
+            *m == rec.ollama_tag.to_ascii_lowercase()
+                || m.starts_with(&format!("{tag_base}:"))
+                || m.contains(&rec.lmstudio_slug.to_ascii_lowercase())
+        });
+        if !already_installed {
+            rows.push(ModelPickerRowKind::InstallRecommended {
+                ollama_tag: rec.ollama_tag.to_string(),
+                lmstudio_slug: rec.lmstudio_slug.to_string(),
+                size_label: rec.size_label.to_string(),
+                purpose: rec.purpose.to_string(),
+                primary: rec.primary,
+            });
+        }
     }
     for (idx, spec) in HUB_AGENTS.iter().enumerate() {
         let detected_cli = crate::integration::resolve_agent_executable(spec.detect_cmds).is_some();
@@ -990,8 +1017,16 @@ pub(crate) fn filtered_model_picker_indices(
                         || "agente cli".contains(&q)
                 })
             }
-            ModelPickerRowKind::PullLlama32 => {
-                "ollama pull llama3.2 descargar instalar modelo".contains(&q)
+            ModelPickerRowKind::InstallRecommended {
+                ollama_tag,
+                lmstudio_slug,
+                purpose,
+                ..
+            } => {
+                ollama_tag.to_ascii_lowercase().contains(&q)
+                    || lmstudio_slug.to_ascii_lowercase().contains(&q)
+                    || purpose.to_ascii_lowercase().contains(&q)
+                    || "descargar instalar recomendado modelo ollama lmstudio".contains(&q)
             }
             ModelPickerRowKind::Rescan => "reescanear rescan actualizar refrescar".contains(&q),
         })
@@ -1055,17 +1090,21 @@ pub(super) fn render_model_picker_overlay(
         search_style,
     );
 
+    let ram_prefix = telemetry
+        .system_ram_gb
+        .map(|gb| format!("Equipo: {gb} GB RAM · "))
+        .unwrap_or_default();
     let summary_line = if let Some(msg) = picker.status_message.as_deref() {
         format!(" {msg}")
     } else if !picker.probe_summary.is_empty() {
-        format!(" Servidores: {}", picker.probe_summary.join(" · "))
+        format!(" {ram_prefix}{}", picker.probe_summary.join(" · "))
     } else if !telemetry.ai_models.is_empty() {
         format!(
-            " {} modelo(s) en disco (Enter inicia Ollama y activa el modelo)",
+            " {ram_prefix}{} modelo(s) en disco (Enter inicia y activa)",
             telemetry.ai_models.len()
         )
     } else {
-        " Escaneado: Ollama :11434 · LM Studio :1234 · llama.cpp :8080 · Jan :1337".to_string()
+        format!(" {ram_prefix}Ollama :11434 · LM Studio :1234 · llama.cpp :8080 · Jan :1337")
     };
     put_text(
         buffer,
@@ -1112,12 +1151,15 @@ pub(super) fn render_model_picker_overlay(
                     let active = telemetry.ai_online
                         && !telemetry.ai_model.is_empty()
                         && telemetry.ai_model.eq_ignore_ascii_case(model);
-                    let state = if active {
-                        "[activo]"
-                    } else if *running {
-                        "[listo] Enter activar"
-                    } else {
-                        "[en disco] Enter iniciar"
+                    let recommended = !telemetry.ai_recommended_model.is_empty()
+                        && telemetry.ai_recommended_model.eq_ignore_ascii_case(model);
+                    let state = match (active, recommended, *running) {
+                        (true, true, _) => "[activo · rec]",
+                        (true, false, _) => "[activo]",
+                        (false, true, true) => "[listo · rec] Enter activar",
+                        (false, true, false) => "[en disco · rec] Enter iniciar",
+                        (false, false, true) => "[listo] Enter activar",
+                        (false, false, false) => "[en disco] Enter iniciar",
                     };
                     (
                         format!(
@@ -1147,10 +1189,23 @@ pub(super) fn render_model_picker_overlay(
                         false,
                     )
                 }
-                ModelPickerRowKind::PullLlama32 => (
-                    "  [descargar] ollama pull llama3.2 (~2 GB, $0 API)".to_string(),
-                    false,
-                ),
+                ModelPickerRowKind::InstallRecommended {
+                    ollama_tag,
+                    size_label,
+                    purpose,
+                    primary,
+                    ..
+                } => {
+                    let badge = if *primary {
+                        "descargar · rec"
+                    } else {
+                        "descargar"
+                    };
+                    (
+                        format!("  [{badge} · {size_label}] {ollama_tag} — {purpose}"),
+                        false,
+                    )
+                }
                 ModelPickerRowKind::Rescan => (
                     "  [accion] Re-escanear modelos locales y agentes (r)".to_string(),
                     false,

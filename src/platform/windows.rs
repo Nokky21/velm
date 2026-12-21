@@ -3329,6 +3329,22 @@ impl Drop for InputSourceRestore {
     }
 }
 
+/// Returns total physical system RAM rounded to the nearest GiB.
+pub(crate) fn total_system_memory_gb() -> Option<u32> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+
+    // SAFETY: MEMORYSTATUSEX is a plain C struct where zero-initialization is valid
+    // before setting `dwLength`.
+    let mut status: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    status.dwLength = u32::try_from(std::mem::size_of::<MEMORYSTATUSEX>()).ok()?;
+    // SAFETY: `status` is properly initialized with its struct size.
+    if unsafe { GlobalMemoryStatusEx(&mut status) } == 0 || status.ullTotalPhys == 0 {
+        return None;
+    }
+    let gib = (status.ullTotalPhys.saturating_add(536_870_912) / 1_073_741_824).max(1);
+    u32::try_from(gib).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use std::{

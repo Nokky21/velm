@@ -1945,9 +1945,11 @@ fn opencode_style_chat_starts_ready_streams_and_stages_commands_safely() {
     });
 
     assert!(state.chat.active);
-    assert!(state.sidebar_collapsed);
+    assert!(!state.sidebar_collapsed);
     let initial = state.compose(120, 32).expect("chat initial frame");
     let initial_text = frame_rows(&initial).join("\n");
+    assert!(initial_text.contains("spaces"));
+    assert!(initial_text.contains("agents"));
     assert!(initial_text.contains("v e l m"));
     assert!(initial_text.contains("Ollama / qwen2.5-coder:7b"));
     assert!(initial_text.contains("Chat"));

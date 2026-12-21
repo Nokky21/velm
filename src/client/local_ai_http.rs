@@ -9,10 +9,11 @@ use std::time::{Duration, Instant};
 const PROBE_CONNECT_TIMEOUT: Duration = Duration::from_millis(750);
 const PROBE_READ_TIMEOUT: Duration = Duration::from_millis(2500);
 const COMPLETE_CONNECT_TIMEOUT: Duration = Duration::from_millis(900);
-const COMPLETE_READ_TIMEOUT: Duration = Duration::from_secs(12);
+const COMPLETE_READ_TIMEOUT: Duration = Duration::from_secs(15);
 const STREAM_READ_POLL_TIMEOUT: Duration = Duration::from_millis(250);
 const STREAM_TOTAL_TIMEOUT: Duration = Duration::from_secs(90);
 const OLLAMA_CLI_TIMEOUT: Duration = Duration::from_millis(1200);
+const LMSTUDIO_CLI_TIMEOUT: Duration = Duration::from_millis(1500);
 const MAX_HTTP_RESPONSE_BYTES: usize = 1024 * 1024;
 const MAX_STREAM_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 
@@ -37,6 +38,10 @@ pub(crate) struct LocalAiModelEntry {
 pub(crate) struct LocalAiCatalog {
     pub models: Vec<LocalAiModelEntry>,
     pub active: Option<LocalAiEndpoint>,
+    pub recommended_model: Option<String>,
+    pub system_ram_gb: Option<u32>,
+    pub ollama_http_online: bool,
+    pub lmstudio_http_online: bool,
     pub server_without_models: Option<(String, String)>,
     pub probed_summary: Vec<String>,
     pub probe_diagnostics: Vec<String>,
@@ -196,8 +201,229 @@ pub(crate) fn sanitize_untrusted_text(raw: &str, allow_newlines: bool) -> String
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct RecommendedLocalModel {
+    pub ollama_tag: &'static str,
+    pub lmstudio_slug: &'static str,
+    pub size_label: &'static str,
+    pub purpose: &'static str,
+    pub primary: bool,
+}
+
+pub(crate) fn is_embedding_or_non_chat_model(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    [
+        "embed",
+        "bge-",
+        "rerank",
+        "nomic-embed",
+        "mxbai-embed",
+        "all-minilm",
+        "snowflake-arctic-embed",
+        "e5-",
+        "whisper",
+        "mmproj",
+        "text-embedding",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
+pub(crate) fn recommended_download_models(ram_gb: Option<u32>) -> Vec<RecommendedLocalModel> {
+    match ram_gb {
+        Some(r) if r <= 8 => vec![
+            RecommendedLocalModel {
+                ollama_tag: "qwen2.5-coder:3b",
+                lmstudio_slug: "Qwen/Qwen2.5-Coder-3B-Instruct-GGUF",
+                size_label: "2.0 GB",
+                purpose: "codigo ligero (8 GB)",
+                primary: true,
+            },
+            RecommendedLocalModel {
+                ollama_tag: "qwen2.5-coder:1.5b",
+                lmstudio_slug: "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF",
+                size_label: "1.0 GB",
+                purpose: "ultra rapido en CPU",
+                primary: false,
+            },
+            RecommendedLocalModel {
+                ollama_tag: "llama3.2:3b",
+                lmstudio_slug: "lmstudio-community/Llama-3.2-3B-Instruct-GGUF",
+                size_label: "2.0 GB",
+                purpose: "chat general ligero",
+                primary: false,
+            },
+        ],
+        Some(r) if r > 20 => vec![
+            RecommendedLocalModel {
+                ollama_tag: "qwen2.5-coder:14b",
+                lmstudio_slug: "Qwen/Qwen2.5-Coder-14B-Instruct-GGUF",
+                size_label: "9.0 GB",
+                purpose: "alta precision codigo",
+                primary: true,
+            },
+            RecommendedLocalModel {
+                ollama_tag: "qwen2.5-coder:7b",
+                lmstudio_slug: "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF",
+                size_label: "4.7 GB",
+                purpose: "autocompletado muy rapido",
+                primary: false,
+            },
+            RecommendedLocalModel {
+                ollama_tag: "llama3.1:8b",
+                lmstudio_slug: "lmstudio-community/Meta-Llama-3.1-8B-Instruct-GGUF",
+                size_label: "4.9 GB",
+                purpose: "chat general rapido",
+                primary: false,
+            },
+        ],
+        _ => vec![
+            RecommendedLocalModel {
+                ollama_tag: "qwen2.5-coder:7b",
+                lmstudio_slug: "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF",
+                size_label: "4.7 GB",
+                purpose: "codigo y autocompletar",
+                primary: true,
+            },
+            RecommendedLocalModel {
+                ollama_tag: "qwen2.5-coder:3b",
+                lmstudio_slug: "Qwen/Qwen2.5-Coder-3B-Instruct-GGUF",
+                size_label: "2.0 GB",
+                purpose: "autocompletado instantaneo",
+                primary: false,
+            },
+            RecommendedLocalModel {
+                ollama_tag: "llama3.2:3b",
+                lmstudio_slug: "lmstudio-community/Llama-3.2-3B-Instruct-GGUF",
+                size_label: "2.0 GB",
+                purpose: "chat general ligero",
+                primary: false,
+            },
+        ],
+    }
+}
+
+pub(crate) fn score_model_for_autocomplete_and_chat(
+    model: &str,
+    running: bool,
+    ram_gb: Option<u32>,
+) -> i32 {
+    if is_embedding_or_non_chat_model(model) {
+        return -1000;
+    }
+    let lower = model.to_ascii_lowercase();
+    let mut score = 0i32;
+    if running {
+        score += 40;
+    }
+    if lower.contains("coder") || lower.contains("code") {
+        score += 50;
+    }
+    if lower.contains("qwen") {
+        score += 30;
+    } else if lower.contains("llama") || lower.contains("deepseek") || lower.contains("gemma") {
+        score += 15;
+    }
+    if lower.contains("instruct") || lower.contains("chat") {
+        score += 10;
+    }
+    match ram_gb {
+        Some(r) if r <= 8 => {
+            if lower.contains("1.5b") || lower.contains("3b") || lower.contains("4b") {
+                score += 25;
+            } else if lower.contains("14b") || lower.contains("32b") || lower.contains("70b") {
+                score -= 25;
+            }
+        }
+        Some(r) if r > 20 => {
+            if lower.contains("14b") || lower.contains("8b") || lower.contains("7b") {
+                score += 25;
+            }
+        }
+        _ => {
+            if lower.contains("7b") || lower.contains("8b") || lower.contains("3b") {
+                score += 25;
+            } else if lower.contains("32b") || lower.contains("70b") {
+                score -= 20;
+            }
+        }
+    }
+    score
+}
+
+pub(crate) fn pick_recommended_installed_model(
+    models: &[LocalAiModelEntry],
+    ram_gb: Option<u32>,
+) -> Option<String> {
+    models
+        .iter()
+        .filter(|m| !is_embedding_or_non_chat_model(&m.model))
+        .max_by_key(|m| score_model_for_autocomplete_and_chat(&m.model, m.running, ram_gb))
+        .map(|m| m.model.clone())
+}
+
+fn lmstudio_http_config_paths() -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
+        paths.push(
+            PathBuf::from(home)
+                .join(".lmstudio")
+                .join(".internal")
+                .join("http-server-config.json"),
+        );
+    }
+    if let Some(profile) = std::env::var_os("USERPROFILE").filter(|v| !v.is_empty()) {
+        let p = PathBuf::from(profile)
+            .join(".lmstudio")
+            .join(".internal")
+            .join("http-server-config.json");
+        if !paths.contains(&p) {
+            paths.push(p);
+        }
+    }
+    #[cfg(windows)]
+    if let Some(appdata) = std::env::var_os("APPDATA").filter(|v| !v.is_empty()) {
+        let p = PathBuf::from(appdata)
+            .join("LM Studio")
+            .join(".internal")
+            .join("http-server-config.json");
+        if !paths.contains(&p) {
+            paths.push(p);
+        }
+    }
+    paths
+}
+
+fn read_lmstudio_configured_port() -> Option<u16> {
+    for path in lmstudio_http_config_paths() {
+        let Ok(bytes) = std::fs::read(&path) else {
+            continue;
+        };
+        let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            continue;
+        };
+        let port = json
+            .get("port")
+            .or_else(|| json.get("lastPort"))
+            .and_then(|v| v.as_u64())
+            .and_then(|p| u16::try_from(p).ok())
+            .filter(|&p| p >= 1024);
+        if port.is_some() {
+            return port;
+        }
+    }
+    None
+}
+
 pub(crate) fn default_candidates() -> Vec<ProbeCandidateSpec> {
     let mut specs = Vec::new();
+    if let Some(port) = read_lmstudio_configured_port().filter(|&p| p != 1234) {
+        specs.push(ProbeCandidateSpec {
+            label: "LM Studio".to_string(),
+            base_url: format!("http://127.0.0.1:{port}/v1"),
+            default_port: port,
+        });
+    }
     if let Ok(raw_ollama) = std::env::var("OLLAMA_HOST") {
         if let Some(url) = normalize_loopback_env_url(&raw_ollama, 11434) {
             specs.push(ProbeCandidateSpec {
@@ -573,6 +799,9 @@ fn infer_server_label(
     base_url: &str,
     default_label: &str,
 ) -> String {
+    if !default_label.is_empty() && !default_label.eq_ignore_ascii_case("Local AI") {
+        return default_label.to_string();
+    }
     if base_url.contains(":11434") {
         return "Ollama".to_string();
     }
@@ -673,59 +902,67 @@ pub(crate) fn discover_local_ai_catalog() -> LocalAiCatalog {
         cfg.server.as_deref(),
     );
 
-    // Include Ollama models on disk or reported by `ollama list` even when HTTP is down.
-    let mut ollama_offline = discover_ollama_disk_models();
-    for m in discover_ollama_cli_models() {
-        if !ollama_offline.iter().any(|e| e.eq_ignore_ascii_case(&m)) {
-            ollama_offline.push(m);
-        }
-    }
-    if !ollama_offline.is_empty() {
-        catalog.probe_diagnostics.push(format!(
-            "ollama disco/cli: {} modelo(s)",
-            ollama_offline.len()
-        ));
-    }
-    for model in ollama_offline {
-        let already_listed = catalog
-            .models
-            .iter()
-            .any(|m| m.server_key == "ollama" && m.model.eq_ignore_ascii_case(&model));
-        if !already_listed {
-            catalog.models.push(LocalAiModelEntry {
-                model,
-                server_label: "Ollama".to_string(),
-                server_key: "ollama".to_string(),
-                base_url: "http://127.0.0.1:11434/v1".to_string(),
-                running: false,
-            });
-        }
-    }
-
-    // Include GGUF models downloaded locally by LM Studio.
-    let lms_disk = discover_lmstudio_disk_models();
-    if !lms_disk.is_empty() {
-        catalog.probe_diagnostics.push(format!(
-            "lm studio disco: {} modelo(s) .gguf",
-            lms_disk.len()
-        ));
-    }
-    for model in lms_disk {
-        let already_listed = catalog
-            .models
-            .iter()
-            .any(|m| m.server_key == "lmstudio" && m.model.eq_ignore_ascii_case(&model));
-        if !already_listed {
-            catalog.models.push(LocalAiModelEntry {
-                model,
-                server_label: "LM Studio".to_string(),
-                server_key: "lmstudio".to_string(),
-                base_url: "http://127.0.0.1:1234/v1".to_string(),
-                running: false,
-            });
+    // Ollama: live HTTP is strictly authoritative; otherwise CLI `ollama list`;
+    // only fall back to blob-verified disk manifests when neither is available.
+    if !catalog.ollama_http_online {
+        let (source, ollama_offline) = match discover_ollama_cli_models() {
+            Some(cli_models) => ("ollama list", cli_models),
+            None => ("ollama disco", discover_ollama_disk_models()),
+        };
+        catalog
+            .probe_diagnostics
+            .push(format!("{source}: {} modelo(s)", ollama_offline.len()));
+        for model in ollama_offline {
+            let already_listed = catalog
+                .models
+                .iter()
+                .any(|m| m.server_key == "ollama" && m.model.eq_ignore_ascii_case(&model));
+            if !already_listed {
+                catalog.models.push(LocalAiModelEntry {
+                    model,
+                    server_label: "Ollama".to_string(),
+                    server_key: "ollama".to_string(),
+                    base_url: "http://127.0.0.1:11434/v1".to_string(),
+                    running: false,
+                });
+            }
         }
     }
 
+    // LM Studio: live HTTP is strictly authoritative; otherwise CLI `lms ls --json`;
+    // only fall back to disk scan (honoring downloadsFolder) when neither is available.
+    if !catalog.lmstudio_http_online {
+        let (source, lms_offline) = match discover_lmstudio_cli_models() {
+            Some(cli_models) => ("lms ls", cli_models),
+            None => ("lm studio disco", discover_lmstudio_disk_models()),
+        };
+        if !lms_offline.is_empty() || source == "lms ls" {
+            catalog
+                .probe_diagnostics
+                .push(format!("{source}: {} modelo(s)", lms_offline.len()));
+        }
+        let default_lms_port = read_lmstudio_configured_port().unwrap_or(1234);
+        let default_lms_url = format!("http://127.0.0.1:{default_lms_port}/v1");
+        for model in lms_offline {
+            let already_listed = catalog
+                .models
+                .iter()
+                .any(|m| m.server_key == "lmstudio" && m.model.eq_ignore_ascii_case(&model));
+            if !already_listed {
+                catalog.models.push(LocalAiModelEntry {
+                    model,
+                    server_label: "LM Studio".to_string(),
+                    server_key: "lmstudio".to_string(),
+                    base_url: default_lms_url.clone(),
+                    running: false,
+                });
+            }
+        }
+    }
+
+    catalog.system_ram_gb = crate::platform::total_system_memory_gb();
+    catalog.recommended_model =
+        pick_recommended_installed_model(&catalog.models, catalog.system_ram_gb);
     catalog
 }
 
@@ -805,6 +1042,7 @@ fn probe_single_candidate(
 
     if tcp_connected && is_ollama {
         // Probe /api/ps first so currently loaded models are prioritized.
+        let mut ollama_authoritative = false;
         let mut loaded_models = Vec::new();
         if let Ok((ps_status, ps_body)) = http_get_json(
             &candidate.addr,
@@ -815,7 +1053,11 @@ fn probe_single_candidate(
         ) {
             if (200..300).contains(&ps_status) && is_valid_json(&ps_body) {
                 responded = true;
-                loaded_models = parse_ollama_tags_list(&ps_body);
+                ollama_authoritative = true;
+                loaded_models = parse_ollama_tags_list(&ps_body)
+                    .into_iter()
+                    .filter(|m| !is_embedding_or_non_chat_model(m))
+                    .collect();
                 notes.push(format!(
                     "/api/ps -> HTTP {ps_status} ({})",
                     loaded_models.len()
@@ -834,7 +1076,11 @@ fn probe_single_candidate(
         ) {
             if (200..300).contains(&tag_status) && is_valid_json(&tag_body) {
                 responded = true;
-                tag_models = parse_ollama_tags_list(&tag_body);
+                ollama_authoritative = true;
+                tag_models = parse_ollama_tags_list(&tag_body)
+                    .into_iter()
+                    .filter(|m| !is_embedding_or_non_chat_model(m))
+                    .collect();
                 notes.push(format!(
                     "/api/tags -> HTTP {tag_status} ({})",
                     tag_models.len()
@@ -843,16 +1089,16 @@ fn probe_single_candidate(
                 notes.push(format!("/api/tags -> HTTP {tag_status}"));
             }
         }
-        if !loaded_models.is_empty() || !tag_models.is_empty() {
+        if ollama_authoritative {
             let mut merged = Vec::new();
             push_unique_models(&mut merged, loaded_models);
             push_unique_models(&mut merged, tag_models);
-            push_unique_models(&mut merged, models);
             models = merged;
         }
     }
 
     if tcp_connected && is_lmstudio {
+        let mut lms_authoritative = false;
         let mut lms_priority = Vec::new();
         if let Ok((v0_status, v0_body)) = http_get_json(
             &candidate.addr,
@@ -863,6 +1109,7 @@ fn probe_single_candidate(
         ) {
             if (200..300).contains(&v0_status) && is_valid_json(&v0_body) {
                 responded = true;
+                lms_authoritative = true;
                 let parsed = parse_lmstudio_v0_models(&v0_body);
                 notes.push(format!(
                     "/api/v0/models -> HTTP {v0_status} ({})",
@@ -882,6 +1129,7 @@ fn probe_single_candidate(
         ) {
             if (200..300).contains(&v1_status) && is_valid_json(&v1_body) {
                 responded = true;
+                lms_authoritative = true;
                 let parsed = parse_lmstudio_v1_models(&v1_body);
                 notes.push(format!(
                     "/api/v1/models -> HTTP {v1_status} ({})",
@@ -892,10 +1140,10 @@ fn probe_single_candidate(
                 notes.push(format!("/api/v1/models -> HTTP {v1_status}"));
             }
         }
-        if !lms_priority.is_empty() {
-            let mut merged = lms_priority;
-            push_unique_models(&mut merged, models);
-            models = merged;
+        if lms_authoritative {
+            models = lms_priority;
+        } else {
+            models.retain(|m| !is_embedding_or_non_chat_model(m));
         }
     }
 
@@ -909,7 +1157,10 @@ fn probe_single_candidate(
         ) {
             if (200..300).contains(&props_status) && is_valid_json(&props_body) {
                 responded = true;
-                let parsed = parse_llamacpp_props_models(&props_body);
+                let parsed: Vec<String> = parse_llamacpp_props_models(&props_body)
+                    .into_iter()
+                    .filter(|m| !is_embedding_or_non_chat_model(m))
+                    .collect();
                 notes.push(format!("/props -> HTTP {props_status} ({})", parsed.len()));
                 push_unique_models(&mut models, parsed);
             } else {
@@ -917,6 +1168,8 @@ fn probe_single_candidate(
             }
         }
     }
+
+    models.retain(|m| !is_embedding_or_non_chat_model(m));
 
     let diagnostic = format!(
         "{label} {} [{}]: {}",
@@ -991,6 +1244,11 @@ pub(crate) fn discover_local_ai_catalog_with_candidates(
     for probe in probes.into_iter().flatten() {
         catalog.probe_diagnostics.push(probe.diagnostic.clone());
         if probe.responded {
+            if probe.server_key == "ollama" {
+                catalog.ollama_http_online = true;
+            } else if probe.server_key == "lmstudio" {
+                catalog.lmstudio_http_online = true;
+            }
             let port_key = (probe.server_key.clone(), probe.addr.port());
             if seen_summary_ports.insert(port_key) {
                 catalog.probed_summary.push(format!(
@@ -1049,6 +1307,9 @@ pub(crate) fn discover_local_ai_catalog_with_candidates(
         });
     }
 
+    catalog.system_ram_gb = crate::platform::total_system_memory_gb();
+    catalog.recommended_model =
+        pick_recommended_installed_model(&catalog.models, catalog.system_ram_gb);
     catalog
 }
 
@@ -1128,6 +1389,10 @@ pub(crate) fn discover_ollama_disk_models() -> Vec<String> {
 
 pub(crate) fn discover_ollama_disk_models_in(manifests_root: &Path) -> Vec<String> {
     let mut out = Vec::new();
+    let blobs_dir = manifests_root
+        .parent()
+        .map(|p| p.join("blobs"))
+        .filter(|p| p.is_dir());
     let Ok(registries) = std::fs::read_dir(manifests_root) else {
         return out;
     };
@@ -1164,7 +1429,11 @@ pub(crate) fn discover_ollama_disk_models_in(manifests_root: &Path) -> Vec<Strin
                     continue;
                 };
                 for tag in tags.flatten() {
-                    if !tag.path().is_file() {
+                    let tag_path = tag.path();
+                    if !tag_path.is_file() {
+                        continue;
+                    }
+                    if !ollama_manifest_is_intact(&tag_path, blobs_dir.as_deref()) {
                         continue;
                     }
                     let tag_name =
@@ -1177,7 +1446,9 @@ pub(crate) fn discover_ollama_disk_models_in(manifests_root: &Path) -> Vec<Strin
                     } else {
                         format!("{ns_name}/{repo_name}:{tag_name}")
                     };
-                    out.push(full);
+                    if !is_embedding_or_non_chat_model(&full) {
+                        out.push(full);
+                    }
                 }
             }
         }
@@ -1187,8 +1458,48 @@ pub(crate) fn discover_ollama_disk_models_in(manifests_root: &Path) -> Vec<Strin
     out
 }
 
-pub(crate) fn discover_ollama_cli_models() -> Vec<String> {
-    let mut cmd = Command::new("ollama");
+fn ollama_manifest_is_intact(manifest_path: &Path, blobs_dir: Option<&Path>) -> bool {
+    let Ok(bytes) = std::fs::read(manifest_path) else {
+        return false;
+    };
+    let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+        return false;
+    };
+    let Some(blobs) = blobs_dir else {
+        return false;
+    };
+    let mut digests = Vec::new();
+    if let Some(cfg_digest) = json
+        .get("config")
+        .and_then(|c| c.get("digest"))
+        .and_then(|v| v.as_str())
+    {
+        if cfg_digest.starts_with("sha256:") {
+            digests.push(cfg_digest);
+        }
+    }
+    if let Some(layers) = json.get("layers").and_then(|l| l.as_array()) {
+        for layer in layers {
+            if let Some(d) = layer.get("digest").and_then(|v| v.as_str()) {
+                if d.starts_with("sha256:") {
+                    digests.push(d);
+                }
+            }
+        }
+    }
+    if digests.is_empty() {
+        return false;
+    }
+    digests.into_iter().all(|digest| {
+        let hex = &digest["sha256:".len()..];
+        let blob_path = blobs.join(format!("sha256-{hex}"));
+        std::fs::metadata(blob_path).is_ok_and(|m| m.is_file() && m.len() > 0)
+    })
+}
+
+pub(crate) fn discover_ollama_cli_models() -> Option<Vec<String>> {
+    let exe = crate::integration::resolve_agent_executable(&["ollama"])?;
+    let mut cmd = Command::new(exe);
     cmd.arg("list")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -1199,21 +1510,23 @@ pub(crate) fn discover_ollama_cli_models() -> Vec<String> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    let Ok(mut child) = cmd.spawn() else {
-        return Vec::new();
-    };
+    let mut child = cmd.spawn().ok()?;
     let deadline = Instant::now() + OLLAMA_CLI_TIMEOUT;
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
                 if !status.success() {
-                    return Vec::new();
+                    return None;
                 }
                 let mut stdout = String::new();
                 if let Some(mut pipe) = child.stdout.take() {
                     let _ = pipe.read_to_string(&mut stdout);
                 }
-                return parse_ollama_cli_list(&stdout);
+                let models: Vec<String> = parse_ollama_cli_list(&stdout)
+                    .into_iter()
+                    .filter(|m| !is_embedding_or_non_chat_model(m))
+                    .collect();
+                return Some(models);
             }
             Ok(None) if Instant::now() < deadline => {
                 std::thread::sleep(Duration::from_millis(25));
@@ -1221,7 +1534,7 @@ pub(crate) fn discover_ollama_cli_models() -> Vec<String> {
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Vec::new();
+                return None;
             }
         }
     }
@@ -1247,40 +1560,267 @@ fn parse_ollama_cli_list(stdout: &str) -> Vec<String> {
     out
 }
 
+pub(crate) fn resolve_lmstudio_cli_executable() -> Option<PathBuf> {
+    if let Some(found) = crate::integration::resolve_agent_executable(&["lms"]) {
+        return Some(found);
+    }
+    let mut candidates = Vec::new();
+    if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
+        let home = PathBuf::from(home);
+        candidates.push(home.join(".lmstudio").join("bin").join("lms"));
+        candidates.push(
+            home.join(".cache")
+                .join("lm-studio")
+                .join("bin")
+                .join("lms"),
+        );
+    }
+    if let Some(profile) = std::env::var_os("USERPROFILE").filter(|v| !v.is_empty()) {
+        let profile = PathBuf::from(profile);
+        candidates.push(profile.join(".lmstudio").join("bin").join("lms.exe"));
+        candidates.push(
+            profile
+                .join(".cache")
+                .join("lm-studio")
+                .join("bin")
+                .join("lms.exe"),
+        );
+    }
+    #[cfg(windows)]
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()) {
+        candidates.push(
+            PathBuf::from(local)
+                .join("LM-Studio")
+                .join("resources")
+                .join("app")
+                .join(".webpack")
+                .join("lms.exe"),
+        );
+    }
+    #[cfg(target_os = "macos")]
+    candidates.push(PathBuf::from(
+        "/Applications/LM Studio.app/Contents/Resources/app/.webpack/lms",
+    ));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+pub(crate) fn discover_lmstudio_cli_models() -> Option<Vec<String>> {
+    let exe = resolve_lmstudio_cli_executable()?;
+    let mut cmd = Command::new(exe);
+    cmd.args(["ls", "--json"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let mut child = cmd.spawn().ok()?;
+    let deadline = Instant::now() + LMSTUDIO_CLI_TIMEOUT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                if !status.success() {
+                    return None;
+                }
+                let mut stdout = String::new();
+                if let Some(mut pipe) = child.stdout.take() {
+                    let _ = pipe.read_to_string(&mut stdout);
+                }
+                return parse_lmstudio_cli_json(&stdout);
+            }
+            Ok(None) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+}
+
+fn parse_lmstudio_cli_json(stdout: &str) -> Option<Vec<String>> {
+    let json = serde_json::from_str::<serde_json::Value>(stdout.trim()).ok()?;
+    let items = json.as_array()?;
+    let mut out = Vec::new();
+    for item in items {
+        let model_type = item
+            .get("type")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if model_type.to_ascii_lowercase().contains("embed") {
+            continue;
+        }
+        let Some(raw) = item
+            .get("modelKey")
+            .or_else(|| item.get("path"))
+            .or_else(|| item.get("displayName"))
+            .or_else(|| item.get("id"))
+            .and_then(|v| v.as_str())
+        else {
+            continue;
+        };
+        let cleaned = sanitize_untrusted_text(raw, false);
+        if cleaned.is_empty() || is_embedding_or_non_chat_model(&cleaned) {
+            continue;
+        }
+        if !out
+            .iter()
+            .any(|m: &String| m.eq_ignore_ascii_case(&cleaned))
+        {
+            out.push(cleaned);
+        }
+    }
+    Some(out)
+}
+
+fn lmstudio_settings_paths() -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
+        paths.push(PathBuf::from(home).join(".lmstudio").join("settings.json"));
+    }
+    if let Some(profile) = std::env::var_os("USERPROFILE").filter(|v| !v.is_empty()) {
+        let p = PathBuf::from(profile)
+            .join(".lmstudio")
+            .join("settings.json");
+        if !paths.contains(&p) {
+            paths.push(p);
+        }
+    }
+    #[cfg(windows)]
+    if let Some(appdata) = std::env::var_os("APPDATA").filter(|v| !v.is_empty()) {
+        let p = PathBuf::from(appdata)
+            .join("LM Studio")
+            .join("settings.json");
+        if !paths.contains(&p) {
+            paths.push(p);
+        }
+    }
+    paths
+}
+
+fn read_lmstudio_downloads_folder() -> Option<PathBuf> {
+    for path in lmstudio_settings_paths() {
+        let Ok(bytes) = std::fs::read(&path) else {
+            continue;
+        };
+        let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            continue;
+        };
+        if let Some(folder) = json.get("downloadsFolder").and_then(|v| v.as_str()) {
+            let trimmed = folder.trim();
+            if !trimmed.is_empty() {
+                let p = PathBuf::from(trimmed);
+                if p.is_dir() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    None
+}
+
 pub(crate) fn discover_lmstudio_disk_models() -> Vec<String> {
-    let mut roots = Vec::new();
+    if let Some(custom) = read_lmstudio_downloads_folder() {
+        return discover_lmstudio_disk_models_in(&custom);
+    }
     if let Some(home) = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .filter(|v| !v.is_empty())
     {
         let home = PathBuf::from(home);
-        roots.push(home.join(".lmstudio").join("models"));
-        roots.push(home.join(".cache").join("lm-studio").join("models"));
-    }
-    let mut models = Vec::new();
-    for root in roots {
-        for model in discover_lmstudio_disk_models_in(&root) {
-            if !models
-                .iter()
-                .any(|m: &String| m.eq_ignore_ascii_case(&model))
-            {
-                models.push(model);
-            }
+        let primary = home.join(".lmstudio").join("models");
+        if primary.is_dir() {
+            return discover_lmstudio_disk_models_in(&primary);
+        }
+        let legacy = home.join(".cache").join("lm-studio").join("models");
+        if legacy.is_dir() {
+            return discover_lmstudio_disk_models_in(&legacy);
         }
     }
-    models
+    Vec::new()
 }
 
 pub(crate) fn discover_lmstudio_disk_models_in(models_root: &Path) -> Vec<String> {
     let mut out = Vec::new();
-    scan_gguf_dir(models_root, 0, 4, &mut out);
+    scan_lmstudio_dir(models_root, models_root, 0, 4, &mut out);
     out.sort();
     out.dedup();
     out
 }
 
-fn scan_gguf_dir(current: &Path, depth: usize, max_depth: usize, out: &mut Vec<String>) {
+fn strip_gguf_shard_suffix(stem: &str) -> &str {
+    // Collapse split GGUF shards like "Model-00001-of-00003" -> "Model".
+    let Some((prefix, total)) = stem.rsplit_once("-of-") else {
+        return stem;
+    };
+    if total.len() != 5 || !total.bytes().all(|b| b.is_ascii_digit()) {
+        return stem;
+    }
+    let Some((base, idx)) = prefix.rsplit_once('-') else {
+        return stem;
+    };
+    if idx.len() != 5 || !idx.bytes().all(|b| b.is_ascii_digit()) || base.is_empty() {
+        return stem;
+    }
+    base
+}
+
+fn dir_has_non_empty_weights(dir: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if !p.is_file() {
+            continue;
+        }
+        let has_ext = p.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+            matches!(
+                e.to_ascii_lowercase().as_str(),
+                "safetensors" | "npz" | "bin"
+            )
+        });
+        if has_ext && std::fs::metadata(&p).is_ok_and(|m| m.len() > 0) {
+            return true;
+        }
+    }
+    false
+}
+
+fn scan_lmstudio_dir(
+    root: &Path,
+    current: &Path,
+    depth: usize,
+    max_depth: usize,
+    out: &mut Vec<String>,
+) {
     if depth > max_depth {
+        return;
+    }
+    if depth > 0 && current.join("config.json").is_file() && dir_has_non_empty_weights(current) {
+        if let Ok(rel) = current.strip_prefix(root) {
+            let comps: Vec<String> = rel
+                .components()
+                .map(|c| sanitize_untrusted_text(&c.as_os_str().to_string_lossy(), false))
+                .filter(|s| !s.is_empty())
+                .collect();
+            let label = match comps.as_slice() {
+                [] => String::new(),
+                [single] => single.clone(),
+                [.., prev, last] => format!("{prev}/{last}"),
+            };
+            if !label.is_empty()
+                && !is_embedding_or_non_chat_model(&label)
+                && !out.iter().any(|m| m.eq_ignore_ascii_case(&label))
+            {
+                out.push(label);
+            }
+        }
         return;
     }
     let Ok(entries) = std::fs::read_dir(current) else {
@@ -1289,7 +1829,16 @@ fn scan_gguf_dir(current: &Path, depth: usize, max_depth: usize, out: &mut Vec<S
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
-            scan_gguf_dir(&path, depth + 1, max_depth, out);
+            scan_lmstudio_dir(root, &path, depth + 1, max_depth, out);
+            continue;
+        }
+        let file_name = entry.file_name().to_string_lossy().into_owned();
+        let lower_name = file_name.to_ascii_lowercase();
+        if lower_name.ends_with(".part")
+            || lower_name.ends_with(".download")
+            || lower_name.ends_with(".tmp")
+            || lower_name.contains("mmproj")
+        {
             continue;
         }
         let is_gguf = path
@@ -1299,16 +1848,19 @@ fn scan_gguf_dir(current: &Path, depth: usize, max_depth: usize, out: &mut Vec<S
         if !is_gguf {
             continue;
         }
-        let file_name = entry.file_name().to_string_lossy().into_owned();
-        if file_name.to_ascii_lowercase().contains("mmproj") {
+        if !std::fs::metadata(&path).is_ok_and(|m| m.len() > 0) {
             continue;
         }
         let stem = file_name
             .strip_suffix(".gguf")
             .or_else(|| file_name.strip_suffix(".GGUF"))
             .unwrap_or(&file_name);
-        let cleaned = sanitize_untrusted_text(stem, false);
-        if !cleaned.is_empty() && !out.iter().any(|m| m.eq_ignore_ascii_case(&cleaned)) {
+        let collapsed = strip_gguf_shard_suffix(stem);
+        let cleaned = sanitize_untrusted_text(collapsed, false);
+        if !cleaned.is_empty()
+            && !is_embedding_or_non_chat_model(&cleaned)
+            && !out.iter().any(|m| m.eq_ignore_ascii_case(&cleaned))
+        {
             out.push(cleaned);
         }
     }
@@ -1330,13 +1882,13 @@ pub(crate) fn pick_best_model(models: &[String], preferred: Option<&str>) -> Opt
             return Some(found.clone());
         }
     }
-    if let Some(chat_model) = models.iter().find(|m| {
-        let lower = m.to_ascii_lowercase();
-        !lower.contains("embed") && !lower.contains("bge-") && !lower.contains("rerank")
-    }) {
-        return Some(chat_model.clone());
-    }
-    models.first().cloned()
+    let ram_gb = crate::platform::total_system_memory_gb();
+    models
+        .iter()
+        .filter(|m| !is_embedding_or_non_chat_model(m))
+        .max_by_key(|m| score_model_for_autocomplete_and_chat(m, true, ram_gb))
+        .cloned()
+        .or_else(|| models.first().cloned())
 }
 
 fn parse_v1_models_list(body: &[u8]) -> Vec<String> {
@@ -1360,7 +1912,7 @@ fn parse_v1_models_list(body: &[u8]) -> Vec<String> {
                 .or_else(|| item.get("model"))
                 .and_then(|v| v.as_str())
                 .map(|s| sanitize_untrusted_text(s, false))
-                .filter(|s| !s.is_empty())
+                .filter(|s| !s.is_empty() && !is_embedding_or_non_chat_model(s))
         })
         .collect()
 }
@@ -1375,11 +1927,18 @@ fn parse_lmstudio_v0_models(body: &[u8]) -> Vec<String> {
     let mut loaded = Vec::new();
     let mut others = Vec::new();
     for item in items {
+        let model_type = item
+            .get("type")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if model_type.to_ascii_lowercase().contains("embed") {
+            continue;
+        }
         let Some(id) = item
             .get("id")
             .and_then(|v| v.as_str())
             .map(|s| sanitize_untrusted_text(s, false))
-            .filter(|s| !s.is_empty())
+            .filter(|s| !s.is_empty() && !is_embedding_or_non_chat_model(s))
         else {
             continue;
         };
@@ -1415,7 +1974,7 @@ fn parse_lmstudio_v1_models(body: &[u8]) -> Vec<String> {
             .get("type")
             .and_then(|v| v.as_str())
             .unwrap_or_default();
-        if model_type.eq_ignore_ascii_case("embedding") {
+        if model_type.to_ascii_lowercase().contains("embed") {
             continue;
         }
         let Some(id) = item
@@ -1423,7 +1982,7 @@ fn parse_lmstudio_v1_models(body: &[u8]) -> Vec<String> {
             .or_else(|| item.get("id"))
             .and_then(|v| v.as_str())
             .map(|s| sanitize_untrusted_text(s, false))
-            .filter(|s| !s.is_empty())
+            .filter(|s| !s.is_empty() && !is_embedding_or_non_chat_model(s))
         else {
             continue;
         };
@@ -1527,11 +2086,52 @@ pub(crate) fn request_inline_completion(
     user_msg.push_str(typed_input);
     user_msg.push_str("\n/no_think");
 
+    let is_ollama = endpoint.label.eq_ignore_ascii_case("ollama") || endpoint.addr.port() == 11434;
+    if is_ollama {
+        let ollama_payload = serde_json::json!({
+            "model": endpoint.model,
+            "think": false,
+            "stream": false,
+            "options": {
+                "temperature": 0.0,
+                "num_predict": 160
+            },
+            "messages": [
+                { "role": "system", "content": system_prompt },
+                { "role": "user", "content": user_msg }
+            ]
+        });
+        let ollama_bytes = serde_json::to_vec(&ollama_payload)
+            .map_err(|e| format!("error serializando JSON: {e}"))?;
+        let (status, body) = http_post_json(
+            &endpoint.addr,
+            &host_header,
+            "/api/chat",
+            &ollama_bytes,
+            COMPLETE_CONNECT_TIMEOUT,
+            COMPLETE_READ_TIMEOUT,
+        )?;
+        if (200..300).contains(&status) {
+            let json: serde_json::Value = serde_json::from_slice(&body)
+                .map_err(|e| format!("respuesta JSON invalida del modelo local: {e}"))?;
+            let content = json
+                .get("message")
+                .and_then(|m| m.get("content"))
+                .and_then(|v| v.as_str())
+                .or_else(|| json.get("response").and_then(|v| v.as_str()))
+                .unwrap_or_default();
+            return Ok(extract_clean_command(content));
+        }
+        if status != 404 {
+            return Err(format!("el servidor local devolvio HTTP {status}"));
+        }
+    }
+
     let payload = serde_json::json!({
         "model": endpoint.model,
         "stream": false,
         "temperature": 0.0,
-        "max_tokens": 220,
+        "max_tokens": 256,
         "messages": [
             { "role": "system", "content": system_prompt },
             { "role": "user", "content": user_msg }
@@ -1558,8 +2158,11 @@ pub(crate) fn request_inline_completion(
     let content = json
         .get("choices")
         .and_then(|c| c.get(0))
-        .and_then(|c| c.get("message"))
-        .and_then(|m| m.get("content"))
+        .and_then(|c| {
+            c.get("message")
+                .and_then(|m| m.get("content"))
+                .or_else(|| c.get("text"))
+        })
         .and_then(|v| v.as_str())
         .or_else(|| json.get("response").and_then(|v| v.as_str()))
         .unwrap_or_default();
@@ -2502,7 +3105,11 @@ mod tests {
             default_port: pop_addr.port(),
         }];
         let catalog = discover_local_ai_catalog_with_candidates(&candidates, None, None);
-        assert_eq!(catalog.models.len(), 3);
+        assert_eq!(catalog.models.len(), 2);
+        assert!(catalog
+            .models
+            .iter()
+            .all(|m| !m.model.to_ascii_lowercase().contains("embed")));
         assert_eq!(
             catalog.active.as_ref().map(|ep| ep.model.as_str()),
             Some("qwen2.5-coder:7b")
@@ -2566,38 +3173,73 @@ mod tests {
         let base =
             std::env::temp_dir().join(format!("velm-ollama-manifests-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
-        let llama_dir = base
+        let manifests = base.join("manifests");
+        let blobs = base.join("blobs");
+        let llama_dir = manifests
             .join("registry.ollama.ai")
             .join("library")
             .join("llama3.2");
-        let qwen_dir = base
+        let qwen_dir = manifests
             .join("registry.ollama.ai")
             .join("library")
-            .join("qwen2.5-coder");
+            .join("qwen3.8");
+        let ghost_dir = manifests
+            .join("registry.ollama.ai")
+            .join("library")
+            .join("qwen3-ghost");
         std::fs::create_dir_all(&llama_dir).unwrap();
         std::fs::create_dir_all(&qwen_dir).unwrap();
-        std::fs::write(llama_dir.join("latest"), "{}").unwrap();
-        std::fs::write(qwen_dir.join("7b"), "{}").unwrap();
+        std::fs::create_dir_all(&ghost_dir).unwrap();
+        std::fs::create_dir_all(&blobs).unwrap();
 
-        let models = discover_ollama_disk_models_in(&base);
+        let digest_ok = "sha256:abcdef0123456789";
+        let digest_missing = "sha256:deadbeef00000000";
+        std::fs::write(blobs.join("sha256-abcdef0123456789"), b"blob").unwrap();
+
+        let valid_manifest = format!(
+            r#"{{"config":{{"digest":"{digest_ok}"}},"layers":[{{"digest":"{digest_ok}"}}]}}"#
+        );
+        let ghost_manifest = format!(
+            r#"{{"config":{{"digest":"{digest_ok}"}},"layers":[{{"digest":"{digest_missing}"}}]}}"#
+        );
+        std::fs::write(llama_dir.join("latest"), &valid_manifest).unwrap();
+        std::fs::write(qwen_dir.join("7b"), &valid_manifest).unwrap();
+        std::fs::write(ghost_dir.join("8b"), &ghost_manifest).unwrap();
+
+        let models = discover_ollama_disk_models_in(&manifests);
         let _ = std::fs::remove_dir_all(&base);
         assert_eq!(
             models,
-            vec![
-                "llama3.2:latest".to_string(),
-                "qwen2.5-coder:7b".to_string()
-            ]
+            vec!["llama3.2:latest".to_string(), "qwen3.8:7b".to_string()]
         );
 
         let lms = std::env::temp_dir().join(format!("velm-lms-gguf-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&lms);
-        let repo = lms.join("lmstudio-community").join("Qwen2.5-Coder-7B");
+        let repo = lms.join("lmstudio-community").join("Qwen3.8-Coder-7B");
+        let sharded = lms.join("local").join("Gemma-4");
+        let mlx = lms.join("mlx-community").join("Inkling-2");
         std::fs::create_dir_all(&repo).unwrap();
-        std::fs::write(repo.join("Qwen2.5-Coder-7B-Q4_K_M.gguf"), b"").unwrap();
-        std::fs::write(repo.join("mmproj-model-f16.gguf"), b"").unwrap();
+        std::fs::create_dir_all(&sharded).unwrap();
+        std::fs::create_dir_all(&mlx).unwrap();
+        std::fs::write(repo.join("Qwen3.8-Coder-7B-Q4_K_M.gguf"), b"weights").unwrap();
+        std::fs::write(repo.join("empty-deleted.gguf"), b"").unwrap();
+        std::fs::write(repo.join("mmproj-model-f16.gguf"), b"vision").unwrap();
+        std::fs::write(repo.join("partial.gguf.part"), b"tmp").unwrap();
+        std::fs::write(sharded.join("Gemma-4-Q4_K_M-00001-of-00002.gguf"), b"w1").unwrap();
+        std::fs::write(sharded.join("Gemma-4-Q4_K_M-00002-of-00002.gguf"), b"w2").unwrap();
+        std::fs::write(mlx.join("config.json"), b"{}").unwrap();
+        std::fs::write(mlx.join("model.safetensors"), b"tensor").unwrap();
+
         let lms_models = discover_lmstudio_disk_models_in(&lms);
         let _ = std::fs::remove_dir_all(&lms);
-        assert_eq!(lms_models, vec!["Qwen2.5-Coder-7B-Q4_K_M".to_string()]);
+        assert_eq!(
+            lms_models,
+            vec![
+                "Gemma-4-Q4_K_M".to_string(),
+                "Qwen3.8-Coder-7B-Q4_K_M".to_string(),
+                "mlx-community/Inkling-2".to_string(),
+            ]
+        );
     }
 
     #[test]
@@ -2698,5 +3340,132 @@ mod tests {
             extract_clean_command("<think>unclosed reasoning only"),
             None
         );
+    }
+
+    #[test]
+    fn parses_lmstudio_cli_json_custom_names_and_skips_embeddings() {
+        let json = r#"[
+            {"type":"llm","modelKey":"qwen3.8-instruct","displayName":"Qwen 3.8"},
+            {"type":"llm","path":"custom/gemma-4-it"},
+            {"type":"llm","id":"inkling-2"},
+            {"type":"embedding","modelKey":"nomic-embed-text-v1.5"},
+            {"type":"llm","modelKey":"bge-large-en-v1.5"}
+        ]"#;
+        assert_eq!(
+            parse_lmstudio_cli_json(json),
+            Some(vec![
+                "qwen3.8-instruct".to_string(),
+                "custom/gemma-4-it".to_string(),
+                "inkling-2".to_string(),
+            ])
+        );
+        assert_eq!(parse_lmstudio_cli_json("not json"), None);
+    }
+
+    #[test]
+    fn recommends_models_by_ram_tier_and_scores_installed_models() {
+        let low = recommended_download_models(Some(8));
+        assert_eq!(low[0].ollama_tag, "qwen2.5-coder:3b");
+        assert!(low[0].primary);
+
+        let mid = recommended_download_models(Some(16));
+        assert_eq!(mid[0].ollama_tag, "qwen2.5-coder:7b");
+        assert!(mid[0].primary);
+
+        let high = recommended_download_models(Some(32));
+        assert_eq!(high[0].ollama_tag, "qwen2.5-coder:14b");
+        assert!(high[0].primary);
+
+        let installed = vec![
+            LocalAiModelEntry {
+                model: "inkling-2".to_string(),
+                server_label: "LM Studio".to_string(),
+                server_key: "lmstudio".to_string(),
+                base_url: "http://127.0.0.1:1234/v1".to_string(),
+                running: false,
+            },
+            LocalAiModelEntry {
+                model: "qwen3.8-coder:7b".to_string(),
+                server_label: "Ollama".to_string(),
+                server_key: "ollama".to_string(),
+                base_url: "http://127.0.0.1:11434/v1".to_string(),
+                running: true,
+            },
+            LocalAiModelEntry {
+                model: "nomic-embed-text".to_string(),
+                server_label: "Ollama".to_string(),
+                server_key: "ollama".to_string(),
+                base_url: "http://127.0.0.1:11434/v1".to_string(),
+                running: true,
+            },
+        ];
+        assert_eq!(
+            pick_recommended_installed_model(&installed, Some(16)).as_deref(),
+            Some("qwen3.8-coder:7b")
+        );
+    }
+
+    #[test]
+    fn ollama_inline_completion_sends_think_false_to_api_chat() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handle = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+            let mut req_buf = Vec::new();
+            let mut chunk = [0u8; 2048];
+            let mut header_end = None;
+            let mut expected_body = 0usize;
+            loop {
+                match stream.read(&mut chunk) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        req_buf.extend_from_slice(&chunk[..n]);
+                        if header_end.is_none() {
+                            if let Some((pos, sep)) = find_header_end(&req_buf) {
+                                header_end = Some(pos + sep);
+                                let head = String::from_utf8_lossy(&req_buf[..pos]);
+                                for line in head.lines().skip(1) {
+                                    if let Some((k, v)) = line.split_once(':') {
+                                        if k.trim().eq_ignore_ascii_case("content-length") {
+                                            expected_body = v.trim().parse::<usize>().unwrap_or(0);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if let Some(end) = header_end {
+                            if req_buf.len() >= end + expected_body {
+                                break;
+                            }
+                        }
+                    }
+                    Err(_) => break,
+                }
+            }
+            let body = br#"{"message":{"content":"git status -sb"}}"#;
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            let _ = stream.write_all(resp.as_bytes());
+            let _ = stream.write_all(body);
+            let _ = stream.flush();
+            let _ = stream.shutdown(std::net::Shutdown::Write);
+            String::from_utf8_lossy(&req_buf).into_owned()
+        });
+
+        let ep = LocalAiEndpoint {
+            label: "Ollama".to_string(),
+            base_url: format!("http://{addr}/v1"),
+            addr,
+            model: "qwen3.8".to_string(),
+        };
+        let cmd =
+            request_inline_completion(&ep, "Linux bash", Some("/tmp"), "git st", false).unwrap();
+        let captured = handle.join().unwrap();
+        assert_eq!(cmd.as_deref(), Some("git status -sb"));
+        assert!(captured.starts_with("POST /api/chat HTTP/1.1"));
+        assert!(captured.contains("\"think\":false"));
     }
 }

@@ -55,7 +55,8 @@ irm https://nokky21.github.io/velm/install.ps1 | iex
 ```bash
 velm overview                  # mapa visual de herramientas instaladas, estado, comandos y atajos
 velm setup                     # asistente interactivo para tema, IA local, suite y agente al inicio
-velm                           # abre la TUI con el dock lateral "suite local"
+velm                           # abre directo en Chat local con spaces y agents visibles (--terminal para consola)
+velm model                     # muestra modelos detectados, recomendacion segun RAM y cambia el modelo activo
 ```
 
 Configuración rápida en una línea:

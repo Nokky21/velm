@@ -592,14 +592,15 @@ pub(super) fn run_model_command(args: &[String]) -> io::Result<i32> {
                     .iter()
                     .find(|m| m.model.to_ascii_lowercase().contains(&q))
             });
-        let (server, url, model_name, need_start_ollama) = match matched {
+        let (server, url, model_name, need_start_ollama, need_start_lmstudio) = match matched {
             Some(entry) => (
                 entry.server_key.as_str(),
                 entry.base_url.as_str(),
                 entry.model.as_str(),
                 !entry.running && entry.server_key == "ollama",
+                !entry.running && entry.server_key == "lmstudio",
             ),
-            None => ("auto", "", requested, false),
+            None => ("auto", "", requested, false, false),
         };
         if let Err(err) = crate::config::write_edit(crate::config::ConfigEdit::TermAiModel {
             enabled: true,
@@ -612,6 +613,8 @@ pub(super) fn run_model_command(args: &[String]) -> io::Result<i32> {
         }
         if need_start_ollama {
             let _ = crate::client::inline_ai::try_spawn_background_ollama();
+        } else if need_start_lmstudio {
+            let _ = crate::client::inline_ai::try_spawn_background_lmstudio();
         }
         println!("[ok] Modelo local activo guardado: {model_name} ({server})");
         return Ok(0);
@@ -619,15 +622,25 @@ pub(super) fn run_model_command(args: &[String]) -> io::Result<i32> {
 
     println!("velm model - Modelos locales detectados (100% loopback)");
     println!();
+    if let Some(ram) = catalog.system_ram_gb {
+        println!("  Equipo: {ram} GB RAM");
+    }
     if !catalog.probed_summary.is_empty() {
         println!(
             "  Servidores activos: {}",
             catalog.probed_summary.join(" · ")
         );
     }
+    let recommended_installed = catalog.recommended_model.as_deref().unwrap_or("");
+    let recs = crate::client::local_ai_http::recommended_download_models(catalog.system_ram_gb);
     if catalog.models.is_empty() {
         println!("  No se detecto ningun modelo local en Ollama (:11434), LM Studio (:1234), llama.cpp (:8080/:8081) ni Jan (:1337).");
-        println!("  Instala un modelo en Ollama con: ollama pull llama3.2");
+        if let Some(primary) = recs.first() {
+            println!(
+                "  Recomendado para tu equipo: ollama pull {}  ({} - {})",
+                primary.ollama_tag, primary.size_label, primary.purpose
+            );
+        }
     } else {
         let active_model = catalog
             .active
@@ -635,13 +648,17 @@ pub(super) fn run_model_command(args: &[String]) -> io::Result<i32> {
             .map(|ep| ep.model.as_str())
             .unwrap_or("");
         for (idx, entry) in catalog.models.iter().enumerate() {
-            let mark = if !active_model.is_empty() && entry.model.eq_ignore_ascii_case(active_model)
-            {
-                "[activo]"
-            } else if entry.running {
-                "[listo]"
-            } else {
-                "[en disco]"
+            let is_active =
+                !active_model.is_empty() && entry.model.eq_ignore_ascii_case(active_model);
+            let is_rec = !recommended_installed.is_empty()
+                && entry.model.eq_ignore_ascii_case(recommended_installed);
+            let mark = match (is_active, is_rec, entry.running) {
+                (true, true, _) => "[activo · rec]",
+                (true, false, _) => "[activo]",
+                (false, true, true) => "[listo · rec]",
+                (false, true, false) => "[en disco · rec]",
+                (false, false, true) => "[listo]",
+                (false, false, false) => "[en disco]",
             };
             println!(
                 "  [{}] {:<28} {:<11} {}",
@@ -650,6 +667,26 @@ pub(super) fn run_model_command(args: &[String]) -> io::Result<i32> {
                 entry.server_label,
                 mark
             );
+        }
+        if let Some(primary) = recs.first() {
+            let tag_base = primary
+                .ollama_tag
+                .split(':')
+                .next()
+                .unwrap_or(primary.ollama_tag)
+                .to_ascii_lowercase();
+            let have_primary = catalog.models.iter().any(|m| {
+                let lower = m.model.to_ascii_lowercase();
+                lower == primary.ollama_tag.to_ascii_lowercase()
+                    || lower.starts_with(&format!("{tag_base}:"))
+            });
+            if !have_primary {
+                println!();
+                println!(
+                    "  Sugerencia para autocompletado: ollama pull {} ({} - {})",
+                    primary.ollama_tag, primary.size_label, primary.purpose
+                );
+            }
         }
     }
     if debug_mode {
@@ -701,6 +738,9 @@ pub(super) fn run_model_command(args: &[String]) -> io::Result<i32> {
     if !entry.running && entry.server_key == "ollama" {
         let _ = crate::client::inline_ai::try_spawn_background_ollama();
         println!("[info] Iniciando Ollama en segundo plano...");
+    } else if !entry.running && entry.server_key == "lmstudio" {
+        let _ = crate::client::inline_ai::try_spawn_background_lmstudio();
+        println!("[info] Iniciando servidor LM Studio en segundo plano...");
     }
     println!(
         "[ok] Modelo activo cambiado a `{}` ({}).",

@@ -1490,7 +1490,7 @@ impl ClientShellState {
         outcome.repaint = true;
     }
 
-    pub(super) fn sync_inline_ai_from_surface(&mut self) -> bool {
+    pub(crate) fn sync_inline_ai_from_surface(&mut self) -> bool {
         let focused_pane_id = self.focused_pane_id();
         self.inline_ai.sync_from_surface(
             self.snapshot.as_deref(),
@@ -1913,7 +1913,8 @@ impl ClientShellState {
         outcome: &mut ClientShellInput,
     ) {
         use crate::client::inline_ai::{
-            try_spawn_background_ollama, InlineAiPillTone, BANNER_LONG_TTL, BANNER_SHORT_TTL,
+            try_spawn_background_lmstudio, try_spawn_background_ollama, InlineAiPillTone,
+            BANNER_LONG_TTL, BANNER_SHORT_TTL,
         };
 
         let row = match self.overlay.as_ref() {
@@ -1941,6 +1942,7 @@ impl ClientShellState {
                     },
                     outcome,
                 );
+                self.inline_ai.clear_ephemeral();
                 self.inline_ai.enabled = true;
                 self.inline_ai.warned_no_model_once = false;
                 self.live_telemetry.ai_label = server_label.clone();
@@ -1955,20 +1957,31 @@ impl ClientShellState {
                     let started = try_spawn_background_ollama();
                     let msg = if started {
                         format!(
-                            " ... Iniciando Ollama con `{model}`... escribe en unos segundos (Alt+M cambiar) "
+                            " ... Iniciando Ollama con `{model}` (chat + autocompletado Tab)... "
                         )
                     } else {
                         format!(
-                            " ● Modelo `{model}` seleccionado — inicia `ollama serve` para activar sugerencias (Alt+M cambiar) "
+                            " o Modelo `{model}` seleccionado — inicia `ollama serve` para activarlo "
+                        )
+                    };
+                    self.inline_ai
+                        .set_banner(msg, InlineAiPillTone::Accent, BANNER_LONG_TTL);
+                } else if !running && server_key == "lmstudio" {
+                    let started = try_spawn_background_lmstudio();
+                    let msg = if started {
+                        format!(
+                            " ... Iniciando servidor LM Studio para `{model}` (chat + autocompletado Tab)... "
+                        )
+                    } else {
+                        format!(
+                            " o Modelo `{model}` seleccionado — inicia el servidor local en LM Studio "
                         )
                     };
                     self.inline_ai
                         .set_banner(msg, InlineAiPillTone::Accent, BANNER_LONG_TTL);
                 } else {
                     self.inline_ai.set_banner(
-                        format!(
-                            " ● Modelo activo: {server_label} · {model} — escribe en tu prompt y pulsa Tab (Alt+M cambiar) "
-                        ),
+                        format!(" ● Activo (chat + autocompletado Tab): {server_label} · {model} "),
                         InlineAiPillTone::Online,
                         BANNER_SHORT_TTL,
                     );
@@ -1979,16 +1992,33 @@ impl ClientShellState {
             ModelPickerRowKind::Agent { hub_index, .. } => {
                 self.connect_and_launch_hub_agent(hub_index, outcome);
             }
-            ModelPickerRowKind::PullLlama32 => {
-                self.overlay = None;
-                let pull_cmd = if let Some(ollama_exe) =
+            ModelPickerRowKind::InstallRecommended {
+                ollama_tag,
+                lmstudio_slug,
+                ..
+            } => {
+                self.set_chat_active(false, outcome);
+                let (tab_name, pull_cmd) = if let Some(ollama_exe) =
                     crate::integration::resolve_agent_executable(&["ollama"])
                 {
-                    crate::integration::shell_quote_command(&ollama_exe, &["pull", "llama3.2"])
+                    (
+                        "ollama-pull",
+                        crate::integration::shell_quote_command(
+                            &ollama_exe,
+                            &["pull", &ollama_tag],
+                        ),
+                    )
+                } else if let Some(lms_exe) =
+                    crate::client::local_ai_http::resolve_lmstudio_cli_executable()
+                {
+                    (
+                        "lms-get",
+                        crate::integration::shell_quote_command(&lms_exe, &["get", &lmstudio_slug]),
+                    )
                 } else {
-                    "ollama pull llama3.2".to_string()
+                    ("ollama-pull", format!("ollama pull {ollama_tag}"))
                 };
-                self.launch_tool_tab("ollama-pull", &pull_cmd, outcome);
+                self.launch_tool_tab(tab_name, &pull_cmd, outcome);
             }
             ModelPickerRowKind::Rescan => {
                 self.refresh_model_picker_overlay();
